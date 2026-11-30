@@ -559,6 +559,7 @@ public class VanPhongController : ApiControllerBase
         if (v.Saturday is not ("khong" or "sang" or "ca-ngay" or "cach-tuan")) v.Saturday = "khong";
         if (v.Saturday == "cach-tuan" && !(DateOnly.TryParse(v.SaturdayAnchor, out var sa) && sa.DayOfWeek == DayOfWeek.Saturday))
             return Error(400, "Thứ Bảy làm cách tuần: chọn ngày mốc là một thứ Bảy có đi làm.");
+        if (!(TimeSpan.TryParse(v.RemindAt, out var rat) && rat >= TimeSpan.Zero && rat < TimeSpan.FromHours(24))) v.RemindAt = "07:50";
         v.GreetWork = string.IsNullOrWhiteSpace(v.GreetWork) ? new VpSettings().GreetWork : v.GreetWork.Trim()[..Math.Min(300, v.GreetWork.Trim().Length)];
         v.GreetOff = string.IsNullOrWhiteSpace(v.GreetOff) ? new VpSettings().GreetOff : v.GreetOff.Trim()[..Math.Min(300, v.GreetOff.Trim().Length)];
         VpSettings.Save(Db, v, Uc.User.Username);

@@ -29,12 +29,46 @@ function vpMonthlyCard(mo){
 ACT['vp-monthly-ok']=m=>{ try{ localStorage.setItem('vpMonthly',m); }catch(e){} render(); };
 /* Nhắc người chưa nhận nhiệm vụ: khung nhắc trên trang; nếu đã cho phép thông báo của trình duyệt thì hiện thêm thông báo (mỗi ngày một lần, khi ứng dụng đang mở) */
 function vpRemindNotify(ib){
-  if(!ib||!ib.remind||!('Notification' in window)||Notification.permission!=='granted') return;
+  if(!ib||!ib.remind||!('Notification' in window)||Notification.permission!=='granted'||(VP.push&&VP.push.on)) return;
   let last=''; try{ last=localStorage.getItem('vpRemindDay')||''; }catch(e){} if(last===TODAY) return;
   try{ localStorage.setItem('vpRemindDay',TODAY); new Notification(vpW(), {body: ib.remind, icon:'/icons/icon.svg'}); }catch(e){}
 }
-ACT['vp-notify-on']=async()=>{ if(!('Notification' in window)){ toast('Trình duyệt này không hỗ trợ thông báo.','err'); return; }
-  const p=await Notification.requestPermission(); toast(p==='granted'?'Đã bật nhắc. Khi ứng dụng đang mở, quá giờ chưa '+vpW().toLowerCase()+' sẽ có thông báo.':'Chưa được phép hiện thông báo.', p==='granted'?undefined:'err'); render(); };
+/* Bản 1.10.30: bật nhắc = đăng ký thông báo đẩy với máy chủ; mỗi sáng ngày làm việc, đến giờ nhắc mà chưa nhận nhiệm vụ thì điện thoại báo, kể cả khi không mở ứng dụng */
+const vpPushOk=()=>('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
+const vpIos=()=>/iP(hone|ad|od)/.test(navigator.userAgent)&&!(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches);
+function vpB64(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); s+='='.repeat((4-s.length%4)%4); const b=atob(s), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
+async function vpPushSub(ask){
+  const reg=await navigator.serviceWorker.ready; let sub=await reg.pushManager.getSubscription();
+  if(!sub){ if(!ask&&Notification.permission!=='granted') return null; const {key}=await api('GET','/api/push/key'); sub=await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:vpB64(key)}); }
+  await api('POST','/api/push/sub', sub.toJSON()); return sub;
+}
+/* Trạng thái nhắc trên thiết bị này (kiểm một lần mỗi lần mở trang); quyền đã cấp thì tự đăng ký lại cho chắc */
+function vpPushCheck(){
+  if(VP.push!==undefined||!S.user) return; VP.push=null;
+  if(!vpPushOk()){ VP.push={no:true}; return; }
+  (async()=>{ try{
+    const reg=await navigator.serviceWorker.ready; let sub=await reg.pushManager.getSubscription();
+    if(Notification.permission==='granted'){ sub=await vpPushSub(false); }
+    VP.push={on:!!sub&&Notification.permission==='granted', denied:Notification.permission==='denied'};
+  }catch(e){ VP.push={err:true}; } onData(); })();
+}
+function vpPushHTML(){
+  vpPushCheck(); const p=VP.push; if(!p) return '';
+  if(p.no) return vpIos()? `<div class="small muted" style="margin-top:6px">Muốn được nhắc mỗi sáng trên iPhone: bấm nút Chia sẻ → "Thêm vào Màn hình chính", mở e-work từ biểu tượng đó rồi bấm "Bật nhắc".</div>`:'';
+  if(p.on) return `<div class="small muted" style="margin-top:6px">Đã bật nhắc mỗi sáng trên thiết bị này · <a href="#" data-act="vp-notify-test">Gửi thử</a> · <a href="#" data-act="vp-notify-off">Tắt</a></div>`;
+  if(p.denied) return `<div class="small muted" style="margin-top:6px">Trình duyệt đang chặn thông báo của e-work. Mở cài đặt trang web, cho phép Thông báo để được nhắc mỗi sáng.</div>`;
+  return `<div class="small" style="margin-top:6px"><a href="#" data-act="vp-notify-on">Bật nhắc ${esc(vpW().toLowerCase())} mỗi sáng trên thiết bị này</a></div>`;
+}
+ACT['vp-notify-on']=async()=>{
+  if(!vpPushOk()){ toast(vpIos()?'Trên iPhone, thêm e-work vào Màn hình chính rồi mở từ biểu tượng để bật nhắc.':'Trình duyệt này không hỗ trợ thông báo.','err'); return; }
+  const p=await Notification.requestPermission();
+  if(p!=='granted'){ toast('Chưa được phép hiện thông báo.','err'); VP.push=undefined; render(); return; }
+  try{ await vpPushSub(true); VP.push={on:true}; toast('Đã bật nhắc. Mỗi sáng ngày làm việc, nếu chưa '+vpW().toLowerCase()+' bạn sẽ được nhắc.'); api('POST','/api/push/test').catch(()=>{}); }
+  catch(e){ toast('Không bật được nhắc: '+(e.message||e),'err'); }
+  render(); };
+ACT['vp-notify-test']=async()=>{ try{ const r=await api('POST','/api/push/test'); toast(r.sent?'Đã gửi thử, xem thông báo trên thiết bị.':'Chưa gửi được, thử bấm Tắt rồi Bật lại.', r.sent?undefined:'err'); }catch(e){ toast(e.message||String(e),'err'); } };
+ACT['vp-notify-off']=async()=>{ try{ const reg=await navigator.serviceWorker.ready; const sub=await reg.pushManager.getSubscription();
+  if(sub){ await api('DELETE','/api/push/sub?endpoint='+encodeURIComponent(sub.endpoint)); await sub.unsubscribe(); } VP.push={on:false}; toast('Đã tắt nhắc trên thiết bị này'); }catch(e){ toast(e.message||String(e),'err'); } render(); };
 /* Hộp thư: số thông báo chưa xem, thông báo quan trọng, lịch của tôi trong 7 ngày */
 function vpInbox(force){
   if(!S.user || VP.ibLoading || (!force && VP.ib && Date.now()-VP.ibAt<120000)) return;

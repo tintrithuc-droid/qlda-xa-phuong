@@ -180,16 +180,8 @@ public class LichThongBaoController : ApiControllerBase
         // Bản 1.10.16: nhắc người chưa nhận nhiệm vụ sau giờ nhắc của ngày làm việc (không nhắc khi có phiếu nghỉ, online, công tác đã duyệt cả ngày)
         string? remind = null;
         var vs = VpSettings.Load(Db);
-        if (vs.InOnly && me is { Attendance: true } && VnTime.WorkValue(today, vs) > 0 && TimeSpan.TryParse(vs.RemindAt, out var ra) && now.TimeOfDay >= ra
-            && (me.EndDate is null || me.EndDate >= today) && !await Db.Attendances.AnyAsync(x => x.EmployeeId == me.Id && x.Date == today && x.InAt != null))
-        {
-            var dU = VnTime.ToUtc(today.ToDateTime(TimeOnly.MinValue)); var dU2 = VnTime.ToUtc(today.AddDays(1).ToDateTime(TimeOnly.MinValue));
-            var (am, pm) = VnTime.Sessions(today, vs);
-            var rs = (await Db.Requests.AsNoTracking().Where(x => x.EmployeeId == me.Id && x.Status == "Đã duyệt" && x.Type != "Tăng ca" && x.FromAt != null && x.FromAt < dU2).ToListAsync())
-                .Where(x => (x.ToAt ?? x.FromAt) >= dU).ToList();
-            bool cov = rs.Any(x => (!am || VnTime.Covers(x, today, true, vs)) && (!pm || VnTime.Covers(x, today, false, vs)));
-            if (!cov) remind = $"Hôm nay bạn chưa {vs.Word.ToLower()}.";
-        }
+        if (me is not null && TimeSpan.TryParse(vs.RemindAt, out var ra) && now.TimeOfDay >= ra && await VpRemind.Needs(Db, me, today, vs))
+            remind = $"Hôm nay bạn chưa {vs.Word.ToLower()}.";
         // Bản 1.10.16 (anh Trí 25/11): ngày 1-10 mỗi tháng, mỗi người thấy tổng kết tháng trước của chính mình để tự giác cho tháng mới
         object? monthly = null;
         if (vs.InOnly && me is { Attendance: true } && today.Day <= 10)

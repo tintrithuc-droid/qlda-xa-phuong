@@ -212,6 +212,22 @@ public class NoticeRead : EntityBase
     public DateTime ReadAt { get; set; }
 }
 
+/// <summary>Bản 1.10.32 (anh Trí 01/12/2026): tin nhắn nhắc việc gửi cho từng người (gửi ngay hoặc hẹn giờ), hiện trong "Nhắc nhở của tôi" và đẩy lên điện thoại.</summary>
+[Table("Reminders")]
+public class Reminder : EntityBase
+{
+    [MaxLength(64)] public string ToUserId { get; set; } = "";
+    [MaxLength(64)] public string? FromUserId { get; set; }
+    [MaxLength(200)] public string? FromName { get; set; }
+    [MaxLength(1000)] public string Text { get; set; } = "";
+    [MaxLength(300)] public string? Url { get; set; }
+    /// <summary>Giờ hẹn gửi (UTC); gửi ngay thì bằng lúc tạo.</summary>
+    public DateTime SendAt { get; set; }
+    public DateTime? SentAt { get; set; }
+    public DateTime? ReadAt { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
 /* Bản 1.10: KPI tháng nhiều nguồn (công việc, kết quả dự án, chuyên cần, đánh giá của quản lý). */
 
 /// <summary>Phiếu KPI một người một tháng. Điểm công việc, chuyên cần tự tính khi chưa chốt; chốt thì lưu cố định.</summary>

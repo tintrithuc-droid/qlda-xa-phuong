@@ -2129,6 +2129,10 @@ namespace QldaTtts.Web.Data.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<string>("ManagerUserId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("MgmtForm")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -2237,12 +2241,6 @@ namespace QldaTtts.Web.Data.Migrations
                     b.Property<DateOnly?>("KpiDue")
                         .HasColumnType("date");
 
-                    b.Property<int?>("Scale")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("Share")
-                        .HasColumnType("int");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -2282,6 +2280,12 @@ namespace QldaTtts.Web.Data.Migrations
                     b.Property<DateTime?>("ReportedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("Scale")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Share")
+                        .HasColumnType("int");
+
                     b.Property<DateOnly?>("StartDate")
                         .HasColumnType("date");
 
@@ -2307,6 +2311,62 @@ namespace QldaTtts.Web.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("ProjectTasks");
+                });
+
+            modelBuilder.Entity("QldaTtts.Web.Data.Reminder", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("FromName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("FromUserId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("SendAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ToUserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAt");
+
+                    b.HasIndex("ToUserId", "SentAt");
+
+                    b.ToTable("Reminders");
                 });
 
             modelBuilder.Entity("QldaTtts.Web.Data.Request", b =>

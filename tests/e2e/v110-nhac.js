@@ -96,7 +96,7 @@ function checkVapid(h, vapidPub) {
   const n0 = got.length; let waited = 0;
   while (got.length === n0 && waited < 100000) { await sleep(2000); waited += 2000; }
   ok(got.length === n0 + 1, 'Tác vụ nền không gửi nhắc buổi sáng sau ' + waited / 1000 + ' giây');
-  if (got[n0]) { const m = decrypt(got[n0].body); ok(/chưa nhận nhiệm vụ/.test(m.body) && m.title === 'Nhận nhiệm vụ' && m.tag === 'nhac-' + T, 'Nội dung nhắc sai: ' + JSON.stringify(m)); }
+  if (got[n0]) { const m = decrypt(got[n0].body); ok(/chưa nhận nhiệm vụ/.test(m.body) && m.title === 'Nhận nhiệm vụ' && m.tag === 'nhac-sang-' + T, 'Nội dung nhắc sai: ' + JSON.stringify(m)); }
   ok(sql(`select "Value" from "Settings" where "Key"='nhac-nhan-nhiem-vu'`) === T, 'Không đánh dấu đã nhắc hôm nay');
   const ib = await J(r.get(BASE + '/api/vp/inbox', { headers: H })); ok(/chưa nhận nhiệm vụ/.test(ib.remind || ''), 'Khung nhắc trên trang mất: ' + ib.remind);
 

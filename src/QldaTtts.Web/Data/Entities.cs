@@ -47,6 +47,8 @@ public class Project : EntityBase
     [MaxLength(100)] public string? Field { get; set; }
     /// <summary>Hồ sơ dự án: báo cáo nghiên cứu khả thi hoặc báo cáo kinh tế - kỹ thuật.</summary>
     [MaxLength(100)] public string? ReportType { get; set; }
+    /// <summary>Bản 1.10.32: cán bộ phụ trách riêng dự án (mã tài khoản). Cảnh báo dự án luôn gửi trưởng phòng và người cùng phụ trách phòng dự án; có ô này thì gửi thêm người này.</summary>
+    [MaxLength(64)] public string? ManagerUserId { get; set; }
 }
 
 [Table("ProjectTasks")]

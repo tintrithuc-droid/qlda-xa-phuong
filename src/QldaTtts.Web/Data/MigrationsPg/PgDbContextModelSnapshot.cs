@@ -2129,6 +2129,10 @@ namespace QldaTtts.Web.Data.MigrationsPg
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<string>("ManagerUserId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<string>("MgmtForm")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -2237,12 +2241,6 @@ namespace QldaTtts.Web.Data.MigrationsPg
                     b.Property<DateOnly?>("KpiDue")
                         .HasColumnType("date");
 
-                    b.Property<int?>("Scale")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("Share")
-                        .HasColumnType("integer");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -2282,6 +2280,12 @@ namespace QldaTtts.Web.Data.MigrationsPg
                     b.Property<DateTime?>("ReportedAt")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<int?>("Scale")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Share")
+                        .HasColumnType("integer");
+
                     b.Property<DateOnly?>("StartDate")
                         .HasColumnType("date");
 
@@ -2307,6 +2311,62 @@ namespace QldaTtts.Web.Data.MigrationsPg
                     b.HasKey("Id");
 
                     b.ToTable("ProjectTasks");
+                });
+
+            modelBuilder.Entity("QldaTtts.Web.Data.Reminder", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("FromName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("FromUserId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime>("SendAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("ToUserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SentAt");
+
+                    b.HasIndex("ToUserId", "SentAt");
+
+                    b.ToTable("Reminders");
                 });
 
             modelBuilder.Entity("QldaTtts.Web.Data.Request", b =>

@@ -48,6 +48,7 @@ public class AppDbContext : DbContext
     public DbSet<Meeting> Meetings => Set<Meeting>();
     public DbSet<Notice> Notices => Set<Notice>();
     public DbSet<NoticeRead> NoticeReads => Set<NoticeRead>();
+    public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<KpiSheet> KpiSheets => Set<KpiSheet>();
     public DbSet<PayProfile> PayProfiles => Set<PayProfile>();
     public DbSet<Payslip> Payslips => Set<Payslip>();
@@ -111,6 +112,8 @@ public class AppDbContext : DbContext
         b.Entity<Meeting>().HasIndex(x => x.StartAt);
         b.Entity<Notice>().HasIndex(x => x.PublishedAt);
         b.Entity<NoticeRead>().HasIndex(x => new { x.NoticeId, x.UserId }).IsUnique();
+        b.Entity<Reminder>().HasIndex(x => new { x.ToUserId, x.SentAt });
+        b.Entity<Reminder>().HasIndex(x => x.SentAt);
         b.Entity<KpiSheet>().HasIndex(x => new { x.Month, x.EmployeeId }).IsUnique();
         b.Entity<PayProfile>().HasIndex(x => x.EmployeeId).IsUnique();
         b.Entity<Payslip>().HasIndex(x => new { x.Month, x.EmployeeId }).IsUnique();

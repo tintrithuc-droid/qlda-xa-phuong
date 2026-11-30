@@ -82,7 +82,7 @@ function renderNav(){
   if(typeof VP!=='undefined' && vpOn.length){ if(!VP.st && !VP.loading && !VP.err) setTimeout(()=>vpLoad(),0);
     const pend=VP.st? VP.st.pending : 0, on=k=>vpOn.includes(k);
     html+=`<div class="grp">Văn phòng</div>`+(on('diem-danh')? link('van-phong',(typeof vpW==='function'?vpW():'Điểm danh'),'check') : '')+(on('de-xuat')? `<a href="#de-xuat" class="${S.route==='de-xuat'?'on':''}">${ic('doc')}<span>Đề xuất</span>${pend?`<span class="cnt">${pend}</span>`:''}</a>` : '')
-      +(on('lich-hop')? link('lich-hop','Lịch công tác','cal') : '')+(!modHidden('cong-viec')? link('cong-viec','Công việc','gantt') : '')+(on('thong-bao')? `<a href="#thong-bao" class="${S.route==='thong-bao'?'on':''}">${ic('bell')}<span>Thông báo</span>${VP.ib&&VP.ib.unread?`<span class="cnt">${VP.ib.unread}</span>`:''}</a>` : '')
+      +(on('lich-hop')? link('lich-hop','Lịch công tác','cal') : '')+(!modHidden('cong-viec')? link('cong-viec','Công việc','gantt') : '')+`<a href="#nhac-nho" class="${S.route==='nhac-nho'?'on':''}">${ic('bell')}<span>Nhắc nhở</span>${typeof nhCount==='function'&&nhCount()?`<span class="cnt">${nhCount()}</span>`:''}</a>`+(on('thong-bao')? `<a href="#thong-bao" class="${S.route==='thong-bao'?'on':''}">${ic('bell')}<span>Thông báo</span>${VP.ib&&VP.ib.unread?`<span class="cnt">${VP.ib.unread}</span>`:''}</a>` : '')
       +(on('diem-danh') && vpCanAttAll()? link('diem-danh',vpBangCongLabel(),'cal') : '')+(on('kpi')? link('kpi','KPI','chart') : '')+(on('luong')? link('luong','Lương','coin') : '')+(can('nhan-su')? link('nhan-su','Nhân sự','user') : '')+(VP.st&&VP.st.me? `<a href="#ho-so" data-act="hs-me" class="${S.route==='ho-so'&&S.sel.hs===VP.st.me.id?'on':''}">${ic('user')}<span>Hồ sơ của tôi</span></a>` : ''); grp='Văn phòng'; }
   MODULES.filter(m=>can(m.key) && m.grp!=='Văn phòng').forEach(m=>{
     if(m.grp!==grp){ grp=m.grp; html+=`<div class="grp">${esc(grp)}</div>`;
@@ -99,12 +99,12 @@ function renderNav(){
   $('#brandmark').className='mark'+(BR.logo?' logo':''); $('#brandmark').innerHTML=brandMark(); $('#brand_org').textContent=BR.orgShort; $('#brand_app').textContent=BR.appName;
 }
 function renderTop(){
-  const cb=NAV_CB.find(x=>x[0]===S.route), m=MODULES.find(x=>x.key===S.route); const VPT={'diem-danh':vpBangCongLabel(),'lich-hop':'Lịch công tác','cong-viec':'Công việc','thong-bao':'Thông báo','kpi':'KPI','luong':'Lương','de-xuat':'Đề xuất','nhan-su':'Nhân sự'};
+  const cb=NAV_CB.find(x=>x[0]===S.route), m=MODULES.find(x=>x.key===S.route); const VPT={'diem-danh':vpBangCongLabel(),'lich-hop':'Lịch công tác','cong-viec':'Công việc','thong-bao':'Thông báo','kpi':'KPI','luong':'Lương','de-xuat':'Đề xuất','nhan-su':'Nhân sự','nhac-nho':'Nhắc nhở của tôi'};
   const title=VPT[S.route]? VPT[S.route] : cb? PHASES.cb+' › '+cb[1] : S.route===NAV_TV[0]? PHASES.dt+' › '+NAV_TV[1] : S.route===NAV_DM[0]? NAV_DM[1] : m? (['goi-thau','thanh-toan'].includes(m.key)? PHASES.dt+' › ':'')+m.label: S.route==='hien-truong'?'Hiện trường':S.route==='huong-dan'?'Hướng dẫn sử dụng':S.route==='trinh-duyet'?'Trình duyệt hồ sơ':S.route==='canh-bao'?'Trung tâm cảnh báo':S.route==='van-phong'?(typeof vpW==='function'?vpW():'Điểm danh'):S.route==='ework-cu'?'Dữ liệu e-work cũ':S.route==='ho-so'?'Hồ sơ nhân sự':'Danh mục chức năng';
   const g=myGroup();
   $('#top').innerHTML=`<button class="btn ghost sm menu-btn" data-act="menu" aria-label="Mở menu">${ic('menu').replace('<svg','<svg width="18" height="18"')}</button>
     <div class="title">${esc(title)}</div><div class="sp"></div>
-    ${['van-phong','de-xuat','diem-danh','nhan-su','ho-so','lich-hop','thong-bao','kpi','luong'].includes(S.route)?'':`<select id="gpid" data-f="__pid" aria-label="Lọc theo dự án">${opts(projOpts(), S.pid, 'Tất cả dự án')}</select>`}
+    ${['van-phong','de-xuat','diem-danh','nhan-su','ho-so','lich-hop','thong-bao','kpi','luong','nhac-nho'].includes(S.route)?'':`<select id="gpid" data-f="__pid" aria-label="Lọc theo dự án">${opts(projOpts(), S.pid, 'Tất cả dự án')}</select>`}
     ${themeBtn()}${wfBell()}
     ${Store.mode==='server'?'':'<span class="mode" title="Thay đổi chưa được lưu">Mất kết nối máy chủ</span>'}
     <div class="who"><button class="btn ghost sm" data-act="account" title="Tài khoản"><span class="avatar">${esc(initials(S.user.name))}</span><span class="nm" style="text-align:left;line-height:1.2">${esc(S.user.name)}<br><span class="small muted">${esc(g?g.name:'')}</span></span></button></div>`;
@@ -493,12 +493,14 @@ const AL_COLS=[{h:'Mức độ',f:a=>pill(AL_LV[a.lvl]||a.lvl, a.lvl),x:a=>AL_LV
   {xo:1,h:'Dự án',f:a=>`<span class="num">${esc(a.pcode||'')}</span>`,x:a=>a.pcode||''},{xo:1,h:'Gói thầu',f:a=>`<span class="num">${esc(a.kcode||'')}</span>`,x:a=>a.kcode||''},{xo:1,h:'Hợp đồng',f:a=>`<span class="num small">${esc((get('contracts',a.cid)||{}).number||'')}</span>`,x:a=>(get('contracts',a.cid)||{}).number||''},
   {h:'Nội dung',f:a=>a.text,x:a=>cellText(a.text)},{h:'Đơn vị thực hiện',f:a=>esc(a.who||''),x:a=>a.who||''},{h:'Thời hạn',f:a=>`<span class="num">${a.due?fmtDate(a.due):''}</span>`,x:a=>a.due?fmtDate(a.due):''}];
 VIEWS['canh-bao']=()=>{ const all=alerts({all:true}); const rows=alertCenterRows(); const pid=S.pid||S.f.cbp||'';
+  /* Bản 1.10.32: người gửi nhắc được (trưởng phòng, Ban giám đốc) có nút Nhắc trên từng cảnh báo */
+  const nd=typeof nhData==='function'&&S.user? nhData() : null, nhSend=!!(nd&&!nd.error&&nd.canSend); if(typeof VP!=='undefined') VP._alr=rows;
   const nb=rows.filter(a=>a.lvl==='bad').length;
   return `<div class="head"><div class="grow"><h1>Trung tâm cảnh báo</h1><p>${all.length} cảnh báo trong phạm vi được giao; đang hiển thị ${rows.length} (${nb} mức đỏ, ${rows.length-nb} mức vàng). Bấm Xem để mở đúng hồ sơ cần xử lý.</p></div><button class="btn" data-act="export-alerts">Xuất Excel</button></div>
   <div class="toolbar"><select data-f="cbl" aria-label="Mức độ">${opts([['bad','Đỏ: quá hạn, nghiêm trọng'],['warn','Vàng: sắp đến hạn, cần theo dõi']],S.f.cbl||'','Mọi mức độ')}</select>
     ${!S.pid?`<select data-f="cbp" aria-label="Dự án" style="max-width:340px">${opts(projOpts(),pid,'Tất cả dự án')}</select>`:''}<select data-f="cbk" aria-label="Nhóm cảnh báo">${opts(ALERT_KINDS,S.f.cbk||'','Mọi nhóm')}</select>
     <input type="search" data-f="cbq" value="${esc(S.f.cbq||'')}" placeholder="Tìm nội dung, đơn vị…" aria-label="Tìm cảnh báo"></div>
-  <div class="card">${table(AL_COLS.filter(c=>!c.xo), rows.map((a,i)=>({...a,id:'al'+i})), {nopage:true, empty:'Không có cảnh báo phù hợp bộ lọc.', actions:a=>a.go?`<button class="btn sm ghost" data-act="alert-go" data-id="${esc(a.go)}">Xem</button>`:''})}</div>`;
+  <div class="card">${table(AL_COLS.filter(c=>!c.xo), rows.map((a,i)=>({...a,id:'al'+i,_i:i})), {nopage:true, empty:'Không có cảnh báo phù hợp bộ lọc.', actions:a=>(a.go?`<button class="btn sm ghost" data-act="alert-go" data-id="${esc(a.go)}">Xem</button>`:'')+(nhSend?`<button class="btn sm ghost" data-act="nh-alert" data-id="${a._i}" title="Gửi tin nhắc người phụ trách">Nhắc</button>`:'')})}</div>`;
 };
 ACT['export-alerts']=()=>{ const rows=alertCenterRows(); const pid=S.pid||S.f.cbp||'';
   exportXlsx(`CanhBao_${TODAY}.xlsx`, [{name:'Canh bao', title:'DANH SÁCH CẢNH BÁO, VIỆC CẦN XỬ LÝ', money:[], sub:BR.reportOrg+' · Lập ngày '+fmtDate(TODAY)+(pid?' · Dự án '+((projOf(pid)||{}).code||''):''), head:AL_COLS.map(c=>c.h), rows:rows.map(a=>AL_COLS.map(c=>c.x(a)))}]);
@@ -525,6 +527,7 @@ const projFields=(p)=>[
   ...(isIT()?[{key:'field',label:'Lĩnh vực',type:'select',options:()=>catalog('Lĩnh vực')}]:[]),
   {key:'reportType',label:'Hồ sơ dự án',type:'select',options:()=>catalog('Hồ sơ dự án')},
   {key:'owner',label:'Chủ đầu tư / Đại diện',def:BR.ownerDefault},{key:'location',label:XD('Địa điểm xây dựng','Địa điểm, phạm vi triển khai'),ph:XD('','Sở, ngành, xã/phường triển khai…')},
+  ...(typeof VP!=='undefined' && VP.st? [{key:'managerUserId',label:'Cán bộ phụ trách riêng (không bắt buộc)',type:'select',options:()=>D('users').filter(u=>u.active!==false && !u.sample).sort(by('name')).map(u=>[u.id,u.name+' ('+u.username+')']),hint:'Cảnh báo của dự án luôn gửi trưởng phòng và người cùng phụ trách phòng dự án; chọn ở đây thì gửi thêm người này.'}]:[]),
   {key:'desc',label:'Quy mô, mô tả',type:'textarea',ph:XD('','Phần mềm, hạ tầng, số người dùng, số đơn vị triển khai…')},
   {key:'viewerIds',label:'Tài khoản khách hàng được xem dự án',type:'checks',options:()=>viewerUsers().map(u=>[u.id,u.name+' ('+u.username+')']),
     hint:viewerUsers().length?'Tài khoản khách hàng chỉ thấy các dự án được đánh dấu ở đây.':'Chưa có tài khoản khách hàng. Quản trị tạo tài khoản thuộc nhóm có thiết lập "Chỉ thấy dự án được gán cho tài khoản", sau đó gán tại đây.'}];

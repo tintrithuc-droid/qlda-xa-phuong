@@ -30,6 +30,7 @@ function cvActs(r, full){
   if(r.canCollabDone) b.push(`<button class="btn sm" data-act="cv-cdone" data-id="${esc(r.id)}">Xong phần tôi</button>`);
   if(r.canWork && !r.hasChildren && r.role!=='phoi-hop') b.push(`<button class="btn sm" data-act="cv-done" data-id="${esc(r.id)}">${cvRM()?'Nộp sản phẩm':'Báo xong'}</button>`);
   if(r.canReview) b.push(`<button class="btn sm primary" data-act="cv-review" data-id="${esc(r.id)}">Nghiệm thu</button>`);
+  if(full && r.canEdit && r.assigneeUserId && r.status!=='Hoàn thành' && r.status!=='Đã hủy' && VP.st && (!VP.st.me || r.assigneeUserId!==(S.user&&S.user.id))) b.push(`<button class="btn sm ghost" data-act="nh-task" data-id="${esc(r.id)}" title="Gửi tin nhắc người làm">Nhắc</button>`);
   if(!full && r.extendPending) b.push(`<span class="pill warn" title="Có đề nghị gia hạn chờ duyệt">Xin gia hạn</span>`);
   return b.join(' ');
 }
@@ -241,10 +242,10 @@ ACT['cv-view']=async (id,el,ev)=>{ if(ev&&ev.preventDefault) ev.preventDefault()
   let d; try{ d=await api('GET','/api/vp/viec/'+encodeURIComponent(id)); }catch(ex){ return toast(errText(ex),'err'); }
   const r=d.row; VP.cvd=d; VP.cv['_d|'+r.id]={rows:[r], resultMode:d.resultMode, trackProgress:d.trackProgress};
   const li=(k,v)=>v?`<div class="fld"><label>${k}</label><div>${v}</div></div>`:'';
-  const fileRow=f=>`<div class="cv-file"><a href="/api/files/${esc(f.fileId)}" target="_blank" rel="noopener">${esc(f.fileName)}</a> <span class="small muted">${fmtSize(f.size)} · ${esc(f.uploadedBy||'')} · ${fmtDT(f.uploadedAt)}</span></div>`;
+  const fileRow=f=>`<div class="cv-file"><a href="/api/files/${esc(f.fileId)}" target="_blank" rel="noopener">${esc(f.fileName)}</a> <span class="small muted">${fmtSize(f.size)} · ${esc(f.uploadedBy||'')} · ${nhDT(f.uploadedAt)}</span></div>`;
   const logFiles=lid=>d.files.filter(f=>f.ref===lid).map(fileRow).join('');
   const logs=d.logs.slice().reverse().map(l=>`<li><div><b>${esc((cvRM()&&CV_LOG_RM[l.kind])||CV_LOG[l.kind]||l.kind)}</b>${l.progress!=null&&l.kind==='cap-nhat'?` · ${l.progress}%`:''}${l.newDue?` · hạn mới ${fmtDate(l.newDue)}`:''}${l.state?` · ${pill(l.state, l.state==='Đã duyệt'?'ok':l.state==='Từ chối'?'bad':'warn')}`:''}
-      <span class="small muted"> · ${esc(l.byName||'')} · ${fmtDT(l.at)}${l.decidedBy?` · duyệt: ${esc(l.decidedBy)}`:''}</span></div>${l.content?`<div style="white-space:pre-wrap">${esc(l.content)}</div>`:''}${logFiles(l.id)}
+      <span class="small muted"> · ${esc(l.byName||'')} · ${nhDT(l.at)}${l.decidedBy?` · duyệt: ${esc(l.decidedBy)}`:''}</span></div>${l.content?`<div style="white-space:pre-wrap">${esc(l.content)}</div>`:''}${logFiles(l.id)}
       ${l.canDecide?`<div style="margin-top:4px"><button class="btn sm primary" data-act="cv-ext-ok" data-id="${esc(r.id+'|'+l.id+'|1')}">Duyệt gia hạn</button> <button class="btn sm ghost" data-act="cv-ext-ok" data-id="${esc(r.id+'|'+l.id+'|0')}">Từ chối</button></div>`:''}</li>`).join('');
   const gen=d.files.filter(f=>!f.ref);
   openModal(`<div class="mform wide"><header><h3>${esc(r.name)}</h3><button type="button" class="icon-btn" data-close aria-label="Đóng">×</button></header>
@@ -256,7 +257,7 @@ ACT['cv-view']=async (id,el,ev)=>{ if(ev&&ev.preventDefault) ev.preventDefault()
     ${li('Trạng thái', cvStatus(r)+(r.doneDate?' xong '+fmtDate(r.doneDate):'')+(r.reopenCount?`, ${cvRM()?'trả lại sửa':'mở lại'} ${r.reopenCount} lần`:'')+(r.fromEwork?' <span class="small muted">· chuyển từ e-work</span>':''))}${cvTP()?li('Tiến độ', cvBar(r.progress)):''}</div>
     ${r.note?`<div><div class="eyebrow">${cvRM()?'Ghi chú, kết quả':'Nội dung, yêu cầu'}</div><div style="white-space:pre-wrap">${esc(r.note)}</div></div>`:''}
     ${d.children.length?`<div><div class="eyebrow">${cvRM()?'Sản phẩm thành phần':'Việc con'} (${d.children.length})</div>${d.children.map(c=>`<div><a href="#" data-act="cv-view" data-id="${esc(c.id)}">${esc(c.name)}</a> <span class="small muted">· ${esc(c.assignee||'')} · hạn ${fmtDate(c.due)} · ${esc(c.status||'')}</span></div>`).join('')}</div>`:''}
-    ${(d.overtime||[]).length?`<div><div class="eyebrow">Tăng ca cho việc này (${fmtN(r.overtimeHours,1)} giờ)</div>${d.overtime.map(o=>`<div>${esc(o.code)} · ${esc(o.name||'')} · ${fmtDT(o.fromAt)} · <b>${fmtN(o.hours,1)} giờ</b> · ${vpStatus(o.status)}${o.reason?` <span class="small muted">${esc(o.reason)}</span>`:''}</div>`).join('')}</div>`:''}
+    ${(d.overtime||[]).length?`<div><div class="eyebrow">Tăng ca cho việc này (${fmtN(r.overtimeHours,1)} giờ)</div>${d.overtime.map(o=>`<div>${esc(o.code)} · ${esc(o.name||'')} · ${nhDT(o.fromAt)} · <b>${fmtN(o.hours,1)} giờ</b> · ${vpStatus(o.status)}${o.reason?` <span class="small muted">${esc(o.reason)}</span>`:''}</div>`).join('')}</div>`:''}
     <div><div class="eyebrow">Tệp đính kèm</div>${gen.length?gen.map(fileRow).join(''):'<div class="small muted">Chưa có tệp.</div>'}${d.canAttach?`<label class="btn sm ghost" style="margin-top:6px">+ Thêm tệp<input type="file" multiple hidden data-cvfile="${esc(r.id)}"></label>`:''}</div>
     <div><div class="eyebrow">Nhật ký xử lý</div>${logs?`<ul class="cv-log">${logs}</ul>`:'<div class="small muted">Chưa có.</div>'}</div></div>
     <footer>${r.canEdit&&!r.hasChildren?`<button class="btn ghost danger" data-act="cv-del" data-id="${esc(r.id)}">Xóa</button>`:''}<span style="flex:1"></span>${cvActs(r,true)}${r.canEdit?`<button class="btn" data-act="cv-edit" data-id="${esc(r.id)}">Sửa</button>`:''}</footer></div>`);
@@ -295,3 +296,68 @@ function pjTasks(p){
   return `<div class="card"><div class="ch"><h2>Công việc của dự án</h2>${ps?`<span class="small muted" style="flex:1;margin-left:12px">${cvChips(ps.sum)}</span>`:''}<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary sm" data-act="cv-add" data-id="${esc(p.id)}|">+ Thêm việc</button></span></div>
     ${cvTree(d.rows.filter(r=>r.status!=='Đã hủy'), d.summary, {add:true, hideProject:true, packages:pk, projects:[{id:p.id,name:p.name}], empty:'Chưa có công việc.'})}</div>`;
 }
+
+/* ===== Bản 1.10.32 (anh Trí 01/12/2026): "Nhắc nhở của tôi": danh sách việc cần làm của từng người, tin nhắn nhắc việc gửi ngay hoặc hẹn giờ,
+   tự gửi lên điện thoại 07:50 (gộp nhắc nhận nhiệm vụ; sáng đầu tuần kèm cảnh báo dự án) và 16:30 (việc hạn hôm nay chưa nộp) ===== */
+EXTRA_ROUTES.push('nhac-nho');
+VP.nh={};
+const nhData = () => vpFetch(VP.nh, TODAY, '/api/nhac');
+function nhReset(){ VP.nh={}; }
+function nhCount(){ const d=VP.nh[TODAY]; if(d===undefined && S.user && !VP._nhReq){ VP._nhReq=1; setTimeout(()=>nhData(),1500); } if(!d||d.error) return 0;
+  return (d.unread||0)+d.items.filter(x=>x.lvl==='bad'||x.kind==='nhan-nhiem-vu'||x.kind==='viec-hom-nay').length; }
+const NH_GRP=[['Hôm nay',['nhan-nhiem-vu','luong','viec-qua-han','viec-hom-nay']],['Sắp đến hạn',['viec-sap-han']],['Chờ bạn xử lý',['nghiem-thu','xac-nhan-viec','de-xuat']],['Cảnh báo dự án bạn phụ trách',['hop-dong']]];
+const nhLvl = l => l==='bad'? pill('Gấp','bad') : l==='warn'? pill('Cần làm','warn') : pill('Theo dõi','');
+function nhItem(x){ return `<div class="alr ${x.lvl==='bad'?'bad':'warn'}"><span class="alr-d">${x.lvl==='bad'?'Gấp':x.lvl==='warn'?'Cần làm':'Theo dõi'}</span><span class="alr-t">${esc(x.text)}</span>${x.url?`<a class="btn sm ghost" href="${esc(x.url)}">Xem</a>`:''}</div>`; }
+VIEWS['nhac-nho']=()=>{
+  const d=nhData();
+  if(d===null) return '<div class="empty">Đang tải…</div>';
+  if(d.error) return `<div class="alert bad">${esc(d.error)}</div>`;
+  const grp=NH_GRP.map(([t,ks])=>{ const xs=d.items.filter(x=>ks.includes(x.kind)); return xs.length? `<h3 style="margin:12px 0 6px">${esc(t)} (${xs.length})</h3><div class="alrs">${xs.map(nhItem).join('')}</div>` : ''; }).join('');
+  const msgs=d.messages.length? d.messages.map(m=>`<div class="nh-msg" style="padding:8px 0;border-top:1px solid var(--line)${m.readAt?'':';font-weight:600'}">
+      <div class="small muted">${esc(m.fromName||'Hệ thống')} · ${nhDT(m.sentAt)}${m.readAt?'':' · <span style="color:var(--accent)">mới</span>'}</div>
+      <div style="white-space:pre-line">${esc(m.text)}</div>
+      <div class="small">${m.url?`<a href="${esc(m.url)}" data-act="nh-read" data-id="${esc(m.id)}">Mở việc liên quan</a> · `:''}${m.readAt?'':`<a href="#" data-act="nh-read" data-id="${esc(m.id)}">Đã xem</a>`}</div></div>`).join('') : '<div class="small muted">Chưa có tin nhắc nào.</div>';
+  const sent=d.canSend? `<div class="card"><div class="ch"><h2>Nhắc đã gửi</h2><button class="btn sm primary" data-act="nh-send">Gửi nhắc</button></div>
+      ${d.sent.length? table([{h:'Người nhận',k:'to'},{h:'Nội dung',f:r=>`<span style="white-space:pre-line">${esc(r.text)}</span>`},{h:'Gửi lúc',f:r=>r.sentAt? nhDT(r.sentAt) : `<span class="pill warn">Hẹn ${nhDT(r.sendAt)}</span>`},{h:'Đã xem',f:r=>r.readAt? nhDT(r.readAt) : '<span class="muted">chưa</span>'}], d.sent, {actions:r=>r.sentAt?'':`<button class="btn sm ghost danger" data-act="nh-cancel" data-id="${esc(r.id)}">Hủy</button>`}) : '<div class="small muted">Bạn chưa gửi tin nhắc nào. Bấm "Gửi nhắc" để nhắc người trong phòng hoặc người bạn đã giao việc.</div>'}</div>` : '';
+  const off=new Set(d.off||[]);
+  return `<div class="head"><div class="grow"><h1>Nhắc nhở của tôi</h1></div>${d.canSend?'<button class="btn primary" data-act="nh-send">Gửi nhắc</button>':''}</div>
+  <div class="grid g2">
+    <div class="card"><h2 style="margin-top:0">Việc cần làm</h2>${grp || '<div class="alert ok">Không có việc nào cần nhắc. Tốt lắm!</div>'}</div>
+    <div class="card"><h2 style="margin-top:0">Tin nhắc việc${d.unread?` <span class="pill warn">${d.unread} mới</span>`:''}</h2>${msgs}</div>
+  </div>
+  ${sent}
+  <div class="card"><h2 style="margin-top:0">Nhận nhắc trên điện thoại</h2>
+    <p class="small muted" style="margin-top:0">Ngày làm việc, phần mềm tự gửi tin lên điện thoại đã bật nhắc. Không có việc gì cần nhắc thì không gửi.</p>
+    <label class="small" style="display:block"><input type="checkbox" data-act="nh-off" data-id="sang" ${off.has('sang')?'':'checked'}> Bản tin buổi sáng${d.times.sang?' ('+esc(d.times.sang)+')':''}: việc quá hạn, đến hạn, chờ duyệt; sáng đầu tuần kèm cảnh báo dự án</label>
+    ${d.times.chieu?`<label class="small" style="display:block"><input type="checkbox" data-act="nh-off" data-id="chieu" ${off.has('chieu')?'':'checked'}> Nhắc cuối ngày (${esc(d.times.chieu)}): việc hạn hôm nay chưa nộp</label>`:''}
+    <div class="small muted">Nhắc nhận nhiệm vụ buổi sáng luôn được gửi.</div>
+    ${typeof vpPushHTML==='function'? vpPushHTML() : ''}</div>`;
+};
+const nhDT = t => { if(!t) return ''; const d=new Date(t); return d.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',timeZone:'Asia/Ho_Chi_Minh'}); };
+ACT['nh-read']=async id=>{ try{ await api('POST',`/api/nhac/${encodeURIComponent(id)}/doc`); }catch(e){} const d=VP.nh[TODAY]; const m=d&&d.messages&&d.messages.find(x=>x.id===id);
+  if(m){ if(!m.readAt){ m.readAt=new Date().toISOString(); d.unread=Math.max(0,(d.unread||1)-1); } if(m.url){ location.hash=m.url.replace(/^\//,''); return; } } render(); };
+ACT['nh-cancel']=async id=>{ try{ await api('DELETE',`/api/nhac/${encodeURIComponent(id)}`); nhReset(); toast('Đã hủy tin hẹn giờ'); render(); }catch(e){ toast(errText(e),'err'); } };
+ACT['nh-off']=async (slot, el)=>{ const d=VP.nh[TODAY]; if(!d) return; const off=new Set(d.off||[]); const cb=el||document.querySelector(`[data-act="nh-off"][data-id="${slot}"]`);
+  if(cb && cb.checked) off.delete(slot); else off.add(slot);
+  try{ const r=await api('PUT','/api/nhac/tuy-chon',{off:[...off]}); d.off=r.off; toast(cb&&cb.checked?'Đã bật':'Đã tắt'); }catch(e){ toast(errText(e),'err'); } };
+/* Mẫu soạn tin nhắc: to (mã tài khoản hoặc mảng), text, url */
+function nhCompose(pre={}){
+  const go=d=>{ const ppl=d.people||[]; if(!ppl.length){ toast('Bạn chưa nhắc được ai (chỉ trưởng phòng, Ban giám đốc, người giao việc gửi nhắc).','err'); return; }
+    const to=[].concat(pre.to||[]).filter(u=>ppl.some(p=>p.id===u));
+    const now=new Date(Date.now()+7*3600e3); const def=new Date(now.getTime()+3600e3).toISOString().slice(0,16);
+    openForm({title:'Gửi nhắc việc', narrow:true, submit:'Gửi', value:{to, text:pre.text||'', when:'ngay', at:def},
+      fields:[{key:'to',label:'Người nhận',type:'checks',req:true,full:true,options:()=>ppl.map(p=>[p.id, p.name+(p.dept?' · '+p.dept:'')+(p.head?' (phụ trách dự án)':'')])},
+        {key:'text',label:'Nội dung nhắc',type:'textarea',req:true,full:true,ph:'Ví dụ: Anh/chị cập nhật số hợp đồng và ngày ký gói TV04 trong hôm nay.'},
+        {key:'when',label:'Thời gian gửi',type:'select',options:[['ngay','Gửi ngay'],['hen','Hẹn giờ gửi']]},
+        {key:'at',label:'Gửi lúc (nếu hẹn giờ)',ph:'yyyy-mm-ddThh:mm',hint:'Ví dụ '+def.replace('T',' ')+'. Nên hẹn đầu giờ làm việc (08:00) hoặc đầu giờ chiều (13:30).'}],
+      onSave:async v=>{ const to=[].concat(v.to||[]); if(!to.length) throw new Error('Chọn người nhận.');
+        let at=null; if(v.when==='hen'){ at=String(v.at||'').trim().replace(' ','T'); if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at)) throw new Error('Giờ hẹn ghi dạng 2026-12-01 08:00.'); }
+        const r=await api('POST','/api/nhac',{to, text:v.text, url:pre.url||null, sendAt:at}); nhReset(); setTimeout(()=>{ toast(r.scheduled?`Đã hẹn gửi ${r.count} người`:`Đã gửi nhắc ${r.count} người`); render(); },50); return r; }}); };
+  const d=VP.nh[TODAY]; if(d&&!d.error) go(d); else api('GET','/api/nhac').then(r=>{ VP.nh[TODAY]=r; go(r); }).catch(e=>toast(errText(e),'err'));
+}
+ACT['nh-send']=()=>nhCompose();
+/* Nút "Nhắc" ở Trung tâm cảnh báo: soạn sẵn nội dung cảnh báo, chọn sẵn người phụ trách dự án */
+ACT['nh-alert']=i=>{ const a=(VP._alr||[])[+i]; if(!a) return; const d=VP.nh[TODAY]; const heads=d&&d.people? d.people.filter(p=>p.head).map(p=>p.id) : [];
+  nhCompose({to:heads, text:'Đề nghị cập nhật: '+cellText(a.text).trim(), url:'/#canh-bao'}); };
+/* Nút "Nhắc" ở chi tiết công việc (người giao việc, trưởng phòng) */
+ACT['nh-task']=id=>{ const r=cvRow(id)||VP.cvd&&VP.cvd.row; if(!r) return; nhCompose({to:r.assigneeUserId?[r.assigneeUserId]:[], text:`Nhắc việc: ${r.name}${r.due?' (hạn '+fmtDate(r.due)+')':''}. Anh/chị cập nhật tiến độ, nộp sản phẩm đúng hạn.`, url:'/#cong-viec'}); };

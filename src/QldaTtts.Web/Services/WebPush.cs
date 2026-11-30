@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -229,11 +229,13 @@ public class RemindService : BackgroundService
     {
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         if (!await db.Users.AnyAsync(ct)) return;
-        if (await VpRemind.MorningTick(db, VnTime.Now, _log, ct) is { } r)
+        // Bản 1.10.32: bản tin nhắc việc buổi sáng (gộp nhắc nhận nhiệm vụ) và cuối ngày, tin nhắc hẹn giờ
+        if (await NhacViec.SlotTick(db, VnTime.Now, _log, ct) is { } r)
         {
-            db.Logs.Add(new AuditLog { Id = "log-" + Guid.NewGuid().ToString("N")[..16], Ts = DateTime.UtcNow, Username = "he-thong", Fullname = "Hệ thống", Action = "Nhắc nhận nhiệm vụ buổi sáng", Module = "Hệ thống", Target = $"{r.People} người, {r.Devices} thiết bị" });
+            db.Logs.Add(new AuditLog { Id = "log-" + Guid.NewGuid().ToString("N")[..16], Ts = DateTime.UtcNow, Username = "he-thong", Fullname = "Hệ thống", Action = r.Slot == NhacViec.SlotMorning ? "Nhắc nhận nhiệm vụ buổi sáng" : "Nhắc việc cuối ngày", Module = "Hệ thống", Target = $"{r.People} người, {r.Devices} thiết bị" });
             await db.SaveChangesAsync(ct);
             if (r.People > 0) _log.LogInformation("Đã nhắc {P} người ({D} thiết bị)", r.People, r.Devices);
         }
+        if (await NhacViec.SendDue(db, _log, ct) is var n && n > 0) _log.LogInformation("Đã gửi {N} tin nhắc việc hẹn giờ", n);
     }
 }

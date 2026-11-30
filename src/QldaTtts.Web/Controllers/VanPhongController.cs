@@ -560,6 +560,9 @@ public class VanPhongController : ApiControllerBase
         if (v.Saturday == "cach-tuan" && !(DateOnly.TryParse(v.SaturdayAnchor, out var sa) && sa.DayOfWeek == DayOfWeek.Saturday))
             return Error(400, "Thứ Bảy làm cách tuần: chọn ngày mốc là một thứ Bảy có đi làm.");
         if (!(TimeSpan.TryParse(v.RemindAt, out var rat) && rat >= TimeSpan.Zero && rat < TimeSpan.FromHours(24))) v.RemindAt = "07:50";
+        if (string.IsNullOrWhiteSpace(v.NhacChieu)) v.NhacChieu = null;
+        else if (!(System.Text.RegularExpressions.Regex.IsMatch(v.NhacChieu.Trim(), @"^\d{2}:\d{2}$") && TimeSpan.TryParse(v.NhacChieu, out var nca) && nca < TimeSpan.FromHours(24))) return Error(400, "Giờ nhắc cuối ngày ghi dạng 16:30 (để trống là không nhắc).");
+        if (string.IsNullOrWhiteSpace(v.ProjectDeptId) || !await Db.Departments.AnyAsync(d => d.Id == v.ProjectDeptId)) v.ProjectDeptId = null;
         v.GreetWork = string.IsNullOrWhiteSpace(v.GreetWork) ? new VpSettings().GreetWork : v.GreetWork.Trim()[..Math.Min(300, v.GreetWork.Trim().Length)];
         v.GreetOff = string.IsNullOrWhiteSpace(v.GreetOff) ? new VpSettings().GreetOff : v.GreetOff.Trim()[..Math.Min(300, v.GreetOff.Trim().Length)];
         VpSettings.Save(Db, v, Uc.User.Username);

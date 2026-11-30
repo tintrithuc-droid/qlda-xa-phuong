@@ -23,6 +23,10 @@ public class VpSettings
     public bool LeaveSeniorityBonus { get; set; } = true;
     /// <summary>Bản 1.10.16: giờ nhắc người chưa nhận nhiệm vụ (trống = không nhắc).</summary>
     public string? RemindAt { get; set; } = "07:50";
+    /// <summary>Bản 1.10.32: giờ nhắc cuối ngày (việc đến hạn hôm nay chưa nộp, chưa nhận nhiệm vụ); trống = không nhắc.</summary>
+    public string? NhacChieu { get; set; } = "16:30";
+    /// <summary>Bản 1.10.32: phòng phụ trách dự án (trưởng phòng, người cùng phụ trách nhận cảnh báo mọi dự án); trống = phòng có tên chứa "dự án".</summary>
+    public string? ProjectDeptId { get; set; }
     /// <summary>Làm việc thứ Bảy: "khong", "sang" (buổi sáng), "ca-ngay", "cach-tuan" (tuần làm cả ngày, tuần nghỉ, luân phiên).</summary>
     public string Saturday { get; set; } = "khong";
     /// <summary>Bản 1.10.4: một thứ Bảy có đi làm (yyyy-MM-dd) làm mốc cho chế độ "cach-tuan"; các thứ Bảy cách mốc số chẵn tuần là ngày làm.</summary>

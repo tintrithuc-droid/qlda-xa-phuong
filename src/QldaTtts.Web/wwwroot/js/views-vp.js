@@ -204,19 +204,28 @@ ACT['vp-req-form']=async (type, el, ev, rec)=>{
   if(fs.includes('otkind')){ F.push({key:'title',label:'Loại tăng ca',type:'select',req:true,full:true,def:VP_OT_KINDS[0],options:VP_OT_KINDS});
     F.unshift({key:'_i',type:'html',html:`<div class="fld full small muted"><span>Phiếu xác nhận tăng ca lập <b>sau khi đã làm</b>, mỗi phiếu một ngày: bình thường tối đa ${fmtN(VP.st.otMax?.normal??3,1)} giờ, theo yêu cầu gấp tối đa ${fmtN(VP.st.otMax?.urgent??4,1)} giờ. Trưởng bộ phận hoặc Giám đốc duyệt; duyệt trong tháng nào tính vào lương tháng đó (hệ số ngày thường, ngày nghỉ, ngày lễ theo thiết lập lương của công ty).</span></div>`}); }
   if(type==='Tăng ca' && otTasks.length) F.push({key:'taskId',label:'Tăng ca cho công việc',type:'select',full:true,options:otTasks.map(t=>[t.id,(t.projectName?t.projectName+' › ':'')+t.name+(t.status==='Hoàn thành'?' (đã xong)':'')]),hint:'Việc bạn làm chính hoặc phối hợp; giờ tăng ca hiện trong chi tiết công việc.'});
-  if(fs.includes('day')) F.push({key:'fd',label: type==='Tăng ca'?'Ngày đã tăng ca':'Ngày',type:'date',req:true,def:TODAY});
+  if(fs.includes('day')) F.push({key:'fd',label: type==='Tăng ca'?'Ngày đã tăng ca':type==='Xăng xe'?'Ngày đi':'Ngày',type:'date',req:type!=='Xăng xe',def:TODAY});
   if(fs.includes('times')) F.push({key:'ft',label:'Từ giờ',ph:'17:30'},{key:'tt',label:'Đến giờ',ph:'20:00'});
   if(fs.includes('due')) F.push({key:'td',label:'Hạn mới',type:'date',req:true});
   if(fs.includes('days')) F.push({key:'days',label:'Số ngày (để trống: tự tính theo ngày làm việc)',type:'number'});
   if(fs.includes('hours')) F.push({key:'hours',label: type==='Tăng ca'?'Số giờ đã làm thêm':'Số giờ (để trống: tự tính)',type:'number',req:type==='Tăng ca'});
-  if(fs.includes('km')) F.push({key:'hours',label:`Số km (${fmtN(VP_KM)} đ/km)`,type:'number',req:true});
-  if(fs.includes('place')) F.push({key:'place',label: type==='Xăng xe'?'Lộ trình':'Nơi công tác',req:true,full:true});
+  /* Bản 1.10.31 (phản ánh 30/11): xăng xe thanh toán cả tháng (tổng km, diễn giải nhiều dòng, đính bảng tổng hợp) hoặc từng chuyến */
+  const fuel=type==='Xăng xe', fuelMonth0 = fuel && (r.id? /^Xăng xe tháng/.test(r.title||'') : true);
+  if(fuel){ const ms=[]; const d0=new Date(Date.now()+7*36e5); for(let i=0;i<4;i++){ const d=new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth()-i, 1)); const k=d.toISOString().slice(0,7); ms.push([k,'Tháng '+k.slice(5)+'/'+k.slice(0,4)]); }
+    const curMon = r.fromAt? isoLocal(parseTs(r.fromAt)).slice(0,7) : (d0.getUTCDate()<=10? ms[1][0] : ms[0][0]);
+    F.unshift({key:'fmode',label:'Thanh toán',type:'select',req:true,full:true,def:fuelMonth0?'thang':'chuyen',options:[['thang','Cả tháng (tổng hợp các chuyến trong tháng)'],['chuyen','Một chuyến đi']]});
+    F.push({key:'mon',label:'Tháng',type:'select',req:true,def:curMon,options:ms}); r.mon=r.mon||curMon; }
+  if(fs.includes('km')) F.push({key:'hours',label: fuel?`Số km (${fmtN(VP_KM)} đ/km; cả tháng ghi tổng số km)`:`Số km (${fmtN(VP_KM)} đ/km)`,type:'number',req:true});
+  if(fs.includes('place')) F.push(fuel? {key:'place',label:'Lộ trình (một chuyến) hoặc diễn giải các chuyến trong tháng, mỗi chuyến một dòng',type:'textarea',rows:3,keepLines:true,full:true,ph:'Ví dụ: 05/11 Văn phòng - UBND xã A - Văn phòng: 32 km'}
+    : {key:'place',label:'Nơi công tác',req:true,full:true});
   if(fs.includes('amount')) F.push({key:'amount',label:'Số tiền (đồng)',type:'money',req:true});
   F.push({key:'reason',label:'Lý do',type:'textarea',req:fs.includes('reason'),full:true});
+  const nOld=(typeof VPT!=='undefined'&&VPT.cnt['vp-de-xuat']||{})[r.id]||0;
+  F.push({key:'_files',label: fuel?'Đính kèm bảng tổng hợp, hóa đơn (nếu có)':'Đính kèm tệp (nếu có)',type:'files',multiple:true,accept:ATT_ACCEPT,hint:(nOld?`Đã có ${nOld} tệp; tệp chọn thêm sẽ được đính thêm. `:'')+'Tối đa 10 tệp: Excel, PDF, ảnh, Word.'});
   if(type==='Nghỉ phép') F.unshift({key:'_i',type:'html',html:`<div class="fld full small muted">Phép năm ${VP.st.leave.year} còn <b>${fmtN(VP.st.leave.left,1)}</b> ngày.</div>`});
   if(type==='Nghỉ việc riêng có lương') F.unshift({key:'_i',type:'html',html:`<div class="fld full small muted">Theo Điều 115 Bộ luật Lao động: bản thân kết hôn 3 ngày; con đẻ, con nuôi kết hôn 1 ngày; cha, mẹ (cả bên vợ/chồng), vợ hoặc chồng, con chết 3 ngày. Hưởng nguyên lương, không trừ phép năm.</div>`});
   if(type==='Nghỉ ốm, thai sản (BHXH)') F.unshift({key:'_i',type:'html',html:`<div class="fld full small muted">Những ngày này cơ quan BHXH trả trợ cấp theo hồ sơ, công ty không trả lương; không trừ phép năm, không tính vắng không lý do.</div>`});
-  openForm({title:(r.id?'Sửa đề xuất: ':'Đề xuất ')+vpTypeLabel(type).toLowerCase(), fields:F, value:{...r, fd, ft:ft||undefined, td, tt:tt||undefined}, submit: r.id?'Lưu':'Gửi đề xuất',
+  openForm({title:(r.id?'Sửa đề xuất: ':'Đề xuất ')+vpTypeLabel(type).toLowerCase(), fields:F, value:{...r, fd:fd||undefined, ft:ft||undefined, td, tt:tt||undefined}, submit: r.id?'Lưu':'Gửi đề xuất',
     onSave:async v=>{
       const tm=x=>!x||/^\d{1,2}:\d{2}$/.test(x); if(!tm(v.ft)||!tm(v.tt)){ throw new Error('Giờ ghi dạng 08:00.'); }
       const o={id:r.id||uid('dx'), type, title:v.title||null, place:v.place||null, reason:v.reason||null, amount:v.amount??null, taskId:v.taskId||null};
@@ -225,10 +234,20 @@ ACT['vp-req-form']=async (type, el, ev, rec)=>{
       if(fs.includes('due')) o.toAt=vpIso(v.td,'17:30');
       if(fs.includes('days')) o.days = v.days ?? vpWorkDays(o.fromAt, o.toAt);
       if(fs.includes('hours')) o.hours = v.hours ?? (o.toAt? Math.round((Date.parse(o.toAt)-Date.parse(o.fromAt))/36e5*10)/10 : null);
-      if(fs.includes('km')){ o.hours=v.hours; o.amount=Math.round(N(v.hours)*VP_KM); }
+      if(fs.includes('km')){ o.hours=v.hours; o.amount=Math.round(N(v.hours)*VP_KM); if(!(N(v.hours)>0)) throw new Error('Ghi số km lớn hơn 0.'); }
+      if(fuel && v.fmode==='thang'){ const [y,m]=v.mon.split('-').map(Number), last=new Date(Date.UTC(y,m,0)).getUTCDate();
+        o.title='Xăng xe tháng '+v.mon.slice(5)+'/'+v.mon.slice(0,4); o.fromAt=vpIso(v.mon+'-01','08:00'); o.toAt=vpIso(v.mon+'-'+String(last).padStart(2,'0'),'17:30');
+        o.place=v.place||null; if(!o.place && !(v._files||[]).length && !nOld) throw new Error('Cả tháng: ghi diễn giải các chuyến hoặc đính kèm bảng tổng hợp.'); }
+      else if(fuel){ if(!v.fd) throw new Error('Chọn ngày đi.'); if(!v.place) throw new Error('Ghi lộ trình.'); o.title=null; o.toAt=null; }
       if(type==='Nghỉ phép' && N(o.days)>N(VP.st.leave.left) && !await confirmBox(`Số ngày xin nghỉ (${fmtN(o.days,1)}) nhiều hơn số phép còn lại (${fmtN(VP.st.leave.left,1)}). Phần vượt sẽ tính nghỉ không lương. Vẫn gửi?`,'Gửi')) return false;
       const saved=await api('PUT','/api/vp/requests/'+encodeURIComponent(o.id), o);
+      if((v._files||[]).length){ const fd=new FormData(); v._files.forEach(f=>fd.append('files',f));
+        try{ await api('POST','/api/vp/tep/vp-de-xuat/'+encodeURIComponent(o.id), fd); }catch(e){ toast('Đã gửi đề xuất nhưng chưa đính được tệp: '+errText(e),'err'); }
+        if(typeof VPT!=='undefined') delete VPT.cnt['vp-de-xuat']; }
       VP.reqs={}; vpLoad(true); return saved; }});
+  /* Xăng xe: ẩn ô không dùng theo cách thanh toán (cả tháng: chọn tháng; một chuyến: chọn ngày) */
+  if(fuel){ const sel=$('#f_fmode'), sw=()=>{ const m=sel.value==='thang'; const fdBox=$('#f_fd')&&$('#f_fd').closest('.fld'), mBox=$('#f_mon')&&$('#f_mon').closest('.fld'); if(fdBox) fdBox.hidden=m; if(mBox) mBox.hidden=!m; };
+    if(sel){ sel.addEventListener('change',sw); sw(); } }
 };
 ACT['vp-req-edit']=id=>{ const all=Object.values(VP.reqs).flatMap(x=>Array.isArray(x)?x:[]); const r=all.find(x=>x.id===id); if(r) ACT['vp-req-form'](r.type,null,null,r); };
 ACT['vp-req-decide']=async(id,el)=>{

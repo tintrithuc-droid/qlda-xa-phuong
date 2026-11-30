@@ -646,6 +646,7 @@ public class VanPhongController : ApiControllerBase
             var max = Urgent(r.Title) || others.Any(q => Urgent(q.Title)) ? pset.OtMaxUrgent : pset.OtMaxPerDay;
             if (max > 0 && other + r.Hours > max) return Error(400, $"Một ngày tăng ca không quá {max:0.#} giờ" + (other > 0 ? $" (ngày {od:dd/MM} đã ghi {other:0.#} giờ)." : "."));
         }
+        if (r.Type == "Xăng xe" && r.Hours is not > 0) return Error(400, "Đề xuất xăng xe: ghi số km (cả tháng thì ghi tổng số km).");
         // Bản 1.10.17: phiếu tăng ca chọn việc đang làm (việc mình làm chính hoặc phối hợp)
         string? taskId = null;
         if (r.Type == "Tăng ca" && !string.IsNullOrEmpty(r.TaskId))

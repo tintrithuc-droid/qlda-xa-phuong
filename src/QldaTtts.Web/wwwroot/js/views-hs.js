@@ -139,4 +139,9 @@ async function vptInject(col, id, sel){ let l=[]; try{ l=await api('GET',`/api/v
 { const mt=ACT['mt-view']; if(mt) ACT['mt-view']=id=>{ mt(id); vptInject('vp-lich-hop', id, '#ov .mform .fgrid'); }; }
 { const nt=ACT['nt-open']; if(nt) ACT['nt-open']=async(id,el,ev)=>{ const p=nt(id,el,ev); setTimeout(()=>vptInject('vp-thong-bao', id, '#ov .mform > div'),60); return p; }; }
 ACT['vpt-req']=async id=>{ let l=[]; try{ l=await api('GET','/api/vp/tep/vp-de-xuat/'+encodeURIComponent(id)); }catch(e){ toast(errText(e),'err'); return; }
-  openModal(`<div class="mform"><header><h3>Tệp đính kèm đề xuất</h3><button type="button" class="icon-btn" data-close aria-label="Đóng">×</button></header><div style="padding:12px 16px">${vptFilesHtml(l)||'<p class="muted">Không có tệp.</p>'}</div></div>`); };
+  /* Bản 1.10.31: đề xuất của mình còn chờ duyệt thì gỡ được tệp */
+  const r=Object.values(VP.reqs||{}).flatMap(x=>Array.isArray(x)?x:[]).find(x=>x.id===id), mine=r && VP.st && VP.st.me && r.employeeId===VP.st.me.id && r.status==='Chờ duyệt';
+  const rows=l.map(f=>hsFileRow(f,false).replace('</span></li>', mine?`<button class="btn sm ghost danger" data-act="vpt-del" data-id="${esc(id+'|'+f.id)}" title="Gỡ tệp này">Gỡ</button></span></li>`:'</span></li>')).join('');
+  openModal(`<div class="mform"><header><h3>Tệp đính kèm đề xuất</h3><button type="button" class="icon-btn" data-close aria-label="Đóng">×</button></header><div style="padding:12px 16px">${rows?`<ul class="hs-files">${rows}</ul>`:'<p class="muted">Không có tệp.</p>'}</div></div>`); };
+ACT['vpt-del']=async x=>{ const [rid,aid]=x.split('|'); if(!await confirmBox('Gỡ tệp này khỏi đề xuất?','Gỡ tệp')) return;
+  try{ await api('DELETE',`/api/vp/tep/vp-de-xuat/${encodeURIComponent(rid)}/${encodeURIComponent(aid)}`); delete VPT.cnt['vp-de-xuat']; toast('Đã gỡ tệp'); render(); }catch(e){ toast(errText(e),'err'); } };

@@ -238,8 +238,12 @@ public class LuongController : ApiControllerBase
             s.LeaveOver = ps.LeaveOverDeduct ? Math.Min(st.Leave, Math.Max(0, s.LeaveUsedYear - s.LeaveTotal)) : 0;
             // Nghỉ việc riêng có lương (Điều 115) hưởng lương, không trừ phép; nghỉ không lương, nghỉ ốm/thai sản (BHXH chi trả) không tính lương công ty
             s.UnpaidDays = st.Unpaid; s.PrivateLeave = st.PrivateLeave;
-            s.Paid = Math.Max(0, standard - s.Absent - s.LeaveOver - st.Unpaid); s.OtHours = st.Overtime;
-            if (!e.Attendance) { s.NoAttendance = true; s.LeaveOver = 0; s.UnpaidDays = 0; s.Paid = standard; }
+            // Bản 1.10.33 (lỗi T11: người nghỉ việc 21/11 được tính 22/23 công): ngày làm việc trước ngày vào làm, sau ngày nghỉ việc không hưởng lương
+            var outside = 0m;
+            for (var dd = from; dd < from.AddMonths(1); dd = dd.AddDays(1))
+                if ((e.StartDate is { } sd0 && dd < sd0) || (e.EndDate is { } ed0 && dd > ed0)) outside += VnTime.WorkValue(dd, vs);
+            s.Paid = Math.Max(0, standard - s.Absent - s.LeaveOver - st.Unpaid - outside); s.OtHours = st.Overtime;
+            if (!e.Attendance) { s.NoAttendance = true; s.LeaveOver = 0; s.UnpaidDays = 0; s.Paid = Math.Max(0, standard - outside); }
             s.BaseSalary = p?.BaseSalary ?? 0;
             s.TimePay = standard > 0 ? Math.Round(s.BaseSalary * s.Paid / standard, 0) : 0;
             var daily = standard > 0 ? s.BaseSalary / standard : 0;
@@ -435,6 +439,11 @@ public class LuongController : ApiControllerBase
         {
             var fb = slips.Count(x => x.FeedbackStatus == "Chờ xử lý");
             if (fb > 0) return Error(409, $"Còn {fb} kiến nghị lương chưa trả lời: trả lời trước khi duyệt chi.");
+            // Bản 1.10.33 (anh Trí 01/12/2026: "Đủ phiếu mới chốt"): chỉ duyệt chi khi mọi phiếu đã xác nhận hoặc đã hết hạn xác nhận (coi như đồng ý)
+            var ps0 = PaySettings.Load(Db); var today0 = DateOnly.FromDateTime(VnTime.Now);
+            var waiting = slips.Where(x => x.ConfirmedAt == null && x.FeedbackStatus == null && today0 <= ps0.ConfirmWindow(month, x.LockedAt).to
+                && !(x.Data is { } dj && dj.Contains("\"noAttendance\":true", StringComparison.OrdinalIgnoreCase))).ToList();
+            if (waiting.Count > 0) return Error(409, $"Còn {waiting.Count} phiếu lương chưa xác nhận, hạn xác nhận đến hết {ps0.ConfirmWindow(month, waiting[0].LockedAt).to:dd/MM}. Đủ phiếu (hoặc hết hạn) mới duyệt chi.");
             foreach (var sl in slips.Where(x => x.ApprovedAt == null)) { sl.ApprovedAt = DateTime.UtcNow; sl.ApprovedBy = Uc.User.Name; }
         }
         else foreach (var sl in slips) { sl.ApprovedAt = null; sl.ApprovedBy = null; }

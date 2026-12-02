@@ -361,3 +361,33 @@ ACT['nh-alert']=i=>{ const a=(VP._alr||[])[+i]; if(!a) return; const d=VP.nh[TOD
   nhCompose({to:heads, text:'Đề nghị cập nhật: '+cellText(a.text).trim(), url:'/#canh-bao'}); };
 /* Nút "Nhắc" ở chi tiết công việc (người giao việc, trưởng phòng) */
 ACT['nh-task']=id=>{ const r=cvRow(id)||VP.cvd&&VP.cvd.row; if(!r) return; nhCompose({to:r.assigneeUserId?[r.assigneeUserId]:[], text:`Nhắc việc: ${r.name}${r.due?' (hạn '+fmtDate(r.due)+')':''}. Anh/chị cập nhật tiến độ, nộp sản phẩm đúng hạn.`, url:'/#cong-viec'}); };
+
+/* Bản 1.10.34 (anh Trí 03/12/2026: "có nhắc nhưng nút nhận nhiệm vụ phải đi tìm"): chưa nhận nhiệm vụ trong ngày làm việc thì đầu trang có ngay
+   khung Nhận nhiệm vụ một chạm (chọn nơi làm là ghi luôn), trước mọi thông báo, tổng kết tháng, nhắc việc */
+function vpNeedIn(){ const st=VP.st; if(!st||!st.me||!st.me.attendance||!vpSimple()) return false; if(st.day && st.day.canCheck===false) return false; return !(st.attendance&&st.attendance.inAt); }
+function vpQuickIn(){
+  if(!vpNeedIn()) return '';
+  const W=vpW(), w=W.toLowerCase();
+  return `<div class="card vp-quick" id="vp_quick" style="margin:0 0 12px;border:2px solid var(--accent)">
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Hôm nay bạn chưa ${esc(w)}</h2><span class="small muted">${esc(W)} trước ${esc(VP.st.settings.checkIn)}</span></div>
+    <p class="small muted" style="margin:4px 0 10px">Chạm vào nơi làm việc hôm nay là ${esc(w)} xong.</p>
+    <div class="vp-qbtns" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác'],['khac','Khác (ghi nội dung)']].map(([k,l],i)=>`<button class="btn ${i===0?'primary':''} vp-big" data-act="vp-quick" data-id="${k}">${esc(l)}</button>`).join('')}</div></div>`;
+}
+ACT['vp-quick']=async(mode,el)=>{
+  if(mode==='khac'){ S.f.vpmode='khac'; render(); setTimeout(()=>{ const r=document.querySelector('input[name="vp_mode"][value="khac"]'); if(r) r.checked=true; const b=$('#vp_note_box'); if(b) b.style.display=''; const n=$('#vp_note'); if(n){ n.scrollIntoView({behavior:'smooth',block:'center'}); n.focus(); } },50); return; }
+  const btns=[...document.querySelectorAll('[data-act="vp-quick"]')]; btns.forEach(b=>b.disabled=true); if(el) el.textContent='Đang ghi…';
+  try{ const a=await api('POST','/api/vp/check',{kind:'in', mode, note:null, taskIds:[]});
+    VP.st.attendance=a; delete VP.att['me|'+vpMonth()]; if(typeof nhReset==='function') nhReset();
+    toast(`Đã ${vpW().toLowerCase()} lúc ${vpHM(a.inAt)}`+(a.lateMinutes>0?` · muộn ${a.lateMinutes} phút`:'')); render();
+  }catch(e){ toast(errText(e),'err'); btns.forEach(b=>b.disabled=false); render(); }
+};
+const _vpHome4=VIEWS['van-phong'];
+VIEWS['van-phong']=()=>{
+  const html=_vpHome4(); const q=vpQuickIn(); if(!q) return html;
+  /* đặt ngay dưới tiêu đề trang (trước nhắc lương, tổng kết tháng, thông báo quan trọng, nhắc việc) */
+  const k=html.indexOf('</div></div>', html.indexOf('<div class="head">')); if(k<0) return q+html;
+  const cut=k+'</div></div>'.length; return html.slice(0,cut)+q+html.slice(cut);
+};
+/* Trang Nhắc nhở và các trang khác: chưa nhận nhiệm vụ thì có khung một chạm ngay đầu trang Nhắc nhở */
+const _nhView=VIEWS['nhac-nho'];
+VIEWS['nhac-nho']=()=>{ const html=_nhView(); const q=VP.st? vpQuickIn() : ''; return q? q+html : html; };

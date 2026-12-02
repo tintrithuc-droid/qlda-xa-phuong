@@ -163,6 +163,16 @@ function checkVapid(h, vapidPub) {
   ok(aft.length === 1 && aft[0].title === 'Nhắc việc cuối ngày' && /chưa nhận nhiệm vụ/.test(aft[0].body) && !/Việc giao NV/.test(aft[0].body), 'Nhắc chiều sai: ' + JSON.stringify(aft));
   ok(sql(`select count(*) from "AuditLogs" where "Action"='Nhắc việc cuối ngày'`) === '1', 'Thiếu nhật ký nhắc chiều');
 
+  // 1.10.34: chưa nhận nhiệm vụ thì đầu trang có khung một chạm; chạm "Ở công ty" là nhận xong
+  await q.setViewportSize({ width: 390, height: 844 });
+  await q.evaluate(() => { VP.st = null; location.hash = 'van-phong'; }); await q.waitForTimeout(3000);
+  const qb = await q.$('#vp_quick'); ok(qb, 'Thiếu khung nhận nhiệm vụ một chạm');
+  if (qb) { const box = await qb.boundingBox(); ok(box && box.y < 400, 'Khung nhận nhiệm vụ không nằm đầu trang: y=' + (box && box.y)); }
+  await q.screenshot({ path: '/tmp/claude-0/nhan-nv.png' });
+  await q.click('[data-act="vp-quick"][data-id="office"]'); await q.waitForTimeout(2500);
+  ok(!(await q.$('#vp_quick')), 'Đã nhận vẫn hiện khung một chạm');
+  ok(sql(`select count(*) from "Attendances" where "EmployeeId"='ns-nv' and "InAt" is not null`) === '1', 'Chạm Ở công ty không ghi nhận nhiệm vụ');
+  await q.screenshot({ path: '/tmp/claude-0/nhan-nv-xong.png' });
   await b.close(); srv.close();
   if (errs.length) { console.log('v110-nhacviec: LỖI\n' + errs.join('\n')); process.exit(1); }
   console.log('v110-nhacviec: ĐẠT');

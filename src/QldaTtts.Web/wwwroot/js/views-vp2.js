@@ -457,8 +457,10 @@ VIEWS['luong']=()=>{
       : emptyBox(`Chưa có phiếu lương tháng ${m.slice(5)}/${m.slice(0,4)}.`);
   else {
     // Bản 1.10.21: trưởng phòng xem bảng lương của phòng; phiếu của chính mình vẫn tự xác nhận như mọi người
-    const myE=d.dept && VP.st.me && d.rows.find(r=>r.employeeId===VP.st.me.id);
-    body=''; if(d.dept) body = `<div class="alert info" style="margin-bottom:10px"><div>Bảng lương của phòng bạn phụ trách (chỉ xem).</div></div>` + (myE&&myE.locked? payConfirmHTML(myE, m) : '');
+    // Bản 1.10.36 (anh Trí 03/12): Giám đốc, Kế toán xem cả bảng cũng tự xác nhận phiếu của chính mình (trước chỉ trưởng phòng có khung này)
+    const myE=VP.st.me && d.rows.find(r=>r.employeeId===VP.st.me.id);
+    body=''; if(d.dept) body = `<div class="alert info" style="margin-bottom:10px"><div>Bảng lương của phòng bạn phụ trách (chỉ xem).</div></div>`;
+    if(myE&&myE.locked&&(myE.confirmOpen||!d.dept)) body += `<div style="margin-bottom:10px"><b>Phiếu lương của bạn</b>${payConfirmHTML(myE, m)}</div>`; else if(d.dept&&myE&&myE.locked) body += payConfirmHTML(myE, m);
     // Bản 1.10.23 (anh Trí 26/11): bảng lương chỉ liệt kê người có hồ sơ lương; tài khoản quản trị, người chưa có hồ sơ lương chỉ ghi tên ở dòng nhắc
     const all=d.rows.filter(r=>!dep||r.departmentId===dep), npl=all.filter(r=>!r.hasProfile);
     const rows=all.filter(r=>r.hasProfile).map(r=>({...r,id:r.employeeId}));

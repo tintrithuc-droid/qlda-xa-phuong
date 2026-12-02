@@ -422,3 +422,10 @@ VIEWS['van-phong']=()=>{
 const _nhView2=VIEWS['nhac-nho'];
 VIEWS['nhac-nho']=()=>{ const html=_nhView2(); const q=VP.st? vpQuickPay() : ''; if(!q) return html; const qi=vpQuickIn();
   return qi&&html.startsWith(qi)? qi+q+html.slice(qi.length) : q+html; };
+
+/* Bản 1.10.36 (anh Trí 03/12/2026): máy tính mở mặc định trang Tổng quan, nên khung Nhận nhiệm vụ, Xác nhận lương cũng hiện đầu trang Tổng quan */
+const _tqView=VIEWS['tong-quan'];
+VIEWS['tong-quan']=()=>{ const html=_tqView();
+  if(!can('van-phong')) return html;
+  if(!VP.st){ if(!VP.loading&&!VP.err) vpLoad(); return html; }
+  const q=vpQuickIn()+vpQuickPay(); return q? q+html : html; };

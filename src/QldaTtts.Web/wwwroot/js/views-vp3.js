@@ -391,3 +391,34 @@ VIEWS['van-phong']=()=>{
 /* Trang Nhắc nhở và các trang khác: chưa nhận nhiệm vụ thì có khung một chạm ngay đầu trang Nhắc nhở */
 const _nhView=VIEWS['nhac-nho'];
 VIEWS['nhac-nho']=()=>{ const html=_nhView(); const q=VP.st? vpQuickIn() : ''; return q? q+html : html; };
+
+/* Bản 1.10.34 (anh Trí 02/12/2026: "nút xác nhận lương ở đâu tôi tìm ko ra"): phiếu lương đã chốt, đang trong hạn xác nhận, chưa xác nhận,
+   chưa gửi kiến nghị thì đầu trang Nhận nhiệm vụ và Nhắc nhở có khung "Xác nhận lương" với nút bấm thẳng */
+function vpQuickPay(){
+  const st=VP.st, p=st&&st.payConfirm; if(!p||p.feedbackStatus==='Chờ xử lý') return '';
+  const mm=`${esc(p.month.slice(5))}/${esc(p.month.slice(0,4))}`;
+  return `<div class="card vp-quick" id="vp_quickpay" style="margin:0 0 12px;border:2px solid var(--warn,#d97706)">
+    <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Xác nhận lương tháng ${mm}</h2><span class="small muted">Hạn đến hết ${fmtDate(p.to)}</span></div>
+    <p class="small muted" style="margin:4px 0 10px">${p.feedbackStatus==='Đã trả lời'?'Kiến nghị của bạn đã được trả lời (xem ở phiếu lương). ':''}Xem phiếu lương rồi bấm Đồng ý. Sai sót thì gửi kiến nghị. Quá hạn không xác nhận thì coi như đồng ý.</p>
+    <div class="vp-qbtns" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
+      <button class="btn vp-big" data-act="pay-goto" data-id="${esc(p.month)}">Xem phiếu lương</button>
+      <button class="btn primary vp-big" data-act="pay-quick" data-id="1">Đồng ý, xác nhận lương</button>
+      <button class="btn vp-big" data-act="pay-quick" data-id="0">Gửi kiến nghị</button></div></div>`;
+}
+ACT['pay-quick']=async a=>{ const p=VP.st&&VP.st.payConfirm; if(!p) return;
+  if(a==='0'){ S.f.plm=p.month; const go=()=>{ const f=$('#pc_fb'); if(f){ f.scrollIntoView({behavior:'smooth',block:'center'}); f.focus(); } };
+    if(location.hash!=='#luong'){ location.hash='#luong'; setTimeout(go,600); } else { render(); setTimeout(go,100); } return; }
+  if(!await confirmBox(`Xác nhận bạn đồng ý với phiếu lương tháng ${p.month.slice(5)}/${p.month.slice(0,4)}?`,'Xác nhận')) return;
+  try{ await api('POST',`/api/vp/luong/${p.month}/xac-nhan`,{agree:true, feedback:null}); if(VP.pay) delete VP.pay[p.month]; VP.st.payConfirm=null; toast('Đã xác nhận lương'); render(); }
+  catch(e){ toast(errText(e),'err'); } };
+const _vpHome5=VIEWS['van-phong'];
+VIEWS['van-phong']=()=>{
+  const html=_vpHome5(); const q=vpQuickPay(); if(!q) return html;
+  /* sau khung Nhận nhiệm vụ (nếu có), trước mọi phần khác */
+  const qi=vpQuickIn(), a=qi? html.indexOf(qi) : -1; if(a>=0){ const e=a+qi.length; return html.slice(0,e)+q+html.slice(e); }
+  const k=html.indexOf('</div></div>', html.indexOf('<div class="head">')); if(k<0) return q+html;
+  const cut=k+'</div></div>'.length; return html.slice(0,cut)+q+html.slice(cut);
+};
+const _nhView2=VIEWS['nhac-nho'];
+VIEWS['nhac-nho']=()=>{ const html=_nhView2(); const q=VP.st? vpQuickPay() : ''; if(!q) return html; const qi=vpQuickIn();
+  return qi&&html.startsWith(qi)? qi+q+html.slice(qi.length) : q+html; };

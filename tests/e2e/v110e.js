@@ -107,6 +107,14 @@ const thisMonth = () => vnToday().slice(0, 7);
   ok(st.payConfirm && st.payConfirm.month === PM, 'Không nhắc xác nhận lương: ' + JSON.stringify(st.payConfirm));
   let mine = await (await q2.get(BASE + `/api/vp/luong?month=${PM}`, { headers: H })).json();
   ok(mine.rows[0] && mine.rows[0].confirmOpen && mine.rows[0].confirmState === 'Chưa xác nhận' && mine.rows[0].confirmFrom === T, 'Hạn xác nhận sai: ' + JSON.stringify(mine.rows[0] && { o: mine.rows[0].confirmOpen, s: mine.rows[0].confirmState, f: mine.rows[0].confirmFrom, t: mine.rows[0].confirmTo }));
+  // 1.10.34: khung "Xác nhận lương" ngay đầu trang Nhận nhiệm vụ, nút Xem phiếu lương dẫn tới khung xác nhận
+  { const pg = await ctx2.newPage(); pg.on('pageerror', e => errs.push('PAGEERR ' + e.message));
+    await pg.goto(BASE + '/#van-phong'); const qp = await pg.waitForSelector('#vp_quickpay', { timeout: 15000 }).catch(() => null);
+    ok(qp, 'Không có khung Xác nhận lương đầu trang');
+    if (qp) { const t = await qp.innerText(); ok(t.includes('Xác nhận lương tháng ' + PM.slice(5) + '/' + PM.slice(0, 4)) && t.includes('Đồng ý, xác nhận lương'), 'Khung xác nhận lương sai: ' + t);
+      await pg.screenshot({ path: '/tmp/claude-0/xac-nhan-luong-dau-trang.png' });
+      await pg.click('#vp_quickpay [data-act="pay-goto"]'); const c = await pg.waitForSelector('[data-act="pay-confirm"][data-id="1"]', { timeout: 15000 }).catch(() => null); ok(c, 'Bấm Xem phiếu lương không tới khung xác nhận'); }
+    await pg.close(); }
   ok((await q2.post(BASE + `/api/vp/luong/${PM}/xac-nhan`, { headers: H, data: { agree: false, feedback: '' } })).status() === 400, 'Kiến nghị trống vẫn nhận');
   ok((await q2.post(BASE + `/api/vp/luong/${TM}/xac-nhan`, { headers: H, data: { agree: true } })).status() === 409, 'Xác nhận lương trước hạn được');
   ok((await q2.post(BASE + `/api/vp/luong/${PM}/xac-nhan`, { headers: H, data: { agree: false, feedback: 'Ngày 12 tôi đi công tác' } })).ok(), 'Gửi kiến nghị lỗi');

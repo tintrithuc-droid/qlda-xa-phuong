@@ -16,6 +16,7 @@ namespace QldaTtts.Web.Services;
 ///   --thong-tin-don-vi &lt;tệp json&gt;                       gộp các mục Thông tin đơn vị (appName, bannerTitle…) vào cài đặt hiện có
 ///   --tao-khoa-chep &lt;tệp khóa&gt; [--tu-ngay yyyy-MM-dd]   tạo khóa chép chấm công sang e-work, ghi thẳng ra tệp (không in ra màn hình)
 ///   --doi-chieu-luong &lt;yyyy-MM&gt; [--ra &lt;tệp csv&gt;]        bản 1.10.4: đối chiếu bảng lương QLDA tính với bảng lương e-work đã chuyển (BangLuongs), ghi tệp CSV; màn hình chỉ in số người lệch
+///   --chot-bo-sung-luong &lt;yyyy-MM&gt;                     bản 1.10.35: chốt các phiếu lương chưa khóa của tháng (phiếu đã khóa, đã xác nhận giữ nguyên)
 ///   --tu-chot-kpi                                        bản 1.10.13: chạy ngay bước tự chốt KPI tháng trước (tác vụ nền vẫn tự chạy)
 ///   --nhap-phieu-luong-ework --tu yyyy-MM --den yyyy-MM [--thu]   bản 1.10.26: nạp phiếu lương đã trả trên e-work (BangLuongs) thành phiếu đã chốt, đã duyệt chi, khóa sửa; ghi đè phiếu cũ cùng tháng (không nhận tháng hiện tại)
 ///   --nhap-tep-ework &lt;tệp json&gt; --thu-muc &lt;thư mục site e-work&gt; [--thu]   bản 1.10.12: chép tệp đính kèm e-work (bằng cấp, CCCD, lịch họp…); --thu: chỉ đếm, không chép
@@ -151,6 +152,18 @@ public static class ServerCli
             if (done is null) { Console.WriteLine("Không có tháng cần tự chốt (đã chốt, đã mở chốt để sửa, tắt tự chốt, chưa đến ngày, hoặc tháng có bảng lương e-work)."); return true; }
             Log("Tự chốt KPI tháng (dòng lệnh trên máy chủ)", "KPI", done); await db.SaveChangesAsync();
             Console.WriteLine("Đã tự chốt KPI " + done); return true;
+        }
+        if (args.Contains("--chot-bo-sung-luong"))
+        {
+            var m = Arg("--chot-bo-sung-luong");
+            if (m is null || !System.Text.RegularExpressions.Regex.IsMatch(m, @"^\d{4}-\d{2}$")) { Fail("Cần --chot-bo-sung-luong yyyy-MM"); return true; }
+            var n = await LuongController.LockRemaining(db, m, "Hệ thống (chốt bổ sung)");
+            if (n == -2) { Fail("Bảng lương tháng " + m + " đã duyệt chi, không chốt bổ sung."); return true; }
+            Log("Chốt bổ sung bảng lương (dòng lệnh trên máy chủ)", "Lương", $"Tháng {m}: {n} người"); await db.SaveChangesAsync();
+            var t0 = DateTime.UtcNow.AddMinutes(-5);
+            var ids = await db.Payslips.AsNoTracking().Where(x => x.Month == m && x.LockedBy == "Hệ thống (chốt bổ sung)" && x.LockedAt >= t0).Select(x => x.EmployeeId).ToListAsync();
+            var names = await db.Employees.AsNoTracking().Where(e => ids.Contains(e.Id)).Select(e => e.Name).ToListAsync();
+            Console.WriteLine($"Đã chốt bổ sung {n} phiếu lương tháng {m}: {string.Join(", ", names)}. Phiếu đã khóa giữ nguyên."); return true;
         }
         if (args.Contains("--tu-chot-luong"))
         {

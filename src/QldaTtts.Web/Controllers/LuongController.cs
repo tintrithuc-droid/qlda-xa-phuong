@@ -406,6 +406,14 @@ public class LuongController : ApiControllerBase
         return n;
     }
 
+    /// <summary>Bản 1.10.35: chốt bổ sung các phiếu chưa khóa của tháng đã chốt (vd. mở chốt riêng một phiếu để tính lại); phiếu đã khóa, xác nhận giữ nguyên.</summary>
+    public static async Task<int> LockRemaining(AppDbContext db, string month, string by)
+    {
+        if (!DateOnly.TryParse(month + "-01", out var from)) return -1;
+        if (await db.Payslips.AsNoTracking().AnyAsync(x => x.Month == month && x.ApprovedAt != null)) return -2;
+        var c = new LuongController(db, null!); return await c.LockMonth(month, from, true, by);
+    }
+
     /// <summary>Bản 1.10.21: tác vụ nền gọi mỗi 15 phút, sau bước tự chốt KPI. Từ 0 giờ ngày AutoLockDay tự chốt bảng lương tháng trước một lần;
     /// tháng đã chốt, đã có người mở chốt, hoặc tháng còn tính lương trên e-work (có bảng lương e-work) thì bỏ qua.</summary>
     public static async Task<string?> AutoLockTick(AppDbContext db, DateTime nowVn)

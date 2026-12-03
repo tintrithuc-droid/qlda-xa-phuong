@@ -70,9 +70,20 @@ VIEWS['van-phong']=()=>{
 /* Bản 1.10.17 (như e-work): trạng thái riêng từng người phối hợp */
 const cvCollab = r => (r.collabStates||[]).map(c=>esc(c.name)+(c.status==='Hoàn thành'?' <span style="color:var(--green,#16a34a)" title="Đã xong phần phối hợp">✓</span>':c.status==='Đang thực hiện'?` <span class="muted">(đang làm${c.progress?' '+c.progress+'%':''})</span>`:' <span class="muted">(chưa làm)</span>')).join(', ');
 const cvChips = s => !s? '' : cvRM()? `<span class="cv-sum"><b>${s.accepted!=null?s.accepted:s.done}/${s.total}</b> sản phẩm đã nghiệm thu${s.overdue?` · <span style="color:var(--red)">${s.overdue} quá hạn</span>`:''}${s.review?` · ${s.review} chờ nghiệm thu`:''}</span>` : `<span class="cv-sum"><b>${s.total}</b> việc · ${s.done} xong (${s.pct}%)${s.overdue?` · <span style="color:var(--red)">${s.overdue} quá hạn</span>`:''}${s.review?` · ${s.review} chờ nghiệm thu`:''}</span>`;
+const CV_COLORS=['#2563eb','#16a34a','#d97706','#9333ea','#0891b2','#db2777'];
+/* tên việc con: bỏ phần lặp tên việc chính, "Mốc N" thành nhãn màu */
+function cvChildName(r){
+  let n=String(r.name||''); const pn=String(r._pname||'');
+  if(pn && n.toLowerCase().startsWith(pn.toLowerCase())){ const rest=n.slice(pn.length).replace(/^[\s\-–—:.,]+/,''); if(rest) n=rest; }
+  const m=/^(Mốc\s*\d+)\s*[:.\-–—]?\s*(.*)$/i.exec(n);
+  if(m) return `<span class="pill" style="background:${r._col};color:#fff;border-color:${r._col};font-weight:600">${esc(m[1])}</span> <b style="font-weight:600">${esc(m[2]||'')}</b>`;
+  return `<b style="font-weight:600">${esc(n)}</b>`;
+}
 function cvTask(r, lvl){
-  const pad=12+lvl*22;
-  return `<tr class="click" data-act="cv-view" data-id="${esc(r.id)}"><td data-label="Công việc" style="padding-left:${pad}px">${r.parentId&&lvl>0&&r._child?'<span class="muted">↳ </span>':''}<b style="font-weight:600">${esc(r.name)}</b>${r.taskType?` <span class="small muted">· ${esc(r.taskType)}</span>`:''}${r.role==='phoi-hop'?' <span class="pill">Phối hợp</span>':r.role==='theo-doi'?' <span class="pill">Theo dõi</span>':''}${r.hasChildren?(cvRM()?' <span class="pill info" title="Đã chia sản phẩm thành phần: KPI tính theo từng sản phẩm thành phần">Có sản phẩm thành phần</span>':' <span class="pill info" title="Đã chia việc con: KPI tính theo việc con">Có việc con</span>'):''}${r.parentName&&!r._child?`<div class="small muted">thuộc: ${esc(r.parentName)}</div>`:''}</td>
+  const pad=12+lvl*22, col=r._col;
+  const trSt=col? (r._par? `background:${col}14` : `background:${col}0a`) : '';
+  const tdSt=col? `;box-shadow:inset ${r._par?5:4}px 0 0 ${col}` : '';
+  return `<tr class="click${r._par?' cv-par':''}${r._child&&col?' cv-kid':''}" data-act="cv-view" data-id="${esc(r.id)}"${trSt?` style="${trSt}"`:''}><td data-label="Công việc" style="padding-left:${pad}px${tdSt}">${r.parentId&&lvl>0&&r._child?`<span style="color:${col||'inherit'}" class="${col?'':'muted'}">↳ </span>`:''}${r._child&&col? cvChildName(r) : `<b style="font-weight:${r._par?700:600}">${esc(r.name)}</b>`}${r.taskType?` <span class="small muted">· ${esc(r.taskType)}</span>`:''}${r.role==='phoi-hop'?' <span class="pill">Phối hợp</span>':r.role==='theo-doi'?' <span class="pill">Theo dõi</span>':''}${r.hasChildren?(cvRM()?' <span class="pill info" title="Đã chia sản phẩm thành phần: KPI tính theo từng sản phẩm thành phần">Có sản phẩm thành phần</span>':' <span class="pill info" title="Đã chia việc con: KPI tính theo việc con">Có việc con</span>'):''}${r.parentName&&!r._child?`<div class="small muted">thuộc: ${esc(r.parentName)}</div>`:''}</td>
     <td data-label="Người làm">${esc(r.assignee||'—')}${(r.collabStates||[]).length?`<div class="small muted">Phối hợp: ${cvCollab(r)}</div>`:''}</td>
     ${cvRM()? `<td data-label="Sản phẩm bàn giao">${r.deliverable?esc(r.deliverable):'<span class="small muted">chưa ghi</span>'}${r.level&&r.level!=='Bình thường'?` <span class="pill warn">${esc(r.level)}</span>`:''}</td>` : `<td data-label="Mức độ">${esc(r.level||'')}</td>`}
     <td data-label="Hạn"><span class="num" style="${r.overdue?'color:var(--red);font-weight:600':''}">${fmtDate(r.due)}</span>${r.extendCount?`<div class="small muted" title="Hạn ban đầu ${fmtDate(r.originalDue)}">gia hạn ${r.extendCount} lần</div>`:''}${r.doneDate?`<div class="small muted">xong ${fmtDate(r.doneDate)}</div>`:''}</td>
@@ -88,8 +99,12 @@ function cvTree(rows, summary, o={}){
   const addBtn=(pid,kid)=> o.add? `<button class="btn sm ghost" data-act="cv-add" data-id="${esc((pid||'-')+'|'+(kid||''))}">+ Thêm việc</button>` : '';
   const list=xs=>{ /* việc cha rồi đến việc con ngay dưới */
     const ids=new Set(xs.map(x=>x.id)), out=[];
-    const kids=id=>xs.filter(x=>x.parentId===id);
-    const walk=(x,l)=>{ out.push([x,l]); kids(x.id).forEach(c=>walk({...c,_child:true}, l+1)); };
+    /* 1.10.37 (chị Quyên 03/12): việc con xếp theo số mốc (Mốc 1, 2, 3), rồi theo hạn; mỗi việc chính có một màu, việc con mang vạch cùng màu */
+    const mocN=x=>{ const m=/Mốc\s*(\d+)/i.exec(x.name||''); return m? +m[1] : 999; };
+    const kids=id=>xs.filter(x=>x.parentId===id).sort((a,b)=>mocN(a)-mocN(b)||String(a.due||'').localeCompare(String(b.due||''))||String(a.name).localeCompare(String(b.name),'vi'));
+    let ci=0;
+    const walk=(x,l,col,pn)=>{ const has=kids(x.id).length; const c=col||(has?CV_COLORS[ci++%CV_COLORS.length]:null);
+      out.push([{...x,_col:c,_pname:pn,_par:has&&!col},l]); kids(x.id).forEach(k=>walk({...k,_child:true}, l+1, c, x.name)); };
     xs.filter(x=>!x.parentId||!ids.has(x.parentId)).forEach(x=>walk(x,0)); return out; };
   let body='';
   for(const pid of keys){

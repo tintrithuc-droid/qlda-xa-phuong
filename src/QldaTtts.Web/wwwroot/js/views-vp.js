@@ -48,7 +48,7 @@ VIEWS['van-phong']=()=>{
   let box;
   if(!me) box=`<div class="alert">Tài khoản của bạn chưa gắn với hồ sơ nhân sự nên chưa ${w} được. Liên hệ người quản lý nhân sự để được gắn.</div>`;
   else if(!me.attendance) box=`<div class="alert info">Hồ sơ của bạn được thiết lập không cần ${w}.</div>`;
-  else if(st.day && st.day.canCheck===false) box=vpGreet(st)+`<div class="vp-clock"><div class="vp-time" id="vp_clock">${hhmm}</div><div class="muted">${['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'][now.getDay()]}, ${fmtDate(st.today)}</div></div><div class="toolbar" style="justify-content:center"><button class="btn" data-act="vp-req-new">Lập phiếu xác nhận tăng ca</button></div>`;
+  else if(st.day && st.day.canCheck===false) box=vpGreet(st)+`<div class="vp-clock sm"><div class="vp-time" id="vp_clock">${hhmm}</div><div class="muted">${vpDow()}, ${fmtDate(st.today)}</div></div><button class="btn vp-big vp-wide" data-act="vp-req-new"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Lập phiếu xác nhận tăng ca</button>`;
   else if(simple) box=vpGreet(st)+`<div class="vp-clock"><div class="vp-time" id="vp_clock">${hhmm}</div><div class="muted">${['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'][now.getDay()]}, ${fmtDate(st.today)}</div></div>
     ${a&&a.inAt? `<div class="alert ok vp-done"><b>Đã ${esc(w)} lúc ${vpHM(a.inAt)}</b> ${vpPlacePill(a.inPlace)}${a.lateMinutes>0?' '+pill('Muộn '+vpMins(a.lateMinutes),'bad'):''}${a.note?`<div class="small">${esc(a.note)}</div>`:''}${a.taskNames?`<div class="small" style="margin-top:4px"><b>Việc hôm nay:</b><ul style="margin:2px 0 0 18px;padding:0">${a.taskNames.split('\n').map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`:''}</div>
     ${st.settings.dailyTasks===false?'':`<div class="fld" style="margin-top:8px"><label for="vp_result">Kết quả hôm nay (không bắt buộc)</label><textarea id="vp_result" rows="2" maxlength="1000" style="width:100%" placeholder="Ví dụ: xong chức năng báo cáo, gửi khách hàng duyệt">${esc(S.f.vpres!=null?S.f.vpres:(a.result||''))}</textarea></div>
@@ -69,7 +69,7 @@ VIEWS['van-phong']=()=>{
     <p class="small muted" style="margin:8px 0 0">Giờ vào quy định ${esc(st.settings.checkIn)}, giờ ra ${esc(st.settings.checkOut)}. Bật định vị trên điện thoại để hệ thống xác nhận bạn đang ở công ty (trong bán kính ${esc(String((st.settings.places[0]||{}).radius||500))} m) hoặc dùng mạng của công ty.</p>`;
   const rows=Array.isArray(mine)? mine.slice().sort((x,y)=>String(y.date).localeCompare(String(x.date))) : [];
   const late=rows.filter(x=>x.lateMinutes>0);
-  return `<div class="head"><div class="grow"><h1>${esc(W)}</h1><p>${me? esc(me.name)+(me.departmentId?' · '+esc(vpDeptName(me.departmentId)):'') : esc(S.user.name)}</p></div>
+  return `<div class="head vp-head"><div class="grow"><h1>${esc(W)}</h1><p>${me? esc(me.name)+(me.departmentId?' · '+esc(vpDeptName(me.departmentId)):'') : esc(S.user.name)}</p></div>
     <div class="toolbar"><button class="btn" data-act="vp-req-new">+ Tạo đề xuất</button></div></div>
   ${vpPayAlert(st)}<div class="grid g2 vp-top"><div class="card">${box}</div>
     <div class="card"><h2 style="margin-top:0">Tháng ${m.slice(5)}/${m.slice(0,4)}</h2>
@@ -88,10 +88,16 @@ VIEWS['van-phong']=()=>{
 };
 /* Bản 1.10.4: lời chúc theo lịch làm việc, nhắc xác nhận lương trong hạn */
 function vpGreet(st){
-  const d=st.day||{}; const off=!(d.value>0);
-  let h=`<div class="alert ${off?'info':'ok'} vp-greet" style="margin-bottom:10px"><b>${esc(d.greeting||'')}</b>${off?'<div class="small">Hôm nay không ${esc(vpW().toLowerCase())}. Có làm thêm giờ thì sau khi làm xong lập phiếu xác nhận tăng ca để người phụ trách duyệt.</div>':d.kind==='half'?`<div class="small">Hôm nay làm nửa ngày${d.name?' ('+esc(d.name)+')':''}.</div>`:d.name?`<div class="small">${esc(d.name)}</div>`:''}</div>`;
-  return h;
+  /* Bản 1.10.39 (anh Trí 05/12/2026 "nhìn không giống ai"): dải thông báo ngày một khối, xếp dọc, có biểu tượng; không còn chia 2 cột chật trên điện thoại */
+  const d=st.day||{}; const off=!(d.value>0), w=vpW().toLowerCase();
+  const ic=off? '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>';
+  const tag=d.kind==='half'? 'Làm nửa ngày' : d.name||'';
+  const sub=off? `Hôm nay không ${esc(w)}. Có làm thêm giờ thì sau khi làm xong lập phiếu xác nhận tăng ca để người phụ trách duyệt.` : '';
+  return `<div class="vp-day ${off?'off':'work'}" role="status"><span class="vp-day-ic" aria-hidden="true">${ic}</span><div class="vp-day-tx">
+    <div class="vp-day-t">${esc(d.greeting||(off?'Hôm nay là ngày nghỉ':'Chúc ngày làm việc vui vẻ'))}${tag?` <span class="pill">${esc(tag)}</span>`:''}</div>${sub?`<div class="vp-day-s">${sub}</div>`:''}</div></div>`;
 }
+const vpDow = () => ['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'][new Date().getDay()];
 function vpPayAlert(st){
   const p=st.payConfirm; let h='';
   if(p) h+=`<div class="alert warn" style="margin-top:12px">Bảng lương tháng ${esc(p.month.slice(5))}/${esc(p.month.slice(0,4))} đã có. Anh chị xem và <b>xác nhận trước hết ngày ${fmtDate(p.to)}</b>${p.feedbackStatus==='Đã trả lời'?' (kiến nghị đã được trả lời)':p.feedbackStatus==='Chờ xử lý'?' (kiến nghị đang chờ trả lời)':''}. <a href="#luong" data-act="pay-goto" data-id="${esc(p.month)}">Xem và xác nhận</a></div>`;

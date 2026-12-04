@@ -22,7 +22,7 @@ function vpMonthlyCard(mo){
   if(hid) return ''; const r=mo.row, w=vpW().toLowerCase(), mm=mo.month.slice(5)+'/'+mo.month.slice(0,4);
   const good=!r.absent && !r.late;
   const k=(l,v,c)=>`<div class="kpi ${c||''}"><div class="eyebrow">${l}</div><div class="v">${v}</div></div>`;
-  return `<div class="card vp-monthly" style="margin-bottom:12px;border-left:4px solid var(--${good?'green':'amber'})"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Tổng kết tháng ${mm} của bạn</h2><button class="btn sm ghost" data-act="vp-monthly-ok" data-id="${esc(mo.month)}">Đã xem</button></div>
+  return `<div class="card vp-monthly" style="margin-bottom:12px"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Tổng kết tháng ${mm} của bạn ${good?pill('Đầy đủ','ok'):pill('Cần lưu ý','warn')}</h2><button class="btn sm ghost" data-act="vp-monthly-ok" data-id="${esc(mo.month)}">Đã xem</button></div>
     <div class="grid g4 kpis" style="margin-top:8px">${k('Ngày công',fmtN(r.worked,1)+'/'+fmtN(r.standard,1))}${k('Ở công ty',r.office||0)}${k('Online',r.online||0)}${k('Công tác',r.tripDays||0)}${k('Khác',r.other||0)}${k('Đi muộn',(r.late||0)+' lần',r.late?'warn':'')}${k('Nghỉ phép',fmtN(r.leave||0,1))}${k('Nghỉ không phép',fmtN(r.absent||0,1),r.absent?'bad':'')}</div>
     <p style="margin:10px 0 0">${good?`Cảm ơn bạn đã ${esc(w)} đầy đủ và đúng giờ trong tháng ${mm}. Chúc bạn tháng mới làm việc hiệu quả!`:`Tháng mới, mời bạn ${esc(w)} đều mỗi ngày làm việc, trước ${esc(VP.st.settings.checkIn)}. Ngày nghỉ nhớ lập phiếu nghỉ phép để không bị tính nghỉ không phép.`}</p></div>`;
 }

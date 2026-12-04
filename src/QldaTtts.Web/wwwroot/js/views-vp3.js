@@ -386,7 +386,7 @@ function vpQuickIn(){
   return `<div class="card vp-quick" id="vp_quick" style="margin:0 0 12px;border:2px solid var(--accent)">
     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Hôm nay bạn chưa ${esc(w)}</h2><span class="small muted">${esc(W)} trước ${esc(VP.st.settings.checkIn)}</span></div>
     <p class="small muted" style="margin:4px 0 10px">Chạm vào nơi làm việc hôm nay là ${esc(w)} xong.</p>
-    <div class="vp-qbtns" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác'],['khac','Khác (ghi nội dung)']].map(([k,l],i)=>`<button class="btn ${i===0?'primary':''} vp-big" data-act="vp-quick" data-id="${k}">${esc(l)}</button>`).join('')}</div></div>`;
+    <div class="vp-qbtns" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác'],['khac','Khác…']].map(([k,l],i)=>`<button class="btn ${i===0?'primary':''} vp-big" data-act="vp-quick" data-id="${k}">${esc(l)}</button>`).join('')}</div></div>`;
 }
 ACT['vp-quick']=async(mode,el)=>{
   if(mode==='khac'){ S.f.vpmode='khac'; render(); setTimeout(()=>{ const r=document.querySelector('input[name="vp_mode"][value="khac"]'); if(r) r.checked=true; const b=$('#vp_note_box'); if(b) b.style.display=''; const n=$('#vp_note'); if(n){ n.scrollIntoView({behavior:'smooth',block:'center'}); n.focus(); } },50); return; }

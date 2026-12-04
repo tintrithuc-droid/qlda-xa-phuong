@@ -806,3 +806,35 @@ details.kpi-how>summary{cursor:pointer; color:var(--accent,inherit)}
 
 /* Bản 1.10.27: ô mã do máy cấp (khóa nhập) */
 .fld input.ro{background:var(--panel2);color:var(--muted,inherit);cursor:not-allowed}
+
+/* Bản 1.10.39: màn Nhận nhiệm vụ gọn trên điện thoại (dải ngày, đồng hồ, nút tròn đầy chiều ngang, ô tháng 3 cột nhỏ) */
+.vp-day{display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border-radius:var(--r-sm); margin:0 0 12px; border:1px solid var(--accent-line); background:var(--accent-soft)}
+.vp-day.work{border-color:color-mix(in srgb, var(--green) 28%, transparent); background:var(--green-soft)}
+.vp-day-ic{flex:0 0 auto; width:38px; height:38px; border-radius:50%; display:grid; place-items:center; background:var(--panel); color:var(--accent)}
+.vp-day.work .vp-day-ic{color:var(--green)}
+.vp-day-tx{min-width:0; flex:1}
+.vp-day-t{font-weight:600; font-size:15px; line-height:1.4}
+.vp-day-t .pill{vertical-align:2px; margin-left:4px}
+.vp-day-s{margin-top:3px; font-size:14px; line-height:1.5; color:var(--muted)}
+.vp-clock.sm .vp-time{font-size:clamp(2rem, 1.6rem + 2vw, 2.6rem)}
+.vp-wide{width:100%; display:flex; gap:8px; align-items:center}
+@media (max-width:820px){
+  .vp-top .kpis{grid-template-columns:repeat(3,minmax(0,1fr))!important; gap:8px}
+  .vp-top .kpis > :last-child:nth-child(odd){grid-column:auto}
+  .vp-top .kpi{padding:10px}
+  .vp-top .kpi .eyebrow{font-size:11.5px; line-height:1.35}
+  .vp-top .kpi .s{font-size:12px}
+  .vp-head .toolbar{width:auto; margin-left:auto}
+  .vp-head .toolbar .btn{flex:0 0 auto; min-height:40px}
+}
+.vp-monthly .kpi{padding:10px 12px}
+.vp-monthly .kpi .v{font-size:1.2rem}
+@media (max-width:820px){
+  .vp-monthly .kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:6px}
+  .vp-monthly .kpis > :last-child:nth-child(odd){grid-column:auto}
+  .vp-monthly .kpi{padding:8px 6px}
+  .vp-monthly .kpi .eyebrow{font-size:11px; line-height:1.3}
+  .vp-monthly .kpi .v{font-size:1.05rem; white-space:normal}
+}
+.vp-qbtns .vp-big{font-size:16px; min-height:52px; white-space:normal; padding:8px 10px; line-height:1.25}
+.card.vp-monthly h2{font-size:17px; line-height:1.35}

@@ -89,7 +89,38 @@ public class ViecController : ApiControllerBase
     }
     /// <summary>Việc tự làm của người có quyền giao việc (không phải việc tự tạo chờ xác nhận) thì báo xong là xong, không chờ ai nghiệm thu.</summary>
     public static bool NoReviewer(ProjectTask t) => t.AssignedByUserId is not null && t.AssignedByUserId == t.AssigneeUserId && !t.Arising;
-    public static bool PendingReview(ProjectTask t, DateOnly today, VpSettings vs) => t.Status == Done && t.Quality == null && !NoReviewer(t) && !AutoAccepted(t, today, vs);
+    /// <param name="containers">việc đã chia việc con (sản phẩm thành phần): tự hoàn thành khi đủ việc con, không chờ nghiệm thu riêng (nghiệm thu từng việc con)</param>
+    public static bool PendingReview(ProjectTask t, DateOnly today, VpSettings vs, HashSet<string>? containers = null) => t.Status == Done && t.Quality == null && !NoReviewer(t) && !AutoAccepted(t, today, vs) && !(containers?.Contains(t.Id) ?? false);
+
+    /// <summary>Bản 1.10.38 (anh Trí 04/12/2026): việc đã chia sản phẩm thành phần (mốc) tự Hoàn thành khi mọi việc con đã nộp (Hoàn thành),
+    /// tự trở lại Đang thực hiện khi có việc con bị trả lại sửa. Việc con phát sinh thêm vào việc được giao, việc con đã hủy không tính. Trả về true nếu có đổi.</summary>
+    public static bool SyncParent(AppDbContext db, ProjectTask p, IEnumerable<ProjectTask> kids, string? byUserId, string byName, string byUser)
+    {
+        var live = kids.Where(k => (!k.Arising || p.Arising) && k.Status != Cancelled).ToList(); if (live.Count == 0 || p.Status == Cancelled) return false;
+        var all = live.All(k => k.Status == Done); string? msg = null;
+        if (all && p.Status != Done)
+        {
+            p.Status = Done; p.DoneDate = live.Max(k => k.DoneDate) ?? DateOnly.FromDateTime(VnTime.Now); p.ReportedAt = DateTime.UtcNow; p.Progress = 100;
+            msg = $"Tự hoàn thành: đã nộp đủ {live.Count} sản phẩm thành phần";
+        }
+        else if (!all && p.Status == Done)
+        {
+            p.Status = "Đang thực hiện"; p.DoneDate = null; p.ReportedAt = null; p.Quality = null;
+            msg = $"Trở lại đang thực hiện: còn {live.Count(k => k.Status != Done)} sản phẩm thành phần chưa xong";
+        }
+        if (msg is null) return false;
+        p.UpdatedAt = DateTime.UtcNow; p.UpdatedBy = byUser;
+        db.TaskLogs.Add(new TaskLog { Id = "tl-" + Guid.NewGuid().ToString("N")[..20], TaskId = p.Id, Kind = "cap-nhat", Content = msg, Progress = p.Progress,
+            ByUserId = byUserId, ByName = byName, At = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, UpdatedBy = byUser });
+        return true;
+    }
+    private async Task RollUp(string? parentId)
+    {
+        if (parentId is null) return;
+        var p = await Db.Tasks.FirstOrDefaultAsync(x => x.Id == parentId); if (p is null) return;
+        var kids = await Db.Tasks.Where(x => x.ParentId == parentId).ToListAsync();
+        if (SyncParent(Db, p, kids, Uc.User!.Id, Uc.User.Name, Uc.User.Username)) await RollUp(p.ParentId);
+    }
 
     /// <summary>Bản 1.10.17: đơn vị dùng Văn phòng (có nhân sự, không ẩn mục Công việc) thì mọi thêm/sửa công việc phải qua mục Công việc;
     /// tab Công việc của dự án chỉ là khung xem. Đơn vị chỉ dùng phần dự án giữ cách nhập cũ.</summary>
@@ -114,7 +145,7 @@ public class ViecController : ApiControllerBase
         {
             t.Id, t.Name, t.Deliverable, t.Criteria, t.Scale, t.Share, t.ProjectId, projectName = t.ProjectId is not null && projects.TryGetValue(t.ProjectId, out var pn) ? pn : null,
             t.PackageId, packageName = t.PackageId is not null && packages.TryGetValue(t.PackageId, out var kn) ? kn : null,
-            t.ParentId, parentName = parent?.Name, hasChildren = parents.Contains(t.Id), autoAccepted = auto, pendingReview = PendingReview(t, today, vs),
+            t.ParentId, parentName = parent?.Name, hasChildren = parents.Contains(t.Id), autoAccepted = auto, pendingReview = PendingReview(t, today, vs, parents),
             t.AssigneeUserId, assignee = t.AssigneeUserId is not null && NameOf(t.AssigneeUserId) is { Length: > 0 } an ? an : t.Assignee,
             collaborators = col, collabNames = col.Select(NameOf).Where(x => x.Length > 0).ToList(), watchers = wat, watcherNames = wat.Select(NameOf).Where(x => x.Length > 0).ToList(),
             collabStates = col.Select(u => { var x = St(u); return new { userId = u, name = NameOf(u), status = x.S, progress = x.P, doneDate = x.D, result = x.R }; }).ToList(),
@@ -130,7 +161,7 @@ public class ViecController : ApiControllerBase
             canUpdate = open && (t.AssigneeUserId == Me || col.Contains(Me)),
             canCollabDone = open && col.Contains(Me) && St(Me).S != Done,
             canAskExtend = open && t.AssigneeUserId == Me && !_pendingExt.Contains(t.Id) && t.Due != null,
-            canReview = CanManage(t) && PendingReview(t, today, vs),
+            canReview = CanManage(t) && PendingReview(t, today, vs, parents),
             canConfirm = CanConfirm(t, parent)
         };
     }
@@ -153,10 +184,10 @@ public class ViecController : ApiControllerBase
         if (scope == "all" && !SeeAll) list = list.Where(CanSee);
         list = (status ?? "open") switch
         {
-            "open" => list.Where(t => Open.Contains(t.Status ?? "Chưa bắt đầu") || (k.ResultMode && PendingReview(t, today, vs))),
+            "open" => list.Where(t => Open.Contains(t.Status ?? "Chưa bắt đầu") || (k.ResultMode && PendingReview(t, today, vs, parents))),
             "overdue" => list.Where(t => Open.Contains(t.Status ?? "Chưa bắt đầu") && t.Due < today),
             "confirm" => list.Where(t => t.Arising && t.ArisingConfirmedAt == null && t.Status != Cancelled),
-            "review" => list.Where(t => PendingReview(t, today, vs)),
+            "review" => list.Where(t => PendingReview(t, today, vs, parents)),
             "done" => list.Where(t => t.Status == Done),
             _ => list
         };
@@ -167,7 +198,7 @@ public class ViecController : ApiControllerBase
         { var mt = mf.AddMonths(1); list = list.Where(t => (t.Due >= mf && t.Due < mt) || (t.DoneDate >= mf && t.DoneDate < mt)); }
         if (!string.IsNullOrWhiteSpace(q)) { var nq = KpiController.Norm(q); list = list.Where(t => KpiController.Norm(t.Name).Contains(nq) || KpiController.Norm(t.Assignee).Contains(nq)); }
         // bản 1.10.18 (theo kết quả): sản phẩm chờ nghiệm thu luôn ở đầu
-        var rows = list.OrderBy(t => k.ResultMode && PendingReview(t, today, vs) ? 0 : 1).ThenBy(t => Open.Contains(t.Status ?? "Chưa bắt đầu") ? 0 : 1).ThenBy(t => t.Due ?? DateOnly.MaxValue).Take(1000)
+        var rows = list.OrderBy(t => k.ResultMode && PendingReview(t, today, vs, parents) ? 0 : 1).ThenBy(t => Open.Contains(t.Status ?? "Chưa bắt đầu") ? 0 : 1).ThenBy(t => t.Due ?? DateOnly.MaxValue).Take(1000)
             .Select(t => Row(t, projects, packages, byId, parents, today, k.RemindDays, vs)).ToList();
         // tổng hợp theo dự án → gói thầu trên toàn bộ việc người xem được thấy trong phạm vi đang chọn (không theo bộ lọc trạng thái):
         // tổng số việc (không tính nhiệm vụ đã chia việc con), đang làm, quá hạn, chờ nghiệm thu, đã xong
@@ -176,7 +207,7 @@ public class ViecController : ApiControllerBase
         {
             var l = xs.ToList(); var open = l.Where(t => Open.Contains(t.Status ?? "Chưa bắt đầu")).ToList();
             var done = l.Count(t => t.Status == Done);
-            var review = l.Count(t => PendingReview(t, today, vs));
+            var review = l.Count(t => PendingReview(t, today, vs, parents));
             return new { total = l.Count, open = open.Count, overdue = open.Count(t => t.Due < today), review, done, accepted = done - review, pct = l.Count == 0 ? 0 : (int)Math.Round(100.0 * done / l.Count) };
         }
         var summary = basis.GroupBy(t => t.ProjectId ?? "").Select(g => new
@@ -193,7 +224,7 @@ public class ViecController : ApiControllerBase
         return Ok(new
         {
             counts = new { my = all.Count(t => SelfMade(t) && Open.Contains(t.Status ?? "Chưa bắt đầu")), duoc = all.Count(t => Given(t) && Open.Contains(t.Status ?? "Chưa bắt đầu")),
-                giao = all.Count(t => GaveOut(t) && (Open.Contains(t.Status ?? "Chưa bắt đầu") || PendingReview(t, today, vs))) },
+                giao = all.Count(t => GaveOut(t) && (Open.Contains(t.Status ?? "Chưa bắt đầu") || PendingReview(t, today, vs, parents))) },
             resultMode = k.ResultMode, trackProgress = !k.ResultMode || k.TrackProgress,
             unified = await Unified(Db), scope, rows, total = rows.Count, parents = parentOpts, levels = k.Levels.Select(l => l.Name), summary,
             types = DefaultTypes.Concat(all.Where(t => !string.IsNullOrWhiteSpace(t.TaskType)).Select(t => t.TaskType!.Trim())).Distinct().OrderBy(x => x).ToList(), reviewDays = ReviewDays,
@@ -392,6 +423,7 @@ public class ViecController : ApiControllerBase
         }
         else { t.DoneDate = null; t.ReportedAt = null; if (st != t.Status) AddLog(t, "cap-nhat", "Chuyển sang " + st.ToLower()); }
         t.Status = st; Touch(t);
+        await RollUp(t.ParentId);
         Uc.Log(st == Done ? "Báo hoàn thành công việc" : "Cập nhật trạng thái công việc", "Công việc", $"{t.Name}: {st}", "tasks", t.Id);
         await Db.SaveChangesAsync();
         return Ok(new { ok = true });
@@ -428,6 +460,7 @@ public class ViecController : ApiControllerBase
         }
         t.Note = string.Join("\n", new[] { t.Note, line }.Where(x => !string.IsNullOrEmpty(x)));
         Touch(t);
+        if (b.Reopen) await RollUp(t.ParentId);
         Uc.Log(b.Reopen ? "Mở lại công việc" : "Nghiệm thu công việc", "Công việc", t.Name, "tasks", t.Id);
         await Db.SaveChangesAsync();
         return Ok(new { ok = true });
@@ -660,7 +693,7 @@ public class ViecController : ApiControllerBase
             bool Mine2(ProjectTask t) => t.AssigneeUserId != Me && (ManagerOf(t.AssigneeUserId) || (Boss && t.AssigneeUserId != null) || t.AssignedByUserId == Me);
             var tOver = open.Where(t => IsOpen(t) && t.Due < today && !hasKids.Contains(t.Id) && Mine2(t)).OrderBy(t => t.Due).ToList();
             var tConfirm = open.Where(t => CanConfirm(t, t.ParentId is null ? null : parents.GetValueOrDefault(t.ParentId))).ToList();
-            var tReview = open.Where(t => PendingReview(t, today, vs) && CanManage(t)).ToList();
+            var tReview = open.Where(t => PendingReview(t, today, vs, hasKids) && CanManage(t)).ToList();
             team = new
             {
                 overdue = tOver.Count, overdueList = tOver.Take(8).Select(Brief), byPerson = tOver.GroupBy(t => NameOf(t.AssigneeUserId) is { Length: > 0 } n ? n : t.Assignee ?? "").Select(g => new { name = g.Key, n = g.Count() }).OrderByDescending(x => x.n).Take(10),

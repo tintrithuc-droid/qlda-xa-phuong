@@ -146,7 +146,7 @@ public static class NhacViec
             else if (due == today) res.Add(new Item("viec-hom-nay", "warn", $"Đến hạn hôm nay: {Short(t.Name)}", url, due.ToString("yyyy-MM-dd"), t.Id));
             else if (due.DayNumber - today.DayNumber <= c.RemindDays) res.Add(new Item("viec-sap-han", "info", $"Sắp đến hạn: {Short(t.Name)} (hạn {D(due)})", url, due.ToString("yyyy-MM-dd"), t.Id));
         }
-        foreach (var t in c.Open.Where(t => ViecController.PendingReview(t, today, c.Vs) && t.AssigneeUserId != uid && (t.AssignedByUserId == uid || ManagerOf(c, uid, t.AssigneeUserId))))
+        foreach (var t in c.Open.Where(t => ViecController.PendingReview(t, today, c.Vs, c.Containers) && t.AssigneeUserId != uid && (t.AssignedByUserId == uid || ManagerOf(c, uid, t.AssigneeUserId))))
             res.Add(new Item("nghiem-thu", "warn", $"Chờ bạn nghiệm thu: {Short(t.Name)} ({c.Names.GetValueOrDefault(t.AssigneeUserId ?? "") ?? t.Assignee})", "/#cong-viec", null, t.Id));
         foreach (var t in c.Open.Where(t => t.Arising && t.ArisingConfirmedAt == null && t.Status != "Đã hủy" && t.AssigneeUserId != uid
                      && (ManagerOf(c, uid, t.AssigneeUserId) || (t.ParentId != null && c.Parents.TryGetValue(t.ParentId, out var par) && (par.AssignedByUserId == uid || par.AssigneeUserId == uid)))))

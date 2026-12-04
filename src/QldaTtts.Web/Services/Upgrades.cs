@@ -122,6 +122,20 @@ public static class Upgrades
             }
         }
 
+        // Bản 1.10.38 (anh Trí 04/12/2026): việc đã nộp đủ sản phẩm thành phần (mọi mốc Hoàn thành) mà việc chính vẫn "đang làm" thì tự chuyển Hoàn thành
+        {
+            const string key = "upgrade:1.10.38-viec-chinh-tu-xong";
+            if (!db.Settings.Any(x => x.Key == key))
+            {
+                var kids = db.Tasks.Where(t => t.ParentId != null).ToList().GroupBy(t => t.ParentId!).ToDictionary(g => g.Key, g => g.ToList());
+                var ids = kids.Keys.ToList(); var n = 0;
+                foreach (var p in db.Tasks.Where(t => ids.Contains(t.Id)).ToList())
+                    if (Controllers.ViecController.SyncParent(db, p, kids[p.Id], null, "Hệ thống", "he-thong")) n++;
+                db.Settings.Add(new AppSetting { Key = key, Value = $"{DateTime.UtcNow:O} ({n} việc)", UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
+                db.SaveChanges();
+            }
+        }
+
         // Bản 1.10.24 (anh Trí 26/11/2026 "Bỏ quyền xóa của nhân viên"): nhóm Nhân viên (g-nv) được thêm, sửa phần Dự án (Điều hành, Nghiệp vụ) nhưng không xóa;
         // Trưởng phòng, Giám đốc, Quản trị vẫn xóa được. Chỉ đặt cho phân hệ nhóm đang có quyền sửa.
         {

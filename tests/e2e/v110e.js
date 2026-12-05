@@ -207,8 +207,8 @@ const thisMonth = () => vnToday().slice(0, 7);
   await p.evaluate(() => { location.hash = '#quan-tri'; }); await p.waitForTimeout(1000);
   ok((await p.textContent('#app')).includes('Hồ sơ nhân sự'), 'Danh sách người dùng không có cột hồ sơ nhân sự');
   const p2 = await ctx2.newPage(); p2.on('pageerror', e => errs.push('PAGEERR2 ' + e.message));
-  await p2.goto(BASE + '/#van-phong'); await p2.waitForSelector('.vp-greet', { timeout: 20000 });
-  ok((await p2.textContent('.vp-greet')).includes('Chúc ngày làm việc mới vui vẻ, thành công'), 'Màn hình điểm danh không có lời chúc');
+  await p2.goto(BASE + '/#van-phong'); await p2.waitForSelector('.vp-day', { timeout: 20000 });
+  ok((await p2.textContent('.vp-day')).includes('Chúc ngày làm việc mới vui vẻ, thành công'), 'Màn hình điểm danh không có lời chúc');
   await p2.goto(BASE + '/#luong'); await p2.waitForTimeout(500); await p2.evaluate(m => { S.f.plm = m; render(); }, PM); await p2.waitForTimeout(1500);
   const lt = await p2.textContent('#app'); ok(lt.includes('Bạn đã xác nhận lương') && lt.includes('Đã kiểm tra, ngày 12'), 'Phiếu lương không hiện xác nhận/trả lời: ' + lt.slice(0, 200));
 

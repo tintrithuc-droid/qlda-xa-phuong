@@ -838,3 +838,49 @@ details.kpi-how>summary{cursor:pointer; color:var(--accent,inherit)}
 }
 .vp-qbtns .vp-big{font-size:16px; min-height:52px; white-space:normal; padding:8px 10px; line-height:1.25}
 .card.vp-monthly h2{font-size:17px; line-height:1.35}
+
+/* Bản 1.10.40: trang "Hôm nay" (trang mở đầu) */
+.hm{max-width:1180px}
+.hm-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;justify-content:space-between;margin:2px 0 16px}
+.hm-head h1{margin:2px 0 0;font-size:clamp(1.35rem,1.1rem + .8vw,1.75rem);letter-spacing:-.02em}
+.hm-date{font-size:13px;color:var(--muted);font-weight:500}
+.hm-chips{display:flex;flex-wrap:wrap;gap:6px}
+.hm-chip{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;font-size:13px;font-weight:600;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.hm-chip.ok{background:var(--green-soft);color:var(--green);border-color:transparent}
+.hm-chip.warn{background:var(--amber-soft);color:var(--amber);border-color:transparent}
+.hm-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:var(--gap);align-items:start}
+.hm-main,.hm-side{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+.hm-card{margin:0}
+.hm-ch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.hm-ch h2{margin:0;font-size:16px}
+.hm-sum{display:flex;gap:6px}
+.hm-list{display:flex;flex-direction:column;gap:6px}
+.hm-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r-sm);background:var(--panel2);color:var(--ink);text-decoration:none;border:1px solid transparent;min-height:48px}
+.hm-row:hover{border-color:var(--accent-line);background:var(--accent-soft)}
+.hm-ri{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue)}
+.hm-row.bad .hm-ri{background:var(--red-soft);color:var(--red)}
+.hm-row.warn .hm-ri{background:var(--amber-soft);color:var(--amber)}
+.hm-rt{display:flex;flex-direction:column;min-width:0;flex:1}
+.hm-rk{font-size:12px;color:var(--muted);font-weight:600}
+.hm-row.bad .hm-rk{color:var(--red)}
+.hm-rx{font-size:14px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.hm-go{flex:none;font-size:22px;color:var(--muted);line-height:1}
+.hm-foot{display:flex;justify-content:space-between;gap:8px;margin-top:12px;font-size:13.5px;font-weight:600}
+.hm-empty{display:flex;gap:12px;align-items:center;padding:14px;border-radius:var(--r-sm);background:var(--green-soft);color:var(--green)}
+.hm-empty b{color:var(--ink)}
+.hm-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.hm-tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border-radius:var(--r-sm);text-decoration:none;color:var(--ink);font-size:12.5px;font-weight:600;text-align:center;line-height:1.25}
+.hm-tile:hover{background:var(--accent-soft)}
+.hm-ti{position:relative;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.hm-badge{position:absolute;top:-5px;right:-7px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.hm-team{display:flex;align-items:center;gap:16px}
+.hm-ring{--p:0;flex:none;width:84px;height:84px;border-radius:50%;display:flex;align-items:baseline;justify-content:center;padding-top:28px;box-sizing:border-box;background:radial-gradient(closest-side,var(--panel) 76%,transparent 77%),conic-gradient(var(--green) calc(var(--p)*1%),var(--line) 0)}
+.hm-ring b{font-size:22px;line-height:1}
+.hm-ring span{font-size:13px;color:var(--muted)}
+.hm-tstat{display:flex;flex-direction:column;gap:3px;font-size:13.5px}
+.hm-tstat .bad{color:var(--red)} .hm-tstat .warn{color:var(--amber)}
+.hm-proj{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink)}
+.hm-proj:hover{border-color:var(--accent-line)}
+.hm-red{color:var(--red);font-weight:600}
+@media (max-width:900px){.hm-grid{grid-template-columns:1fr}}
+@media (max-width:560px){.hm-head{margin-bottom:12px}.hm-head h1{font-size:1.3rem}.hm-proj .btn{display:none}.hm-tiles{gap:4px}.hm-ti{width:42px;height:42px}}

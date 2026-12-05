@@ -350,7 +350,7 @@ VIEWS['nhac-nho']=()=>{
 };
 const nhDT = t => { if(!t) return ''; const d=new Date(t); return d.toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',timeZone:'Asia/Ho_Chi_Minh'}); };
 ACT['nh-read']=async id=>{ try{ await api('POST',`/api/nhac/${encodeURIComponent(id)}/doc`); }catch(e){} const d=VP.nh[TODAY]; const m=d&&d.messages&&d.messages.find(x=>x.id===id);
-  if(m){ if(!m.readAt){ m.readAt=new Date().toISOString(); d.unread=Math.max(0,(d.unread||1)-1); } if(m.url){ location.hash=m.url.replace(/^\//,''); return; } } render(); };
+  if(m){ if(!m.readAt){ m.readAt=new Date().toISOString(); d.unread=Math.max(0,(d.unread||1)-1); } if(m.url){ location.hash=m.url.replace(/^\//,''); return; } } if(S.route==='trang-chu'){ location.hash='#nhac-nho'; return; } render(); };
 ACT['nh-cancel']=async id=>{ try{ await api('DELETE',`/api/nhac/${encodeURIComponent(id)}`); nhReset(); toast('Đã hủy tin hẹn giờ'); render(); }catch(e){ toast(errText(e),'err'); } };
 ACT['nh-off']=async (slot, el)=>{ const d=VP.nh[TODAY]; if(!d) return; const off=new Set(d.off||[]); const cb=el||document.querySelector(`[data-act="nh-off"][data-id="${slot}"]`);
   if(cb && cb.checked) off.delete(slot); else off.add(slot);

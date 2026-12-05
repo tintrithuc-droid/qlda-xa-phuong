@@ -141,20 +141,22 @@ VIEWS['cong-viec']=()=>{
     if(d.total>=1000) body=`<p class="small muted">Hiện 1.000 việc đầu; lọc theo dự án hoặc tháng để xem thêm.</p>`+body;
   }
   const pkOpts=((d&&d.packages)||[]).filter(k=>!S.f.cvp||k.projectId===S.f.cvp);
+  const nMore=['cvp','cvk','cvy','cvm'].filter(k=>S.f[k]).length;
   return `<div class="head"><div class="grow"><h1>Công việc</h1></div>
     <div class="toolbar"><button class="btn primary" data-act="cv-add" data-id="|">+ Thêm việc</button></div></div>
   ${cvRemindHTML(cvRemind(), true)}
   <div class="tabs">${tabs.map(([k,l])=>`<button class="${sc===k?'on':''}" data-act="cv-tab" data-id="${k}">${l}</button>`).join('')}</div>
   <p class="small muted" style="margin:6px 0 0">${{my:'Việc tôi tự tạo và tự làm.',duoc:'Việc người khác giao cho tôi: làm chính, phối hợp hoặc theo dõi.',giao:cvRM()?'Việc tôi giao cho người khác: sản phẩm chờ nghiệm thu ở đầu, duyệt gia hạn.':'Việc tôi giao cho người khác: theo dõi tiến độ, duyệt gia hạn, nghiệm thu.',dept:'Việc của người trong phòng tôi phụ trách.',all:'Mọi việc trong phạm vi được xem.'}[sc]||''}</p>
-  <div class="toolbar" style="margin:8px 0 10px"><select data-f="cvt" aria-label="Trạng thái">${opts(CV_ST, st)}</select>
-    <select data-f="cvp" aria-label="Dự án">${opts([['-','Việc nội bộ (không thuộc dự án)']].concat(((d&&d.projects)||[]).map(p=>[p.id,p.name])), S.f.cvp||'', 'Tất cả dự án')}</select>
-    ${S.f.cvp&&S.f.cvp!=='-'&&pkOpts.length?`<select data-f="cvk" aria-label="Gói thầu">${opts([['-','Việc chung của dự án']].concat(pkOpts.map(k=>[k.id,k.name])), S.f.cvk||'', 'Mọi gói thầu')}</select>`:''}
-    ${((d&&d.types)||[]).length?`<select data-f="cvy" aria-label="Loại công việc">${opts([['-','Chưa phân loại']].concat(d.types), S.f.cvy||'', 'Mọi loại việc')}</select>`:''}
-    ${monthSel('cvm', S.f.cvm||'', 'Mọi tháng', 'Tháng (theo hạn hoặc ngày xong)')}
-    <input type="search" data-f="cvq" value="${esc(S.f.cvq||'')}" placeholder="Tìm việc, người làm…" aria-label="Tìm">
-    <span style="flex:1"></span><button class="btn sm ghost" data-act="cv-xlsx">Xuất Excel</button></div>${body}`;
+  <div class="toolbar cv-fbar ${S.f.cvmore?'more':''}" style="margin:8px 0 10px"><input type="search" class="cv-q" data-f="cvq" value="${esc(S.f.cvq||'')}" placeholder="Tìm việc, người làm…" aria-label="Tìm"><select data-f="cvt" aria-label="Trạng thái">${opts(CV_ST, st)}</select>
+    <button class="btn sm cv-morebtn" data-act="cv-more">${S.f.cvmore?'Ẩn bộ lọc':'Lọc thêm'}${nMore?` (${nMore})`:''}</button>
+    <span class="cv-x"><select data-f="cvp" aria-label="Dự án">${opts([['-','Việc nội bộ (không thuộc dự án)']].concat(((d&&d.projects)||[]).map(p=>[p.id,p.name])), S.f.cvp||'', 'Tất cả dự án')}</select></span>
+    ${S.f.cvp&&S.f.cvp!=='-'&&pkOpts.length?`<span class="cv-x"><select data-f="cvk" aria-label="Gói thầu">${opts([['-','Việc chung của dự án']].concat(pkOpts.map(k=>[k.id,k.name])), S.f.cvk||'', 'Mọi gói thầu')}</select></span>`:''}
+    ${((d&&d.types)||[]).length?`<span class="cv-x"><select data-f="cvy" aria-label="Loại công việc">${opts([['-','Chưa phân loại']].concat(d.types), S.f.cvy||'', 'Mọi loại việc')}</select></span>`:''}
+    <span class="cv-x cv-m">${monthSel('cvm', S.f.cvm||'', 'Mọi tháng', 'Tháng (theo hạn hoặc ngày xong)')}</span>
+    <span style="flex:1"></span><button class="btn sm ghost cv-x" data-act="cv-xlsx">Xuất Excel</button></div>${body}`;
 };
 ACT['cv-tab']=k=>{ S.f.cvs=k; render(); };
+ACT['cv-more']=()=>{ S.f.cvmore=!S.f.cvmore; render(); };
 /* Bản 1.10.18: ô ít dùng (more:true) ẩn sau nút "Thêm chi tiết" của biểu mẫu */
 ACT['form-more']=(x,el)=>{ const f=el&&el.closest('form'); if(f){ f.classList.add('show-more'); el.closest('.fld').remove(); } };
 ACT['cv-add']=x=>{ const [p,k]=String(x||'|').split('|'); ACT['cv-new'](null,null,null,null,{projectId:p||'', packageId:k||''}); };

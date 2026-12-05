@@ -374,6 +374,7 @@ async function login(p, u, pw = PW) {
   if ((await a2.evaluate(async () => (await fetch('/api/data')).status)) !== 401) errs.push('Chưa nhập mã 2 lớp mà đã vào được dữ liệu');
   a2._expectFail = false;
   await a2.click('#mf_alt'); await a2.fill('#mf_code', rcodes[0]); await a2.click('#mfa button[type=submit]'); await a2.waitForSelector('#app', { timeout: 15000 });
+  a2._expectFail = true; // đăng xuất ngay dưới trang đang mở: trang Hôm nay tự tải số liệu sẽ nhận 401, là đúng
   const rc = await ctx5.request.post(BASE + '/api/auth/logout', { headers: { 'X-QLDA': '1' } });
   await ctx5.request.post(BASE + '/api/auth/login', { headers: { 'X-QLDA': '1' }, data: { username: 'admin', password: PW } });
   const reuse = await ctx5.request.post(BASE + '/api/auth/mfa', { headers: { 'X-QLDA': '1' }, data: { code: rcodes[0], recovery: true } });

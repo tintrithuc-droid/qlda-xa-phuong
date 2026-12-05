@@ -164,7 +164,12 @@ public class LuongController : ApiControllerBase
 
 
     /// <summary>Trạng thái xác nhận: Đã xác nhận / Có kiến nghị / Đã trả lời kiến nghị / Chưa đến hạn / Chưa xác nhận / Quá hạn, coi như đồng ý.</summary>
-    private static void Confirm(Slip s, Payslip sl, PaySettings ps, string month)
+    /// <summary>Bản 1.10.41 (anh Trí 05/12/2026): người đã nghỉ việc hoặc đã khóa tài khoản không đăng nhập được để xác nhận, nên tới kỳ xác nhận thì coi như đồng ý, không bắt duyệt chi phải chờ.</summary>
+    public const string GoneState = "Đã nghỉ việc, coi như đồng ý";
+    /// <summary>Không còn đăng nhập được: tài khoản bị khóa, hoặc không có tài khoản mà đã qua ngày nghỉ việc. Hồ sơ "Nghỉ việc" mà tài khoản còn mở (mở lại để xác nhận phiếu tháng cuối) vẫn tự xác nhận.</summary>
+    public static bool CannotSignIn(Employee e, HashSet<string> lockedUsers, DateOnly today) =>
+        e.UserId != null ? lockedUsers.Contains(e.UserId) : (e.EndDate is { } end && end < today);
+    private static void Confirm(Slip s, Payslip sl, PaySettings ps, string month, bool gone = false)
     {
         var (f, t) = ps.ConfirmWindow(month, sl.LockedAt); var today = DateOnly.FromDateTime(VnTime.Now);
         s.ApprovedAt = sl.ApprovedAt; s.ApprovedBy = sl.ApprovedBy;
@@ -173,6 +178,7 @@ public class LuongController : ApiControllerBase
         s.ConfirmState = sl.ConfirmedAt is not null ? "Đã xác nhận" : sl.FeedbackStatus == "Chờ xử lý" ? "Có kiến nghị" : sl.FeedbackStatus == "Đã trả lời" ? "Đã trả lời kiến nghị"
             : today < f ? "Chưa đến hạn" : today <= t ? "Chưa xác nhận" : "Quá hạn, coi như đồng ý";
         if (s.NoAttendance && sl.FeedbackStatus is null) { s.ConfirmOpen = false; s.ConfirmState = "Không cần xác nhận (không chấm công)"; }
+        else if (gone && sl.ConfirmedAt is null && sl.FeedbackStatus is null && today >= f) { s.ConfirmOpen = false; s.ConfirmState = GoneState; }
     }
 
     /// <summary>Phiếu lương đã chốt đang trong hạn xác nhận mà người này chưa xác nhận (để nhắc trên màn hình điểm danh).</summary>
@@ -199,7 +205,7 @@ public class LuongController : ApiControllerBase
     {
         var from = DateOnly.Parse(month + "-01"); var to = from.AddMonths(1);
         var ps = PaySettings.Load(Db); var ks = KpiSettings.Load(Db); var vs = VpSettings.Load(Db);
-        var ids = emps.Select(e => e.Id).ToHashSet();
+        var ids = emps.Select(e => e.Id).ToHashSet(); var lockedUsers = await StaffFilter.LockedUsers(Db);
         var profiles = (await Db.PayProfiles.AsNoTracking().ToListAsync()).Where(p => ids.Contains(p.EmployeeId)).ToDictionary(p => p.EmployeeId);
         var slips = (await Db.Payslips.AsNoTracking().Where(x => x.Month == month).ToListAsync()).ToDictionary(x => x.EmployeeId);
         var kpi = (await Db.KpiSheets.AsNoTracking().Where(x => x.Month == month && x.LockedAt != null).ToListAsync()).ToDictionary(x => x.EmployeeId);
@@ -227,7 +233,7 @@ public class LuongController : ApiControllerBase
         {
             if (slips.TryGetValue(e.Id, out var sl) && sl.LockedAt != null && sl.Data is { } d)
             {
-                var fixedSlip = JsonSerializer.Deserialize<Slip>(d, Opts)!; fixedSlip.Locked = true; fixedSlip.LockedAt = sl.LockedAt; Confirm(fixedSlip, sl, ps, month); res.Add(fixedSlip); continue;
+                var fixedSlip = JsonSerializer.Deserialize<Slip>(d, Opts)!; fixedSlip.Locked = true; fixedSlip.LockedAt = sl.LockedAt; Confirm(fixedSlip, sl, ps, month, CannotSignIn(e, lockedUsers, DateOnly.FromDateTime(VnTime.Now))); res.Add(fixedSlip); continue;
             }
             profiles.TryGetValue(e.Id, out var p); var st = stats.First(x => x.EmployeeId == e.Id);
             var s = new Slip { EmployeeId = e.Id, Name = e.Name, DepartmentId = e.DepartmentId, Position = e.Position, Standard = standard, HasProfile = p is not null, Dependents = e.Dependents };
@@ -449,7 +455,9 @@ public class LuongController : ApiControllerBase
             if (fb > 0) return Error(409, $"Còn {fb} kiến nghị lương chưa trả lời: trả lời trước khi duyệt chi.");
             // Bản 1.10.33 (anh Trí 01/12/2026: "Đủ phiếu mới chốt"): chỉ duyệt chi khi mọi phiếu đã xác nhận hoặc đã hết hạn xác nhận (coi như đồng ý)
             var ps0 = PaySettings.Load(Db); var today0 = DateOnly.FromDateTime(VnTime.Now);
-            var waiting = slips.Where(x => x.ConfirmedAt == null && x.FeedbackStatus == null && today0 <= ps0.ConfirmWindow(month, x.LockedAt).to
+            var lockedU = await StaffFilter.LockedUsers(Db); var slipEmpIds = slips.Select(x => x.EmployeeId).ToList();
+            var gone = (await Db.Employees.AsNoTracking().Where(e => slipEmpIds.Contains(e.Id)).ToListAsync()).Where(e => CannotSignIn(e, lockedU, today0)).Select(e => e.Id).ToHashSet();
+            var waiting = slips.Where(x => x.ConfirmedAt == null && x.FeedbackStatus == null && !(gone.Contains(x.EmployeeId) && today0 >= ps0.ConfirmWindow(month, x.LockedAt).from) && today0 <= ps0.ConfirmWindow(month, x.LockedAt).to
                 && !(x.Data is { } dj && dj.Contains("\"noAttendance\":true", StringComparison.OrdinalIgnoreCase))).ToList();
             if (waiting.Count > 0) return Error(409, $"Còn {waiting.Count} phiếu lương chưa xác nhận, hạn xác nhận đến hết {ps0.ConfirmWindow(month, waiting[0].LockedAt).to:dd/MM}. Đủ phiếu (hoặc hết hạn) mới duyệt chi.");
             foreach (var sl in slips.Where(x => x.ApprovedAt == null)) { sl.ApprovedAt = DateTime.UtcNow; sl.ApprovedBy = Uc.User.Name; }

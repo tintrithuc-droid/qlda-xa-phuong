@@ -105,7 +105,7 @@ function renderTop(){
   const g=myGroup();
   $('#top').innerHTML=`<button class="btn ghost sm menu-btn" data-act="menu" aria-label="Mở menu">${ic('menu').replace('<svg','<svg width="18" height="18"')}</button>
     <div class="title">${esc(title)}</div><div class="sp"></div>
-    ${['trang-chu','van-phong','de-xuat','diem-danh','nhan-su','ho-so','lich-hop','thong-bao','kpi','luong','nhac-nho'].includes(S.route)?'':`<select id="gpid" data-f="__pid" aria-label="Lọc theo dự án">${opts(projOpts(), S.pid, 'Tất cả dự án')}</select>`}
+    ${['trang-chu','van-phong','de-xuat','diem-danh','nhan-su','ho-so','lich-hop','thong-bao','kpi','luong','nhac-nho','cong-viec'].includes(S.route)?'':`<select id="gpid" data-f="__pid" aria-label="Lọc theo dự án">${opts(projOpts(), S.pid, 'Tất cả dự án')}</select>`}
     ${themeBtn()}${wfBell()}
     ${Store.mode==='server'?'':'<span class="mode" title="Thay đổi chưa được lưu">Mất kết nối máy chủ</span>'}
     <div class="who"><button class="btn ghost sm" data-act="account" title="Tài khoản"><span class="avatar">${esc(initials(S.user.name))}</span><span class="nm" style="text-align:left;line-height:1.2">${esc(S.user.name)}<br><span class="small muted">${esc(g?g.name:'')}</span></span></button></div>`;

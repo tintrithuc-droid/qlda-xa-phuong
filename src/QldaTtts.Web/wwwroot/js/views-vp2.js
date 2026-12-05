@@ -105,22 +105,26 @@ function mtRows(w){
 }
 VIEWS['lich-hop']=()=>{
   if(!VP.st){ vpLoad(); return `<div class="head"><div class="grow"><h1>Lịch công tác</h1></div></div>`+vpWait(); }
-  const w=mtWeek(), e=addD(w,6), rows=mtRows(w);
-  const dayHead=d=>`${VP_DOW[dOf(d).getDay()]}, ${fmtDate(d)}${d===TODAY?' · hôm nay':''}`;
-  const body= rows===null? '<div class="empty">Đang tải…</div>' : rows&&rows.error? emptyBox(esc(rows.error)) : table([
-      {h:'Thời gian', f:m=>`<b>${mtTime(m)}</b>`},
-      {h:'Nội dung', f:m=>`${m.kind!=='Họp'?`<span class="small muted">${esc(m.kind)}:</span> `:''}<b style="font-weight:600">${esc(m.title)}</b> ${mtStatusPill(m)}${m.preparer?`<div class="small muted">Chuẩn bị: ${esc(m.preparer)}</div>`:''}`},
-      {h:'Chủ trì', f:m=>esc(m.chair||'')},
-      {h:'Thành phần', f:m=>esc(m.participants||'')+(mtIds(m).length?`<div class="small muted">${mtIds(m).length} người được mời</div>`:'')},
-      {h:'Địa điểm', f:m=>esc(m.place||'')+(m.onlineLink?`<div class="small"><a href="${esc(m.onlineLink)}" target="_blank" rel="noopener">Vào họp trực tuyến</a></div>`:'')}],
-    rows, {empty:'Tuần này chưa có lịch.', nopage:true, rowAct:'mt-view', group:m=>dayHead(mtDay(m.startAt))});
-  return `<div class="head"><div class="grow"><h1>Lịch công tác tuần</h1><p>Từ ${fmtDate(w)} đến ${fmtDate(e)}</p></div>
+  /* Bản 1.10.41 (rà soát giao diện): lịch dạng chương trình từng ngày (giờ to bên trái, nội dung bên phải), thanh tuần gọn một hàng */
+  const w=mtWeek(), e=addD(w,6), rows=mtRows(w), thisWk=w===monday(TODAY);
+  let body;
+  if(rows===null) body='<div class="empty">Đang tải…</div>';
+  else if(rows&&rows.error) body=emptyBox(esc(rows.error));
+  else { const days=[0,1,2,3,4,5,6].map(i=>addD(w,i));
+    body=`<div class="lh-days">${days.map(d=>{ const xs=rows.filter(m=>mtDay(m.startAt)===d); const dt=dOf(d);
+      if(!xs.length && d!==TODAY) return `<div class="lh-day lh-none"><div class="lh-dh"><span class="lh-dow">${VP_DOW[dt.getDay()]}</span><span class="lh-dd">${fmtDate(d)}</span></div><div class="small muted">Không có lịch</div></div>`;
+      return `<div class="lh-day ${d===TODAY?'today':''}"><div class="lh-dh"><span class="lh-dow">${VP_DOW[dt.getDay()]}</span><span class="lh-dd">${fmtDate(d)}</span>${d===TODAY?'<span class="pill info">Hôm nay</span>':''}<span class="lh-n">${xs.length? xs.length+' lịch' : ''}</span></div>
+        ${xs.length? xs.map(m=>`<a href="#" class="lh-item k-${esc((m.kind||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/\s+/g,'-').toLowerCase())}" data-act="mt-view" data-id="${esc(m.id)}">
+          <span class="lh-t">${mtTime(m)}</span>
+          <span class="lh-b"><span class="lh-title">${m.kind&&m.kind!=='Họp'?`<span class="lh-kind">${esc(m.kind)}</span> `:''}${esc(m.title)} ${mtStatusPill(m)}</span>
+            <span class="lh-meta">${[m.place&&('Tại '+esc(m.place)), m.chair&&('Chủ trì: '+esc(m.chair)), m.participants&&('Thành phần: '+esc(m.participants)), m.preparer&&('Chuẩn bị: '+esc(m.preparer)), mtIds(m).length&&(mtIds(m).length+' người được mời')].filter(Boolean).join(' · ')}</span>
+            ${m.onlineLink?`<span class="lh-meta"><span class="lh-online">Có họp trực tuyến (bấm để lấy đường dẫn)</span></span>`:''}</span></a>`).join('') : '<div class="small muted">Hôm nay không có lịch.</div>'}</div>`; }).join('')}</div>`; }
+  return `<div class="head"><div class="grow"><h1>Lịch công tác</h1></div>
     <div class="toolbar"><button class="btn primary" data-act="mt-edit" data-id="">+ Thêm lịch</button></div></div>
-  <div class="toolbar" style="margin:4px 0 10px"><button class="btn sm" data-act="mt-wk" data-id="-7" aria-label="Tuần trước">‹ Tuần trước</button><button class="btn sm ${w===monday(TODAY)?'primary':''}" data-act="mt-wk" data-id="0">Tuần này</button><button class="btn sm" data-act="mt-wk" data-id="7" aria-label="Tuần sau">Tuần sau ›</button>
-    <input type="date" data-f="lhw" value="${esc(w)}" aria-label="Chọn tuần">
-    <select data-f="lhk" aria-label="Loại">${opts(['Họp','Làm việc','Công tác','Sự kiện'], S.f.lhk||'', 'Mọi loại')}</select>
-    <label class="small"><input type="checkbox" data-act="mt-mine" ${S.f.lhm==='1'?'checked':''}> Chỉ lịch của tôi</label>
-    <span style="flex:1"></span>${exportMenu([['mt-pdf','','Lịch tuần (PDF)'],['mt-xlsx','','Lịch tuần (Excel)']])}</div>${body}`;
+  <div class="lh-bar"><div class="lh-wk"><button class="btn sm ghost" data-act="mt-wk" data-id="-7" aria-label="Tuần trước">‹</button><span class="lh-range">${fmtDate(w).slice(0,5)} – ${fmtDate(e)}</span><button class="btn sm ghost" data-act="mt-wk" data-id="7" aria-label="Tuần sau">›</button>${thisWk?'':'<button class="btn sm" data-act="mt-wk" data-id="0">Tuần này</button>'}</div>
+    <div class="lh-f"><input type="date" class="lh-date" data-f="lhw" value="${esc(w)}" aria-label="Chọn tuần" title="Chọn ngày bất kỳ để xem tuần đó"><select data-f="lhk" aria-label="Loại">${opts(['Họp','Làm việc','Công tác','Sự kiện'], S.f.lhk||'', 'Mọi loại')}</select>
+    <label class="small lh-mine"><input type="checkbox" data-act="mt-mine" ${S.f.lhm==='1'?'checked':''}> Của tôi</label>
+    ${exportMenu([['mt-pdf','','Lịch tuần (PDF)'],['mt-xlsx','','Lịch tuần (Excel)']])}</div></div>${body}`;
 };
 ACT['mt-wk']=n=>{ S.f.lhw= +n===0? monday(TODAY) : addD(mtWeek(), +n); render(); };
 ACT['mt-mine']=()=>{ S.f.lhm= S.f.lhm==='1'? '' : '1'; render(); };
@@ -279,9 +283,20 @@ const kpiN = v => v==null? '<span class="muted">—</span>' : fmtN(v,1);
 function kpiStars(r){ const v=r.rating||0;
   if(!r.canRate) return v? '★'.repeat(v)+'<span class="muted">'+'★'.repeat(5-v)+'</span>' : '<span class="muted">Chưa chấm</span>';
   return `<span class="kpi-stars" role="radiogroup" aria-label="Đánh giá của quản lý">${[1,2,3,4,5].map(n=>`<button type="button" class="btn sm ghost" style="padding:0 2px;font-size:18px;line-height:1;color:${n<=v?'#e0a100':'#bbb'}" data-act="kpi-star" data-id="${esc(r.employeeId+'|'+n)}" aria-label="${n} sao" title="${['','Chưa đạt yêu cầu','Cần cố gắng','Đạt yêu cầu','Tốt','Xuất sắc'][n]}">★</button>`).join('')}</span>`; }
+/* Bản 1.10.41 (rà soát giao diện): kết quả KPI của chính mình hiện to ở đầu trang (tổng điểm, xếp loại, từng phần có thanh), bảng chi tiết ở dưới */
+function kpiHero(d, k, rmK){
+  const r=d.rows.find(x=>x.self); if(!r) return '';
+  const parts=rmK? [['Sản phẩm',r.work,k.rWork],['Tương tác',r.interact,k.rInteract],['Chuyên cần',r.attendance,k.rAttendance]]
+    : [['Công việc',r.work,k.wWork],...(k.auto||!k.wProject?[]:[['Dự án',r.project,k.wProject]]),['Chuyên cần',r.attendance,k.wAttendance],...(k.auto||!k.wManager?[]:[['Quản lý',r.rating!=null?r.rating*20:null,k.wManager]])];
+  const g=r.grade||'', gc=g==='A'?'ok':g==='B'?'info':g==='C'?'warn':g.length>2||!g?'':'bad';
+  return `<div class="card kh"><div class="kh-score ${gc}"><div class="kh-v">${r.total!=null?fmtN(r.total,1):'—'}</div><div class="kh-l">điểm</div>${g?`<div class="kh-g">${g.length>2?esc(g):'Xếp loại '+esc(g)}</div>`:''}</div>
+    <div class="kh-parts"><div class="kh-t">Kết quả của bạn${r.rankLabel?` · <span style="color:var(--green)">${esc(r.rankLabel)}</span>`:''}</div>${parts.filter(x=>x[2]).map(([l,v,w])=>`<div class="kh-p"><span class="kh-pl">${esc(l)} <span class="muted">${w}%</span></span><span class="kh-bar"><i style="width:${Math.max(0,Math.min(100,v||0))}%"></i></span><b>${v==null?'—':fmtN(v,0)}</b></div>`).join('')}
+    ${r.workAuto?`<div class="small muted">Công việc: ${r.workAuto.total} việc, ${r.workAuto.onTime} đúng hạn${r.workAuto.late?', '+r.workAuto.late+' trễ':''}${r.workAuto.overdue?', '+r.workAuto.overdue+' quá hạn':''}${r.interactDays!=null?' · '+r.interactDays+' ngày có cập nhật':''}</div>`:''}${r.ratingNote?`<div class="small"><span class="muted">Nhận xét:</span> ${esc(r.ratingNote)}</div>`:''}${r.employeeNote?`<div class="small muted">Bạn đã gửi phản hồi.</div>`:''}
+    ${r.attDetail&&(r.attDetail.late||r.attDetail.absent)?`<div class="small muted">Tháng này: đi muộn ${r.attDetail.late} lần${r.attDetail.absent?`, nghỉ không phép ${fmtN(r.attDetail.absent,1)} ngày`:''}</div>`:''}</div></div>`;
+}
 VIEWS['kpi']=()=>{
   if(!VP.st){ vpLoad(); return `<div class="head"><div class="grow"><h1>KPI</h1></div></div>`+vpWait(); }
-  const m=kpiMonth(); const d=vpFetch(VP.kpi, m, '/api/vp/kpi?month='+m); const dep=S.f.kpid||'';
+  const m=kpiMonth(); const d=vpFetch(VP.kpi, m, '/api/vp/kpi?month='+m); const dep=S.f.kpid||''; const ed0=d&&d.canEdit;
   let body;
   if(d===null) body='<div class="empty">Đang tải…</div>';
   else if(d.error) body=emptyBox(esc(d.error));
@@ -290,7 +305,8 @@ VIEWS['kpi']=()=>{
     const locked=d.rows.length && d.rows.every(r=>r.locked);
     const need=rows.filter(r=>r.canRate && r.missing.length).length;
     const rmK=!!(k.auto && k.resultFrom && m>=k.resultFrom); /* 1.10.24: tháng theo kết quả: sản phẩm / chuyên cần / tương tác */
-    body=`<div class="toolbar" style="margin:0 0 8px;gap:12px"><details class="small muted kpi-how"><summary>Cách tính</summary>${rmK?`Sản phẩm ${k.rWork}% (mốc kết quả được nghiệm thu, nhân quy mô, đúng hạn, chất lượng) + Chuyên cần ${k.rAttendance}% + Tương tác ${k.rInteract}% (số ngày làm việc có cập nhật trên phần mềm, đủ ${Math.round((k.interactTarget||0.6)*100)}% số ngày đi làm là 100 điểm; mỗi ngày tính một lần). Cả tháng không có sản phẩm nào (kể cả sản phẩm dài đang làm) thì phần sản phẩm 0 điểm.`:k.auto?`Công việc ${k.wWork}% + Chuyên cần ${k.wAttendance}%; tháng không có việc được giao thì chỉ tính chuyên cần.`:`Công việc ${k.wWork}% + Kết quả dự án ${k.wProject}% + Chuyên cần ${k.wAttendance}% + Đánh giá quản lý ${k.wManager}%.`} Xếp loại: ${k.grades.map(g=>`${esc(g.name)} từ ${fmtN(g.min)}`).join(', ')}.</details>${locked?pill('Đã chốt','ok'):need&&!k.auto?pill(need+' người chưa chấm đủ','warn'):''}</div>`
+    const onlyMe=rows.length===1&&rows[0].self&&!ed0;
+    body=kpiHero(d,k,rmK)+`<div class="toolbar" style="margin:0 0 8px;gap:12px"><details class="small muted kpi-how"><summary>Cách tính</summary>${rmK?`Sản phẩm ${k.rWork}% (mốc kết quả được nghiệm thu, nhân quy mô, đúng hạn, chất lượng) + Chuyên cần ${k.rAttendance}% + Tương tác ${k.rInteract}% (số ngày làm việc có cập nhật trên phần mềm, đủ ${Math.round((k.interactTarget||0.6)*100)}% số ngày đi làm là 100 điểm; mỗi ngày tính một lần). Cả tháng không có sản phẩm nào (kể cả sản phẩm dài đang làm) thì phần sản phẩm 0 điểm.`:k.auto?`Công việc ${k.wWork}% + Chuyên cần ${k.wAttendance}%; tháng không có việc được giao thì chỉ tính chuyên cần.`:`Công việc ${k.wWork}% + Kết quả dự án ${k.wProject}% + Chuyên cần ${k.wAttendance}% + Đánh giá quản lý ${k.wManager}%.`} Xếp loại: ${k.grades.map(g=>`${esc(g.name)} từ ${fmtN(g.min)}`).join(', ')}.</details>${locked?pill('Đã chốt','ok'):need&&!k.auto?pill(need+' người chưa chấm đủ','warn'):''}</div>`
     + table([
       {h:'Họ tên', f:r=>`<b style="font-weight:600">${esc(r.name)}</b><div class="small muted">${esc(vpDeptName(r.departmentId))}</div>`},
       {h:rmK?`Sản phẩm (${k.rWork}%)`:`Công việc (${k.wWork}%)`, r:1, f:r=>`${kpiN(r.work)}${r.workOverride!=null?' <span class="small muted" title="Quản lý ghi đè">✎</span>':''}${r.workAuto?`<div class="small muted">${r.workAuto.total} việc, ${r.workAuto.onTime} đúng hạn${r.workAuto.late?', '+r.workAuto.late+' trễ':''}${r.workAuto.overdue?', '+r.workAuto.overdue+' quá hạn':''}${r.workAuto.collab?', '+r.workAuto.collab+' phối hợp':''}</div>`:''}`},
@@ -299,7 +315,8 @@ VIEWS['kpi']=()=>{
       {h:`Chuyên cần (${rmK?k.rAttendance:k.wAttendance}%)`, r:1, f:r=>`${kpiN(r.attendance)}${r.attendance!=null?`<div class="small muted">muộn ${r.attDetail.late}${r.attDetail.absent?', '+(vpSimple()?'nghỉ không phép':'nghỉ KLD')+' '+fmtN(r.attDetail.absent,1):''}${r.attDetail.noOut?', quên ra '+r.attDetail.noOut:''}</div>`:''}`},
       ...(k.auto||!k.wManager?[]:[{h:`Quản lý (${k.wManager}%)`, f:r=>kpiStars(r)+(r.ratingNote?`<div class="small muted" title="${esc(r.ratingNote)}">${esc(r.ratingNote.slice(0,40))}</div>`:'')}]),
       {h:'Tổng', r:1, f:r=>`<b>${fmtN(r.total,1)}</b>`}, {h:'Xếp loại', f:r=>kpiGradePill(r.grade)+(r.rankLabel?`<div class="small" style="color:var(--green,#16a34a)">${esc(r.rankLabel)}${r.rankBonus?' · '+fmtVND(r.rankBonus):''}</div>`:'')+(r.employeeNote?` <span title="Có phản hồi: ${esc(r.employeeNote)}">💬</span>`:'')}],
-      rows, {empty:'Chưa có nhân sự trong phạm vi bạn xem.', nopage:true, rowAct:'kpi-row'});
+      rows.map(r=>({...r,id:r.employeeId})), {empty:'Chưa có nhân sự trong phạm vi bạn xem.', nopage:true, rowAct:'kpi-row'});
+    if(onlyMe) body=body.replace(/(<div class="tw[\s\S]*)$/,'<details class="kh-more"><summary>Xem bảng chi tiết</summary>$1</details>')+(rows[0].locked?'':`<p class="small muted">Bấm <a href="#" data-act="kpi-row" data-id="${esc(rows[0].employeeId)}">Phản hồi</a> nếu bạn có ý kiến về kết quả KPI.</p>`);
   }
   const ed=d&&d.canEdit, locked=d&&d.rows&&d.rows.length&&d.rows.every(r=>r.locked);
   return `<div class="head"><div class="grow"><h1>KPI tháng ${m.slice(5)}/${m.slice(0,4)}</h1><p>${VP.st.perms.admin||ed||(d&&d.rows&&d.rows.length>1&&!(VP.st.perms.managed||[]).length)?'Toàn công ty':(VP.st.perms.managed||[]).length?'Phòng do bạn phụ trách và của bạn':'Kết quả của bạn'}${locked?` · <b>Đã chốt</b>${d.rows[0].lockedBy?' ('+esc(d.rows[0].lockedBy)+')':''}`:d&&d.autoLockAt?` · tự chốt 0 giờ ngày ${fmtDate(d.autoLockAt)}`:''}</p></div>
@@ -453,7 +470,7 @@ VIEWS['luong']=()=>{
   if(d===null) body='<div class="empty">Đang tải…</div>';
   else if(d.error) body=emptyBox(esc(d.error));
   else if(!d.all) body = d.rows.length&&d.provisional? `<div class="alert warn" style="max-width:640px;margin-bottom:10px">Phiếu tạm tính theo nhận nhiệm vụ, đề xuất, tăng ca đã duyệt tới hôm nay; số còn thay đổi tới khi bảng lương tự chốt đầu tháng sau. Thưởng KPI cộng khi chốt. Thấy thiếu ngày công thì lập đề xuất ngay để kịp sửa.</div>`+paySlipHTML(d.rows[0], m)
-    : d.rows.length? paySlipHTML(d.rows[0], m) + payConfirmHTML(d.rows[0], m) + `<div class="toolbar" style="margin-top:10px"><button class="btn" data-act="pay-pdf" data-id="${esc(d.rows[0].employeeId)}">In, lưu PDF phiếu lương</button></div>`
+    : d.rows.length? payHero(d.rows[0], d.provisional) + payConfirmHTML(d.rows[0], m) + paySlipHTML(d.rows[0], m) + `<div class="toolbar" style="margin-top:10px"><button class="btn" data-act="pay-pdf" data-id="${esc(d.rows[0].employeeId)}">In, lưu PDF phiếu lương</button></div>`
       : emptyBox(`Chưa có phiếu lương tháng ${m.slice(5)}/${m.slice(0,4)}.`);
   else {
     // Bản 1.10.21: trưởng phòng xem bảng lương của phòng; phiếu của chính mình vẫn tự xác nhận như mọi người
@@ -471,6 +488,7 @@ VIEWS['luong']=()=>{
       <div class="card" style="padding:10px 14px;margin:0"><div class="small muted">Bảo hiểm (NLĐ + DN)</div><b>${vnd(sum('insurance')+sum('employerIns'))}</b></div>
       <div class="card" style="padding:10px 14px;margin:0"><div class="small muted">Thuế TNCN</div><b>${vnd(sum('pit'))}</b></div>
       <div class="card" style="padding:10px 14px;margin:0"><div class="small muted">Chi phí công ty</div><b>${vnd(sum('cost'))}</b></div></div>`
+    + (d.canApprove||d.canEdit? payConfirmBoard(d) : '')
     + (noProf?`<div class="alert info" style="margin-bottom:10px">Không hiện trong bảng (chưa có hồ sơ lương, không đưa vào khi chốt): ${npl.map(r=>esc(r.name)).join(', ')}.${d.canEdit?' Người cần trả lương thì bấm <b>Hồ sơ lương</b> để nhập.':''}</div>`:'')
     + table([
       {h:'Họ tên', f:r=>`<b style="font-weight:600">${esc(r.name)}</b><div class="small muted">${esc(vpDeptName(r.departmentId))}</div>${r.noAttendance?pill('Không chấm công','info'):''}`},
@@ -528,6 +546,24 @@ function payExtraLines(r, L){ let h='';
   if(r.privateLeave) h+=L('Nghỉ việc riêng có lương', '', fmtN(r.privateLeave,1)+' ngày, hưởng nguyên lương');
   if(r.unpaidDays) h+=L('Nghỉ không lương, nghỉ ốm/thai sản (BHXH chi trả)', '', fmtN(r.unpaidDays,1)+' ngày, không tính lương công ty');
   return h; }
+/* Bản 1.10.41: số thực lĩnh to ở đầu phiếu, kèm thu nhập, khấu trừ, ngày công; chi tiết từng dòng ở bảng dưới */
+function payHero(r, prov){
+  const ded=(r.insurance||0)+(r.pit||0)+(r.advance||0)+(r.deduction||0);
+  return `<div class="card ph"><div><div class="ph-l">${prov?'Thực lĩnh tạm tính':'Thực lĩnh'}</div><div class="ph-v">${vnd(r.net)} <span>đ</span></div></div>
+    <div class="ph-s"><div><span>Tổng thu nhập</span><b>${vnd(r.gross)}</b></div><div><span>Bảo hiểm, thuế, khấu trừ</span><b>−${vnd(ded)}</b></div><div><span>Ngày công</span><b>${fmtN(r.paid,1)}/${fmtN(r.standard,1)}</b></div>${r.kpiGrade?`<div><span>KPI</span><b>${esc(r.kpiGrade)}</b></div>`:''}</div></div>`;
+}
+/* Bản 1.10.41 (anh Trí 05/12: hộp duyệt chi chỉ ghi "1 người chưa xác nhận"): người duyệt chi thấy ai chưa xác nhận, hạn đến ngày nào */
+/* phân loại giống máy chủ chặn duyệt chi: kiến nghị chờ xử lý chặn; đã xác nhận / đã trả lời là xong; quá hạn, không chấm công, đã nghỉ việc coi như đồng ý; còn lại đang chờ */
+function payCls(r){ const st=r.confirmState||''; if(r.feedbackStatus==='Chờ xử lý') return 'fb'; if(st==='Đã xác nhận'||st==='Đã trả lời kiến nghị') return 'ok'; if(/Quá hạn|Không cần|nghỉ việc/.test(st)) return 'ov'; return 'wait'; }
+function payConfirmBoard(d){
+  const rows=d.rows.filter(r=>r.locked && r.hasProfile); if(!rows.length) return '';
+  const by=c=>rows.filter(r=>payCls(r)===c), ok=by('ok'), over=by('ov'), fb=by('fb'), wait=by('wait');
+  return `<div class="card pcb"><div class="pcb-h"><b>Xác nhận phiếu lương</b><span class="small muted">${ok.length+over.length}/${rows.length} người đã xong</span></div>
+    <div class="pcb-bar"><i class="pcb-ok" style="width:${ok.length*100/rows.length}%"></i><i class="pcb-ov" style="width:${over.length*100/rows.length}%"></i><i class="pcb-fb" style="width:${fb.length*100/rows.length}%"></i></div>
+    <div class="pcb-l small"><span><i class="pcb-ok"></i>${ok.length} đã xác nhận</span><span><i class="pcb-ov"></i>${over.length} quá hạn, không chấm công hoặc đã nghỉ việc: coi như đồng ý</span>${fb.length?`<span><i class="pcb-fb"></i>${fb.length} kiến nghị chờ trả lời</span>`:''}${wait.length?`<span><i></i>${wait.length} đang chờ</span>`:''}</div>
+    ${wait.length?`<div class="small" style="margin-top:6px">Đang chờ: ${wait.map(r=>`<b>${esc(r.name)}</b> (hạn hết ${fmtDate(r.confirmTo)})`).join(', ')}</div>`:''}
+    ${fb.length?`<div class="small" style="margin-top:4px">Kiến nghị chờ trả lời: ${fb.map(r=>`<b>${esc(r.name)}</b>`).join(', ')}</div>`:''}</div>`;
+}
 function paySlipHTML(r, m){
   const L=(a,b,c='')=>`<tr><td>${a}</td><td class="r">${b}</td><td class="small muted">${c}</td></tr>`;
   return `<div class="card" style="max-width:640px"><h2 style="margin-top:0">${esc(r.name)}</h2><p class="small muted" style="margin-top:-6px">${esc(vpDeptName(r.departmentId))}${r.position?', '+esc(r.position):''} · Tháng ${m.slice(5)}/${m.slice(0,4)}</p>
@@ -609,8 +645,8 @@ ACT['pay-xlsx']=()=>{ const m=payMonth(), d=VP.pay[m]; if(!d||!d.rows) return; c
     head:['STT','Họ tên','Phòng ban','Lương chính','Công chuẩn','Công hưởng lương','Lương theo công','Phụ cấp','Giờ TC ngày thường (150%)','Giờ TC ngày nghỉ (200%)','Giờ TC ngày lễ (300%)','Tổng giờ tăng ca','Tiền tăng ca','Thưởng KPI','Thưởng khác','Tổng thu nhập','BHXH','BHYT','BHTN','Người phụ thuộc','Thu nhập tính thuế','Thuế TNCN','Ứng lương','Khấu trừ khác','Thực lĩnh','BH doanh nghiệp','Chi phí công ty','Nghỉ vượt phép (ngày)','Tiền phép chưa nghỉ','Công tác phí','Xăng xe','Tạm ứng trừ lương','Xác nhận','Kiến nghị'],
     rows, money:[3,6,7,12,13,14,15,16,17,18,20,21,22,23,24,25,26,28,29,30,31]}]); };
 ACT['pay-approve']=async a=>{ const m=payMonth(), d=VP.pay[m]; const rows=(d&&d.rows||[]).filter(r=>r.locked);
-  const un=rows.filter(r=>!r.confirmedAt && !r.noAttendance && r.confirmState!=='Quá hạn, coi như đồng ý').length, fb=rows.filter(r=>r.feedbackStatus==='Chờ xử lý').length;
-  if(a==='1' && !await confirmBox(`Duyệt chi lương tháng ${m.slice(5)}/${m.slice(0,4)}: ${rows.length} người, thực lĩnh ${vnd(rows.reduce((s,r)=>s+(r.net||0),0))} đồng?${fb?` <b>Còn ${fb} kiến nghị chưa trả lời.</b>`:''}${un?` <b>${un} người chưa xác nhận</b> (còn trong hạn).`:''} Sau khi duyệt mới xuất được danh sách chuyển khoản; muốn sửa bảng lương phải hủy duyệt.`,'Duyệt chi')) return;
+  const unR=rows.filter(r=>payCls(r)==='wait'), un=unR.length, fb=rows.filter(r=>r.feedbackStatus==='Chờ xử lý').length;
+  if(a==='1' && !await confirmBox(`Duyệt chi lương tháng ${m.slice(5)}/${m.slice(0,4)}: ${rows.length} người, thực lĩnh ${vnd(rows.reduce((s,r)=>s+(r.net||0),0))} đồng?${fb?` <b>Còn ${fb} kiến nghị chưa trả lời.</b>`:''}${un?` <b>${un} người chưa xác nhận, còn trong hạn:</b> ${unR.map(r=>esc(r.name)+' (hạn hết '+fmtDate(r.confirmTo)+')').join(', ')}. Máy chỉ cho duyệt khi đủ phiếu hoặc hết hạn.`:''} Sau khi duyệt mới xuất được danh sách chuyển khoản; muốn sửa bảng lương phải hủy duyệt.`,'Duyệt chi')) return;
   try{ const r=await api('POST',`/api/vp/luong/${m}/duyet`,{approve:a==='1'}); delete VP.pay[m]; render(); toast(a==='1'?'Đã duyệt chi lương '+r.n+' người':'Đã hủy duyệt chi'); }catch(ex){ toast(errText(ex),'err'); } };
 const payAscii = s => String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toUpperCase().replace(/\s+/g,' ').trim();
 function payBankRows(){ const m=payMonth(), d=VP.pay[m]; if(!d||!d.rows||!d.bank) return null; const s=d.settings||{}; const bk=Object.fromEntries(d.bank.map(x=>[x.employeeId,x]));

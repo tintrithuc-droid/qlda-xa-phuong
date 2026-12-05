@@ -276,20 +276,29 @@ VIEWS['de-xuat']=()=>{
   return `<div class="head"><div class="grow"><h1>Đề xuất</h1></div><div class="toolbar"><button class="btn primary" data-act="vp-req-new">+ Tạo đề xuất</button></div></div>
   <div class="tabs">${tabs.map(([k,l])=>`<button class="${t===k?'on':''}" data-act="tab" data-g="dx" data-id="${k}">${l}</button>`).join('')}</div>
   <div class="toolbar" style="margin:10px 0"><select data-f="dxt" aria-label="Loại đề xuất">${opts(VP.st.types.map(t=>[t,vpTypeLabel(t)]), ty, 'Tất cả loại')}</select><select data-f="dxs" aria-label="Trạng thái">${opts(['Chờ duyệt','Đã duyệt','Từ chối','Đã hủy'], stt, 'Mọi trạng thái')}</select><input type="search" data-f="dxq" value="${esc(q)}" placeholder="Tìm người đề xuất, nội dung…" aria-label="Tìm đề xuất">${oldN?`<label class="small muted"><input type="checkbox" data-f="dxold" ${S.f.dxold?'checked':''}> Hiện cả ${oldN} phiếu cũ e-work đã hủy</label>`:''}</div>
-  ${list===null? '<div class="empty">Đang tải…</div>' : list&&list.error? emptyBox(esc(list.error)) : table([
-    {h:'Mã', f:r=>`<span class="num">${esc(r.code)}</span><div class="small muted">${fmtDT(r.createdAt)}</div>`},
-    {h:'Người đề xuất', f:r=>vpWho(r.employeeId)+`<div class="small muted">${esc(vpDeptName((vpEmp(r.employeeId)||{}).departmentId))}</div>`},
-    {h:'Loại', f:r=>`<b style="font-weight:600">${esc(vpTypeLabel(r.type))}</b>${r.title?`<div class="small">${esc(r.title)}</div>`:''}`},
-    {h:'Thời gian', f:r=>vpRange(r)+(r.days!=null?`<div class="small muted">${fmtN(r.days,1)} ngày</div>`:'')+(r.hours!=null?`<div class="small muted">${fmtN(r.hours,1)} ${r.type==='Xăng xe'?'km':'giờ'}</div>`:'')},
-    {h:'Số tiền', r:1, f:r=>r.amount!=null? fmtN(r.amount) : ''},
-    {h:'Lý do', f:r=>(r.taskName?`<div class="small"><span class="muted">Việc:</span> ${esc(r.taskName)}</div>`:'')+esc(r.reason||'')+(r.place?`<div class="small muted">${esc(r.place)}</div>`:'')},
-    {h:'Trạng thái', f:r=>vpStatus(r.status)+(r.approverName?`<div class="small muted">${esc(r.approverName)}${r.decidedAt?' · '+fmtDT(r.decidedAt):''}</div>`:'')+(r.decisionNote?`<div class="small">${esc(r.decisionNote)}</div>`:'')}],
-    (typeof vptCount==='function'&&!VPT.cnt['vp-de-xuat']&&setTimeout(()=>vptCount('vp-de-xuat'),0), rows), {empty: t==='approve'?'Không có đề xuất nào chờ bạn duyệt.':'Chưa có đề xuất.', pk:'dx'+t, actions:r=>{
-      let h=''; const nf=(typeof VPT!=='undefined'&&VPT.cnt['vp-de-xuat']||{})[r.id]; if(nf) h+=`<button class="btn sm ghost" data-act="vpt-req" data-id="${esc(r.id)}">${AICO.clip} ${nf} tệp</button>`;
-      if(t==='approve' && r.status==='Chờ duyệt') h+=`<button class="btn sm primary" data-act="vp-req-decide" data-a="approve" data-id="${esc(r.id)}">Duyệt</button><button class="btn sm ghost danger" data-act="vp-req-decide" data-a="reject" data-id="${esc(r.id)}">Không duyệt</button>`;
-      if(r.employeeId===myId && r.status==='Chờ duyệt') h+=`<button class="btn sm ghost" data-act="vp-req-edit" data-id="${esc(r.id)}">Sửa</button><button class="btn sm ghost danger" data-act="vp-req-decide" data-a="cancel" data-id="${esc(r.id)}">Hủy</button>`;
-      return h; }})}`;
+  ${list===null? '<div class="empty">Đang tải…</div>' : list&&list.error? emptyBox(esc(list.error)) : vpReqCards(rows, t, myId)}`;
 };
+/* Bản 1.10.41 (rà soát giao diện): đề xuất dạng thẻ: loại + trạng thái ở dòng đầu, người, thời gian, số tiền ở dòng hai, lý do, nút ở cuối thẻ */
+const VP_REQ_IC={'Nghỉ phép':'cal','Tăng ca':'clock','Công tác':'proj','Làm việc online':'user','Ứng lương':'coin','Tạm ứng':'coin','Xăng xe':'proj','Đi muộn':'clock','Về sớm':'clock'};
+function vpReqCards(rows, t, myId){
+  if(typeof vptCount==='function' && !VPT.cnt['vp-de-xuat']) setTimeout(()=>vptCount('vp-de-xuat'),0);
+  if(!rows.length) return emptyBox(t==='approve'?'Không có đề xuất nào chờ bạn duyệt.':'Chưa có đề xuất.');
+  const n=+(S.f['dxn'+t]||30), shown=rows.slice(0,n), cls=s=>s==='Đã duyệt'?'ok':s==='Chờ duyệt'?'warn':s==='Từ chối'?'bad':'';
+  const card=r=>{ const nf=(typeof VPT!=='undefined'&&VPT.cnt['vp-de-xuat']||{})[r.id]; let act='';
+    if(nf) act+=`<button class="btn sm ghost" data-act="vpt-req" data-id="${esc(r.id)}">${AICO.clip} ${nf} tệp</button>`;
+    if(t==='approve' && r.status==='Chờ duyệt') act+=`<button class="btn sm primary" data-act="vp-req-decide" data-a="approve" data-id="${esc(r.id)}">Duyệt</button><button class="btn sm ghost danger" data-act="vp-req-decide" data-a="reject" data-id="${esc(r.id)}">Không duyệt</button>`;
+    if(r.employeeId===myId && r.status==='Chờ duyệt') act+=`<button class="btn sm ghost" data-act="vp-req-edit" data-id="${esc(r.id)}">Sửa</button><button class="btn sm ghost danger" data-act="vp-req-decide" data-a="cancel" data-id="${esc(r.id)}">Hủy</button>`;
+    const e=vpEmp(r.employeeId)||{}, mine=r.employeeId===myId;
+    const qty=[r.days!=null?fmtN(r.days,1)+' ngày':'', r.hours!=null?fmtN(r.hours,1)+(r.type==='Xăng xe'?' km':' giờ'):'', r.amount!=null?fmtN(r.amount)+' đ':''].filter(Boolean).join(' · ');
+    return `<div class="dx-card ${cls(r.status)}"><span class="dx-ic">${typeof homeIc==='function'? homeIc(VP_REQ_IC[r.type]||'doc',20) : ''}</span><div class="dx-b">
+      <div class="dx-t"><b>${esc(vpTypeLabel(r.type))}</b>${r.title?` <span class="dx-tt">${esc(r.title)}</span>`:''}<span class="dx-st">${vpStatus(r.status)}</span></div>
+      <div class="dx-m">${mine&&t!=='all'?'':`<b>${esc(e.name||'')}</b>${e.departmentId?' · '+esc(vpDeptName(e.departmentId)):''} · `}${vpRange(r)}${qty?' · <b>'+qty+'</b>':''}</div>
+      ${r.taskName||r.reason||r.place?`<div class="dx-r">${r.taskName?`<span class="muted">Việc:</span> ${esc(r.taskName)}. `:''}${esc(r.reason||'')}${r.place?` <span class="muted">· ${esc(r.place)}</span>`:''}</div>`:''}
+      ${r.approverName||r.decisionNote?`<div class="dx-d small muted">${r.approverName?esc(r.approverName)+(r.decidedAt?' · '+fmtDT(r.decidedAt):''):''}${r.decisionNote?' · '+esc(r.decisionNote):''}</div>`:''}
+      <div class="dx-f"><span class="small muted">${esc(r.code)} · ${fmtDT(r.createdAt)}</span><span class="dx-a">${act}</span></div></div></div>`; };
+  return `<div class="dx-list">${shown.map(card).join('')}</div>${rows.length>n?`<div style="text-align:center;margin:12px 0"><button class="btn" data-act="dx-more" data-id="${t}">Xem thêm ${Math.min(30,rows.length-n)} đề xuất (còn ${rows.length-n})</button></div>`:''}`;
+}
+ACT['dx-more']=t=>{ S.f['dxn'+t]=(+(S.f['dxn'+t]||30))+30; render(); };
 
 /* ---------------------------------------------------------------- Bảng công, chấm công */
 VIEWS['diem-danh']=()=>{

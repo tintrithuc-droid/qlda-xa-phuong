@@ -137,7 +137,7 @@ function totp(secret) {
   const mob = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, timezoneId: 'Asia/Ho_Chi_Minh' });
   const pm = await mob.newPage(); pm.on('pageerror', e => errs.push('MOB ' + e.message));
   await pm.goto(BASE + '/'); await pm.fill('#lg_user', 'ttb'); await pm.fill('#lg_pw', 'Nhanvien2026'); await pm.click('#login button[type=submit]'); await pm.waitForSelector('#app');
-  await pm.evaluate(m => { location.hash = 'kpi'; S.f.kpim = m; }, M); await pm.waitForTimeout(1500); await pm.evaluate(() => render()); await pm.waitForSelector('#content >> text=Trần Thị B', { timeout: 10000 });
+  await pm.evaluate(m => { location.hash = 'kpi'; S.f.kpim = m; }, M); await pm.waitForTimeout(1500); await pm.evaluate(() => render()); await pm.waitForSelector('#content .kh', { timeout: 10000 }); // 1.10.41: KPI của tôi hiện khung kết quả, bảng chi tiết thu gọn
   await pm.screenshot({ path: `${SHOTS}/v110b-mobile-kpi.png`, fullPage: true });
   ok(!(await pm.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'Tràn ngang trên điện thoại (KPI)');
   await b.close();

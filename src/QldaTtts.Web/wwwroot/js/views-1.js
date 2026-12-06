@@ -16,15 +16,17 @@ function render(){
   if(Store.mode==='loading'){ if(!$('#loading')) root.innerHTML=`<div id="loading" style="display:grid;place-items:center;min-height:100%;padding:40px" class="muted">Đang kết nối máy chủ…</div>`; return; }
   if(Store.mode==='offline' && !S.user){ root.innerHTML=`<div id="loading" style="display:grid;place-items:center;min-height:100%;padding:40px;text-align:center" class="muted">Không kết nối được máy chủ ứng dụng.<br>${esc(Store.error)}<br>Hệ thống sẽ tự thử lại sau ít giây.</div>`; return; }
   if(!Store.initialized){ return renderSetup(); }
-  if(!S.user) return S.mfaStep ? ($('#mfa')? undefined : renderMfa()) : renderLogin();
+  if(!S.user){ S._opened=0; } if(!S.user) return S.mfaStep ? ($('#mfa')? undefined : renderMfa()) : renderLogin();
   if(S.user.mustChangePassword) return $('#pwfirst')? undefined : renderPwFirst();
   if(!$('#app')) buildShell();
+  /* Bản 1.10.42 (anh Trí 07/12/2026): biểu tượng trên màn hình điện thoại cài từ bản cũ mở "#hien-truong"; lần mở đầu tiên coi như vào trang mặc định */
+  if(!S._opened){ S._opened=1; const h0=(location.hash||'').slice(1); if((!h0 || h0==='hien-truong') && typeof homeOn==='function' && homeOn()){ S._landing=1; if(h0) history.replaceState(null,'',location.pathname); } }
   let r=(location.hash||'').slice(1)||(typeof homeOn==='function'&&homeOn()?'trang-chu':innerWidth<820?'van-phong':'tong-quan');
   if(r==='trang-chu' && !(typeof homeOn==='function'&&homeOn())) r='tong-quan';
   if(!VIEWS[r]) r='tong-quan';
   if(!can(r)) r = MODULES.find(m=>can(m.key))?.key || 'hien-truong';
   if(S.pid && !pidOk(S.pid)) S.pid='';
-  S.route=r;
+  S.route=r; if(r!=='trang-chu') S._landing=0;
   renderNav(); renderTop();
   dispose3D();
   S.after=[];

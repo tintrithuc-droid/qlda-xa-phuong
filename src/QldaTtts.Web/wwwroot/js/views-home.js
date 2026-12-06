@@ -108,6 +108,8 @@ VIEWS['trang-chu']=()=>{
   /* mỗi lần vào trang thì lấy lại số liệu mới (ai đã nhận nhiệm vụ, việc cần làm); các lần vẽ lại sau khi tải xong thì không */
   if(S._lastRoute!=='trang-chu'){ if(VP.td) VP.td={}; if(typeof nhReset==='function' && VP.nh && VP.nh[TODAY] && !VP.nh[TODAY].error) nhReset(); }
   if(!VP.st){ if(!VP.loading&&!VP.err) vpLoad(); return homeHead()+(VP.err? vpWait() : '<div class="empty">Đang tải…</div>'); }
+  /* Bản 1.10.42 (anh Trí 07/12/2026 "sáng đăng nhập nên vào màn hình nhận nhiệm vụ"): mở phần mềm mà hôm nay chưa nhận nhiệm vụ thì vào thẳng trang Nhận nhiệm vụ (một lần) */
+  if(S._landing){ S._landing=0; if(vpNeedIn()){ setTimeout(()=>{ location.hash='van-phong'; },0); return '<div class="empty">Đang mở trang '+esc(vpW())+'…</div>'; } }
   const qi=vpQuickIn(), qp=vpQuickPay(); const skip=[]; if(qi) skip.push('nhan-nhiem-vu'); if(qp) skip.push('luong');
   const team=homeTeam(), tiles=`<div class="card hm-card"><div class="hm-ch"><h2>Lối tắt</h2></div>${homeTiles()}</div>`;
   /* người quản lý: cột phải là phần quản lý; nhân viên: cột phải là lối tắt */

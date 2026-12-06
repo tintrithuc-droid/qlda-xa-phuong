@@ -112,7 +112,7 @@ public class BrandingController : ApiControllerBase
         var m = new
         {
             name = app + " – " + org, short_name = org.Length <= 24 ? org : app.Length <= 24 ? app : org[..24],
-            description = app + " – " + b["unitName"], lang = "vi", start_url = "/#hien-truong", scope = "/", display = "standalone",
+            description = app + " – " + b["unitName"], lang = "vi", start_url = "/", scope = "/", display = "standalone",
             background_color = "#f5f6f8", theme_color = Colors[(string)b["color"]!], icons
         };
         Response.Headers["Cache-Control"] = "no-cache";

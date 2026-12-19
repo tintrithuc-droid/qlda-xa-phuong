@@ -1,4 +1,4 @@
-// Nội dung Hướng dẫn sử dụng e-work Tri Thức (bản 1.10.24: phần Dự án, quyền không xóa, Nhận nhiệm vụ, KPI và bảng lương tự chốt, Công việc theo kết quả sản phẩm, người cùng phụ trách phòng) theo vai trò.
+// Nội dung Hướng dẫn sử dụng e-work Tri Thức (bản 1.10.43: trang Hôm nay trực quan; phần Dự án, quyền không xóa, Nhận nhiệm vụ, KPI và bảng lương tự chốt, Công việc theo kết quả sản phẩm, người cùng phụ trách phòng) theo vai trò.
 // Mỗi chương: id, title, roles (nv: Nhân viên, tp: Trưởng phòng, kt: Kế toán, gd: Ban giám đốc, qt: Quản trị), html, shot (ảnh trong shots/, có thể thiếu).
 // Chương chung cho mọi người đặt roles: ALL.
 const ALL = ['nv', 'tp', 'kt', 'gd', 'qt'];
@@ -52,9 +52,21 @@ exports.CHAPTERS = [
 <p>Trên điện thoại: mở trang bằng Chrome (Android) hoặc Safari (iPhone), chọn <b>Thêm vào màn hình chính</b> để dùng như ứng dụng.</p>
 <p class="note">Quên mật khẩu: báo Quản trị đặt lại. Phần mềm không bao giờ hỏi mật khẩu qua tin nhắn hay thư.</p>` },
 
+  { id: 'trang-chu', title: 'Trang Hôm nay: nhìn là biết bước tiếp theo', roles: ALL, shot: 'trang-chu', shots: ['trang-chu-tp'], html: `
+<p>Sau khi đăng nhập, trang <b>Hôm nay</b> cho biết ngay việc cần làm tiếp theo. Mỗi ô đều bấm được.</p>
+<table><tr><th>Ô</th><th>Ý nghĩa, bấm vào thì</th></tr>
+<tr><td><b>Bước tiếp theo</b> (khung màu trên cùng)</td><td>Một việc quan trọng nhất lúc này, kèm nút làm luôn. Thứ tự: chưa nhận nhiệm vụ (chạm nơi làm việc là nhận) → chưa xác nhận lương → việc quá hạn (<i>Nộp sản phẩm</i>, <i>Xin gia hạn</i>) → sản phẩm chờ bạn nghiệm thu → đề xuất chờ bạn duyệt → việc đến hạn hôm nay. Không còn gì thì khung xanh "Mọi việc đang đúng hạn".</td></tr>
+<tr><td><b>KPI tháng</b></td><td>Vòng điểm tạm tính, xếp loại, hạng trong công ty và <b>còn bao nhiêu điểm lên loại kế tiếp</b>; ba thanh Sản phẩm, Chuyên cần, Tương tác.</td></tr>
+<tr><td><b>Nhận nhiệm vụ đúng giờ</b></td><td>Chuỗi ngày nhận đúng giờ liên tiếp (ngọn lửa) và lịch tháng: xanh đúng giờ, cam muộn, đỏ không nhận, tím có phiếu nghỉ.</td></tr>
+<tr><td><b>Sản phẩm tháng</b></td><td>Số sản phẩm đã nộp trên tổng, Đạt tốt, đúng hạn, chờ nghiệm thu, quá hạn.</td></tr>
+<tr><td><b>7 ngày tới</b></td><td>Việc theo hạn từng ngày, cột đỏ là việc đã quá hạn. Bấm một việc để mở chi tiết.</td></tr>
+<tr><td><b>Vinh danh tháng</b></td><td>Ba người dẫn đầu KPI và các sản phẩm vừa được nghiệm thu <b>Đạt tốt</b>.</td></tr></table>
+<p><b>Trưởng phòng, Giám đốc</b> thấy thêm: <i>Phòng hôm nay</i> (ai đã nhận nhiệm vụ), <i>Phòng: việc từng người</i> (thanh màu: xong, đang làm, chờ nghiệm thu, quá hạn; bấm tên để xem việc của người đó), <i>Sản phẩm theo dự án</i>, và <i>Chờ bạn xử lý</i> (nghiệm thu, duyệt đề xuất ngay tại chỗ).</p>
+<p class="note">Mục <i>Công việc</i> tự mở đúng thẻ đang có việc. Các ô nhắc màu ở đầu trang Công việc (quá hạn, sắp đến hạn, chờ nghiệm thu) bấm được để lọc ngay.</p>` },
+
   { id: 'diem-danh', title: 'Nhận nhiệm vụ hằng ngày', roles: ALL, shot: 'nhan-nhiem-vu', shots: ['diem-danh'], html: `
 <p>"Nhận nhiệm vụ" thay cho điểm danh: <b>mỗi ngày làm việc bấm một lần</b>, khi bắt đầu làm việc. Không cần định vị, không cần phiếu duyệt, không bấm khi ra về.</p>
-<ol><li>Vào <b>Văn phòng → Nhận nhiệm vụ</b> (trang mở đầu sau khi đăng nhập).</li>
+<ol><li>Cách nhanh nhất: ở trang <b>Hôm nay</b>, chạm một trong bốn ô nơi làm việc là nhận xong. Hoặc vào <b>Văn phòng → Nhận nhiệm vụ</b>.</li>
 <li>Chọn hôm nay làm việc ở đâu: <i>Ở công ty</i>, <i>Làm việc online</i>, <i>Đi công tác</i> hoặc <i>Khác</i>. Chọn <i>Khác</i> thì bắt buộc ghi nội dung công việc hôm nay (ví dụ: họp với chủ đầu tư tại UBND xã).</li>
 <li>Bấm <b>Nhận nhiệm vụ</b>. Màn hình hiện giờ nhận, nơi làm; đi muộn thì hiện số phút muộn.</li></ol>
 <p>Công ty quản lý công việc theo <b>kết quả sản phẩm</b> nên không phải chọn việc làm trong ngày hay ghi kết quả cuối ngày: việc nào xong thì nộp sản phẩm ở mục <i>Công việc</i>.</p>

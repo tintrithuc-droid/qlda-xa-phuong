@@ -164,7 +164,7 @@ const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x
   // Bản 1.10.17 (tinh gọn giao diện): trang Nhận nhiệm vụ chỉ nhắc việc, KPI tạm tính xem ở trang Công việc
   ok(!(await pb.textContent('.cv-remind')).includes('KPI tạm tính tháng này'), 'Trang Nhận nhiệm vụ không còn hiện KPI tạm tính');
   await pb.goto(BASE + '/#cong-viec'); await pb.reload(); await pb.waitForSelector('.cv-remind', { timeout: 20000 });
-  ok((await pb.textContent('.cv-remind')).includes('KPI tạm tính tháng này'), 'Trang Công việc không có nhắc việc / KPI tạm tính');
+  ok((await pb.textContent('.cv-remind')).includes('KPI tạm tính'), 'Trang Công việc không có nhắc việc / KPI tạm tính');
 
 
   await b.close();

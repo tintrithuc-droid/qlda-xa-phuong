@@ -90,11 +90,17 @@ const py = (code, file) => { const r = spawnSync('python3', ['-c', code, file], 
   // 3) Giao diện nhân viên Trần Thị B: 4 mục, chọn Khác hiện ô nội dung, bấm một nút
   const pb = await cB.newPage(); pb.on('pageerror', e => errs.push('PAGEERR(B) ' + e.message));
   await pb.setViewportSize({ width: 420, height: 900 });
-  await pb.goto(BASE + '/#van-phong'); await pb.waitForSelector('.vp-mode', { timeout: 20000 });
+  await pb.goto(BASE + '/#van-phong'); await pb.waitForSelector('[data-act="vp-quick"]', { timeout: 20000 });
   ok((await pb.textContent('.head h1')).trim() === 'Nhận nhiệm vụ', 'Tiêu đề chưa đổi');
+  // 1.10.43: chưa nhận thì chỉ còn một bộ nút (khung một chạm), khung chọn cũ ẩn đến khi bấm "Khác…"
+  const qlabels = await pb.$$eval('[data-act="vp-quick"]', l => l.map(x => x.textContent.trim()));
+  ok(JSON.stringify(qlabels) === JSON.stringify(['Ở công ty', 'Làm việc online', 'Đi công tác', 'Khác…']), 'Nút một chạm: ' + qlabels);
+  ok(!(await pb.isVisible('.vp-mode')), 'Chưa nhận nhiệm vụ: khung chọn cũ phải ẩn (chỉ một bộ nút)');
+  await pb.click('[data-act="vp-quick"][data-id="khac"]'); await pb.waitForSelector('.vp-mode', { state: 'visible', timeout: 10000 });
   const labels = await pb.$$eval('.vp-mode label', l => l.map(x => x.textContent.trim()));
   ok(JSON.stringify(labels) === JSON.stringify(['Ở công ty', 'Làm việc online', 'Đi công tác', 'Khác']), 'Mục chọn: ' + labels);
   ok(!(await pb.$('[data-act="vp-check"][data-id="out"]')), 'Không được còn nút ra');
+  await pb.check('input[name=vp_mode][value=office]'); await pb.waitForTimeout(200);
   ok(!(await pb.isVisible('#vp_note')), 'Ô nội dung chỉ hiện khi chọn Khác');
   await pb.check('input[name=vp_mode][value=khac]'); ok(await pb.isVisible('#vp_note'), 'Chọn Khác phải hiện ô nội dung');
   await pb.click('[data-act="vp-check"][data-id="in"]'); await pb.waitForTimeout(500);

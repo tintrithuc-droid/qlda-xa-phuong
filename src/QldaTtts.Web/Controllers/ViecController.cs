@@ -702,4 +702,112 @@ public class ViecController : ApiControllerBase
         }
         return Ok(new { remindDays = k.RemindDays, overdue = overdue.Select(Brief), soon = soon.Select(Brief), openCount = mine.Count, myPending, kpi, team });
     }
+    /// <summary>Bản 1.10.43 (anh Trí 19/12/2026: "đơn điệu, chưa hữu dụng, chưa tạo động lực; bớt chữ, thay bằng hình ảnh trực quan và tương tác"):
+    /// số liệu cho trang Hôm nay dạng bảng điều khiển: việc của tôi theo 7 ngày tới, lịch nhận nhiệm vụ tháng, chuỗi ngày đúng giờ,
+    /// sản phẩm tháng, KPI so với các mức xếp loại, bảng vinh danh, tin nghiệm thu gần đây; người quản lý thêm từng người trong phòng và tiến độ sản phẩm từng dự án.</summary>
+    [HttpGet("bang-dieu-khien")]
+    public async Task<IActionResult> Dashboard()
+    {
+        await Uc.LoadAsync(); if (Uc.User is null) return NotSignedIn();
+        await Prepare();
+        var k = KpiSettings.Load(Db); var vs = VpSettings.Load(Db);
+        var today = DateOnly.FromDateTime(VnTime.Now); var mFrom = new DateOnly(today.Year, today.Month, 1); var mTo = mFrom.AddMonths(1);
+        var all = await Db.Tasks.AsNoTracking().Where(t => t.Status != Cancelled).ToListAsync();
+        var parents = all.Where(t => t.ParentId != null).Select(t => t.ParentId!).ToHashSet();
+        var projects = await Db.Projects.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name);
+        bool IsOpen(ProjectTask t) => Open.Contains(t.Status ?? "Chưa bắt đầu");
+        object Brief(ProjectTask t) => new
+        {
+            t.Id, t.Name, t.Due, t.Deliverable, status = t.Status ?? "Chưa bắt đầu", projectName = t.ProjectId is not null ? projects.GetValueOrDefault(t.ProjectId) : null,
+            overdue = IsOpen(t) && t.Due < today, canWork = IsOpen(t) && t.AssigneeUserId == Me && !parents.Contains(t.Id),
+            canAskExtend = IsOpen(t) && t.AssigneeUserId == Me && !_pendingExt.Contains(t.Id) && t.Due != null, extendPending = _pendingExt.Contains(t.Id),
+            pendingReview = PendingReview(t, today, vs, parents)
+        };
+
+        // Việc của tôi (làm chính, không tính việc đã chia sản phẩm thành phần): đang mở, chờ nghiệm thu; sản phẩm của tháng
+        var mine = all.Where(t => t.AssigneeUserId == Me && !parents.Contains(t.Id)).ToList();
+        var myOpen = mine.Where(IsOpen).OrderBy(t => t.Due ?? DateOnly.MaxValue).ToList();
+        var myMonth = mine.Where(t => (t.Due >= mFrom && t.Due < mTo) || (t.DoneDate >= mFrom && t.DoneDate < mTo)).ToList();
+        var doneMonth = myMonth.Where(t => t.Status == Done).ToList();
+        var me = new
+        {
+            open = myOpen.Take(30).Select(Brief), overdue = myOpen.Count(t => t.Due < today), dueToday = myOpen.Count(t => t.Due == today),
+            waiting = mine.Count(t => PendingReview(t, today, vs, parents)),
+            month = new { total = myMonth.Count, done = doneMonth.Count, good = doneMonth.Count(t => t.Quality == 5), onTime = doneMonth.Count(t => t.Due is null || t.DoneDate is null || t.DoneDate <= t.Due) }
+        };
+
+        // Lịch nhận nhiệm vụ tháng này và chuỗi ngày đúng giờ (ngày làm việc liên tiếp gần nhất có nhận nhiệm vụ, không muộn)
+        var emp = _empByUser.GetValueOrDefault(Me);
+        var cal = new List<object>(); var streak = 0;
+        if (emp is not null && emp.Attendance)
+        {
+            var from2 = today.AddDays(-62);
+            var atts = (await Db.Attendances.AsNoTracking().Where(a => a.EmployeeId == emp.Id && a.Date >= from2 && a.Date <= mTo && a.InAt != null).ToListAsync()).GroupBy(a => a.Date).ToDictionary(g => g.Key, g => g.First());
+            var reqs = await Db.Requests.AsNoTracking().Where(r => r.EmployeeId == emp.Id && r.Status == "Đã duyệt" && r.FromAt != null && r.ToAt != null && r.ToAt >= from2.ToDateTime(TimeOnly.MinValue).AddHours(-7)).ToListAsync();
+            string? ReqOn(DateOnly d) { var a = d.ToDateTime(new TimeOnly(12, 0)).AddHours(-7); return reqs.FirstOrDefault(r => r.FromAt!.Value <= a.AddHours(5) && r.ToAt!.Value >= a.AddHours(-4))?.Type; }
+            string St(DateOnly d)
+            {
+                if (atts.TryGetValue(d, out var a)) return a.LateMinutes > 0 ? "late" : "ok";
+                if (VnTime.WorkValue(d, vs) <= 0) return "off";
+                if (emp.StartDate is { } sd && d < sd) return "off";
+                if (ReqOn(d) is { } rt) return rt == "Làm việc online" || rt == "Công tác" ? "ok" : "leave";
+                return d > today ? "future" : d == today ? "today" : "miss";
+            }
+            for (var d = mFrom; d < mTo; d = d.AddDays(1)) cal.Add(new { d, s = St(d) });
+            for (var d = today; d >= from2; d = d.AddDays(-1))
+            {
+                var s = St(d); if (s is "off" or "leave" || (s == "today")) continue;
+                if (s == "ok") streak++; else break;
+            }
+        }
+
+        // KPI tạm tính: của tôi, các mức xếp loại, 3 người dẫn đầu (khi KPI công khai hoặc người xem được cả công ty)
+        object? kpi = null; var top = new List<object>();
+        if (await new KpiController(Db, Uc).Get(today.ToString("yyyy-MM")) is OkObjectResult { Value: not null } res)
+        {
+            var rows = new List<(string name, decimal total, string grade, bool self, decimal? work, decimal? att, decimal? inter)>();
+            foreach (dynamic r in (System.Collections.IEnumerable)((dynamic)res.Value).rows)
+                rows.Add(((string)r.Name, (decimal)r.total, (string)r.grade, (bool)r.self, (decimal?)r.work, (decimal?)r.attendance, (decimal?)r.interact));
+            var mineK = rows.FirstOrDefault(r => r.self);
+            if (mineK.name is not null) kpi = new { mineK.total, mineK.grade, mineK.work, mineK.att, mineK.inter, rank = rows.Count(r => r.total > mineK.total) + 1, of = rows.Count };
+            top = rows.Where(r => r.total > 0 && r.grade != "Chưa đủ dữ liệu").OrderByDescending(r => r.total).Take(3).Select(r => (object)new { r.name, r.total, r.grade, r.self }).ToList();
+        }
+
+        // Tin nghiệm thu gần đây (toàn công ty, 14 ngày): ghi nhận người làm tốt
+        var since = DateTime.UtcNow.AddDays(-14);
+        var logs = await Db.TaskLogs.AsNoTracking().Where(l => l.Kind == "nghiem-thu" && l.At >= since).OrderByDescending(l => l.At).Take(40).ToListAsync();
+        var byId = all.ToDictionary(t => t.Id);
+        var feed = logs.Where(l => byId.ContainsKey(l.TaskId) && byId[l.TaskId].AssigneeUserId is not null).Select(l =>
+        {
+            var t = byId[l.TaskId];
+            return new { at = l.At, who = NameOf(t.AssigneeUserId) is { Length: > 0 } n ? n : t.Assignee, task = t.Name, good = t.Quality == 5, by = l.ByName, mine = t.AssigneeUserId == Me };
+        }).Where(x => !string.IsNullOrEmpty(x.who)).Take(6).ToList();
+
+        // Người quản lý: từng người trong phạm vi (Ban giám đốc: cả công ty; trưởng phòng: phòng mình) và tiến độ sản phẩm từng dự án
+        object? team = null;
+        if (Boss || _managed.Count > 0)
+        {
+            var people = _empByUser.Values.Where(e => !_off.Contains(e.UserId!) && e.UserId != Me && (Boss || (e.DepartmentId != null && _managed.Contains(e.DepartmentId))))
+                .OrderBy(e => e.Name).Select(e =>
+                {
+                    var ts = all.Where(t => t.AssigneeUserId == e.UserId && !parents.Contains(t.Id)).ToList();
+                    var op = ts.Where(IsOpen).ToList();
+                    return new
+                    {
+                        userId = e.UserId, name = e.Name, open = op.Count, overdue = op.Count(t => t.Due < today), review = ts.Count(t => PendingReview(t, today, vs, parents)),
+                        done = ts.Count(t => t.Status == Done && t.DoneDate >= mFrom && t.DoneDate < mTo)
+                    };
+                }).Where(p => p.open + p.review + p.done > 0 || Boss).ToList();
+            var reviewMe = all.Where(t => PendingReview(t, today, vs, parents) && CanManage(t)).OrderBy(t => t.ReportedAt).Take(10)
+                .Select(t => new { t.Id, t.Name, assignee = NameOf(t.AssigneeUserId), t.Due, t.DoneDate, projectName = t.ProjectId is not null ? projects.GetValueOrDefault(t.ProjectId) : null }).ToList();
+            var proj = all.Where(t => t.ProjectId != null && !parents.Contains(t.Id) && Uc.InScope(t.ProjectId)).GroupBy(t => t.ProjectId!).Select(g =>
+            {
+                var l = g.ToList(); var done = l.Count(t => t.Status == Done); var rv = l.Count(t => PendingReview(t, today, vs, parents));
+                return new { id = g.Key, name = projects.GetValueOrDefault(g.Key) ?? "", total = l.Count, accepted = done - rv, review = rv, overdue = l.Count(t => IsOpen(t) && t.Due < today), open = l.Count(IsOpen) };
+            }).Where(p => p.open + p.review > 0).OrderByDescending(p => p.overdue).ThenBy(p => p.name).Take(8).ToList();
+            team = new { people, reviewMe, projects = proj };
+        }
+        return Ok(new { today, me, cal, streak, kpi, grades = k.Grades.OrderBy(g => g.Min).Select(g => new { g.Name, g.Min }), top, feed, team, kpiPublic = k.Public });
+    }
 }
+

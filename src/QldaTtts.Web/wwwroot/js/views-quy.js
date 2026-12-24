@@ -14,15 +14,20 @@ function quyMonthNav(){ const m=quyKey(); const [y,mo]=m.split('-').map(Number);
 ACT['quy-m']=m=>{ S.f.quym=m; render(); };
 ACT['quy-sel']=id=>{ S.f.quyf=id; render(); };
 
-function quyCard(f, on){
-  const max=Math.max(f.inMonth, f.outMonth, 1);
-  return `<button class="card quy-card${on?' on':''}" data-act="quy-sel" data-id="${esc(f.id)}">
-    <div class="quy-n">${esc(f.name)}${f.closed?' '+pill('Đã đóng',''):''}</div>
-    <div class="quy-b ${f.balance<0?'bad':''}">${qVnd(f.balance)}</div><div class="small muted">Tồn quỹ hiện tại</div>
-    <div class="quy-bars"><div><span>Thu tháng</span><i style="width:${Math.round(f.inMonth*100/max)}%" class="in"></i><b>${qVnd(f.inMonth)}</b></div>
-      <div><span>Chi tháng</span><i style="width:${Math.round(f.outMonth*100/max)}%" class="out"></i><b>${qVnd(f.outMonth)}</b></div></div>
-    <div class="small">${f.keeperName?'Giữ quỹ: '+esc(f.keeperName):'<span class="muted">Chưa có người giữ quỹ</span>'}${f.debt>0?` · <span class="quy-debt">Đang cho ứng ${qVnd(f.debt)}</span>`:''}</div></button>`;
+const quyShort = v => { const n=Math.abs(v); return n>=1e9? fmtN(v/1e9,2)+' tỷ' : n>=1e6? fmtN(v/1e6,2)+' triệu' : qVnd(v); };
+/* Bản 1.10.45: chuyển quỹ bằng dãy thẻ nhỏ, quỹ đang xem hiện to một khung (tồn, thu, chi, chờ chi, đang ứng) kèm nút ghi sổ;
+   chờ chi, sổ thu chi, đang ứng là ba thẻ dùng hết chiều ngang */
+function quyHero(f, pend, debts, admin){
+  const need=sum(pend,p=>N(p.amount)), lack=need-f.balance, st=(l,v,c)=>`<div class="${c||''}"><span>${l}</span><b>${v}</b></div>`;
+  return `<section class="quy-hero quy-card" aria-label="${esc(f.name)}">
+    <div class="quy-main"><div class="quy-n">${esc(f.name)}${f.closed?' '+pill('Đã đóng',''):''}</div>
+      <div class="quy-b">${qVnd(f.balance)}</div>
+      <div class="quy-k">Tồn quỹ hiện tại · ${f.keeperName?'Giữ quỹ: '+esc(f.keeperName):'Chưa có người giữ quỹ'}</div>
+      ${f.canEdit&&!f.closed||admin?`<div class="quy-act">${f.canEdit?`<button class="btn primary" data-act="quy-thu"${lack>0?` data-id="${lack}"`:''}>${ic('down')}Nhập quỹ</button><button class="btn" data-act="quy-chi">${ic('up')}Chi khác</button>`:''}${admin?`<button class="btn" data-act="quy-edit" data-id="${esc(f.id)}">Sửa quỹ</button>`:''}</div>`:''}</div>
+    <div class="quy-sts">${st('Thu trong tháng',qVnd(f.inMonth),'in')}${st('Chi trong tháng',qVnd(f.outMonth),'out')}${st('Chờ chi'+(pend.length?` (${pend.length})`:''),qVnd(need))}${st('Đang cho ứng'+(debts.length?` (${debts.length})`:''),qVnd(f.debt))}</div></section>
+    ${lack>0&&pend.length?`<div class="quy-lack">${ic('wallet')}<span>${f.balance>0?'Quỹ chưa đủ chi hết.':'Quỹ đang hết tiền.'} Cần nhập thêm <b>${qVnd(lack)}</b> để chi đủ ${pend.length} đề xuất đang chờ.</span></div>`:''}`;
 }
+const quyAv = n => `<span class="av" aria-hidden="true">${esc(initials(n||'?'))}</span>`;
 
 VIEWS['quy']=()=>{
   const d=quyData();
@@ -31,34 +36,35 @@ VIEWS['quy']=()=>{
   const head=`<div class="head"><div class="grow"><h1>Sổ quỹ</h1></div>${quyMonthNav()}${d.canAdmin?'<button class="btn" data-act="quy-new">+ Lập quỹ</button>':''}</div>`;
   if(!d.funds.length) return head+`<div class="card"><div class="empty">${d.canAdmin?'Chưa có quỹ nào. Bấm "Lập quỹ" để tạo Quỹ công ty hoặc quỹ của phòng.':'Bạn chưa được xem quỹ nào.'}</div></div>`;
   const sel=d.funds.find(f=>f.id===S.f.quyf)||d.funds[0];
-  const cards=`<div class="quy-cards">${d.funds.map(f=>quyCard(f, f.id===sel.id)).join('')}</div>`;
-  const pend=d.pending.filter(p=>p.funds.includes(sel.id));
-  const pendBox=pend.length? `<div class="card"><div class="ch"><h2>Đề xuất đã duyệt chờ chi (${pend.length})</h2></div>
-    <div class="quy-pend">${pend.map(p=>`<div class="quy-pi"><span class="quy-t ${p.type==='Thanh toán'?'pay':'adv'}">${esc(p.type)}</span>
-      <div class="grow"><b>${esc(p.name||'')}</b> · ${esc(p.title||p.reason||'')}<div class="small muted">${esc(p.code)} · ${esc(p.approverName||'')} duyệt ${fmtDate(p.decidedAt)}</div></div>
-      <b class="quy-amt">${qVnd(p.amount)}</b>${sel.canEdit?`<button class="btn sm primary" data-act="quy-pay" data-id="${esc(p.id)}">Chi</button>`:''}</div>`).join('')}</div></div>` : '';
-  const debts=d.debts.filter(x=>x.fundId===sel.id);
-  const debtBox=debts.length? `<div class="card"><div class="ch"><h2>Đang ứng, chưa trả quỹ</h2></div>
-    <div class="quy-pend">${debts.map(x=>`<div class="quy-pi"><span class="av">${esc((x.name||'?').split(' ').slice(-1)[0].slice(0,2).toUpperCase())}</span>
-      <div class="grow"><b>${esc(x.name)}</b> · ${esc(x.type)} ${esc(x.code)}<div class="quy-prog"><i style="width:${Math.round(x.repaid*100/x.paid)}%"></i></div><div class="small muted">Đã trả ${qVnd(x.repaid)} / ${qVnd(x.paid)} · ứng ngày ${fmtDate(x.paidDate)}</div></div>
-      <b class="quy-amt bad">${qVnd(x.left)}</b>${sel.canEdit?`<button class="btn sm" data-act="quy-back" data-id="${esc(x.requestId)}">Thu hoàn ứng</button>`:''}</div>`).join('')}</div></div>` : '';
-  const b=quyBook(sel.id);
-  const book = b===null? '<div class="empty">Đang tải sổ…</div>' : b.error? `<div class="alert bad">${esc(b.error)}</div>` :
+  const pend=d.pending.filter(p=>p.funds.includes(sel.id)), debts=d.debts.filter(x=>x.fundId===sel.id);
+  const pick=d.funds.length>1?`<div class="quy-pick" role="group" aria-label="Chọn quỹ">${d.funds.map(f=>`<button type="button" class="${f.id===sel.id?'on':''}" aria-pressed="${f.id===sel.id}" data-act="quy-sel" data-id="${esc(f.id)}"><span>${esc(f.name)}</span><b>${quyShort(f.balance)}</b></button>`).join('')}</div>`:'';
+  const tabs=[['cho','Chờ chi',pend.length],['so','Sổ thu chi',0],['ung','Đang ứng, chưa trả',debts.length]];
+  const t=tabs.some(x=>x[0]===S.tab.quy)? S.tab.quy : pend.length?'cho':'so';
+  let body='';
+  if(t==='cho') body=pend.length? `<div class="card quy-list">${pend.map(p=>`<div class="quy-pi">${quyAv(p.name)}
+      <div class="quy-w"><b>${esc(p.name||'')}</b><span class="quy-t ${p.type==='Thanh toán'?'pay':'adv'}">${esc(p.type)}</span></div>
+      <div class="quy-d">${esc(p.title||p.reason||'')}<div class="small muted">${esc(p.code)} · ${esc(p.approverName||'')} duyệt ${fmtDate(p.decidedAt)}</div></div>
+      <b class="quy-amt">${qVnd(p.amount)}</b>${sel.canEdit?`<button class="btn primary" data-act="quy-pay" data-id="${esc(p.id)}" aria-label="Chi ${esc(p.code)}">Chi</button>`:''}</div>`).join('')}
+      <div class="quy-sum"><span>Tổng chờ chi</span><b>${qVnd(sum(pend,p=>N(p.amount)))}</b></div></div>` : emptyBox('Không có đề xuất nào chờ chi.');
+  else if(t==='ung') body=debts.length? `<div class="card quy-list">${debts.map(x=>`<div class="quy-pi">${quyAv(x.name)}
+      <div class="quy-w"><b>${esc(x.name)}</b><span class="quy-t adv">${esc(x.type)}</span></div>
+      <div class="quy-d"><div class="quy-prog"><i style="width:${Math.round(x.repaid*100/x.paid)}%"></i></div><div class="small muted">${esc(x.code)} · đã trả ${qVnd(x.repaid)} / ${qVnd(x.paid)} · ứng ngày ${fmtDate(x.paidDate)}</div></div>
+      <b class="quy-amt bad">${qVnd(x.left)}</b>${sel.canEdit?`<button class="btn" data-act="quy-back" data-id="${esc(x.requestId)}">Thu hoàn ứng</button>`:''}</div>`).join('')}</div>` : emptyBox('Không ai còn nợ quỹ.');
+  else { const b=quyBook(sel.id);
+    body= b===null? '<div class="empty">Đang tải sổ…</div>' : b.error? `<div class="alert bad">${esc(b.error)}</div>` :
     `<div class="quy-ob"><span>Tồn đầu tháng <b>${qVnd(b.open)}</b></span><span>Tồn cuối <b>${qVnd(b.close)}</b></span></div>`+
     (b.rows.length? table([{h:'Ngày',f:r=>fmtDate(r.date)},{h:'Nội dung',f:r=>esc(r.content)+(r.request?`<div class="small muted">${esc(r.request)}</div>`:'')},{h:'Người nộp / nhận',f:r=>esc(r.person||'')},
-      {h:'Thu',f:r=>r.kind==='thu'?`<b class="quy-in">+${qVnd(r.amount)}</b>`:''},{h:'Chi',f:r=>r.kind==='chi'?`<b class="quy-out">−${qVnd(r.amount)}</b>`:''},{h:'Tồn',f:r=>qVnd(r.balance)},{h:'Người ghi',f:r=>esc(r.createdByName||'')}], b.rows,
-      {actions:r=>r.canDelete?`<button class="btn sm ghost danger" data-act="quy-del" data-id="${esc(r.id)}">Xóa</button>`:''}) : '<div class="small muted" style="padding:8px 0">Tháng này chưa có dòng thu, chi nào.</div>');
-  return head+cards+(pendBox||debtBox?`<div class="grid g2" style="margin-top:12px">${pendBox}${debtBox}</div>`:'')+`
-    <div class="card" style="margin-top:12px"><div class="ch"><h2>${esc(sel.name)}: sổ thu chi</h2>
-      ${sel.canEdit?`<div class="toolbar"><button class="btn primary" data-act="quy-thu">+ Nhập quỹ</button><button class="btn" data-act="quy-chi">− Chi khác</button>${d.canAdmin?`<button class="btn ghost" data-act="quy-edit" data-id="${esc(sel.id)}">Sửa quỹ</button>`:''}</div>`:''}</div>${book}</div>`;
+      {h:'Thu',r:1,f:r=>r.kind==='thu'?`<b class="quy-in">+${qVnd(r.amount)}</b>`:''},{h:'Chi',r:1,f:r=>r.kind==='chi'?`<b class="quy-out">−${qVnd(r.amount)}</b>`:''},{h:'Tồn',r:1,f:r=>qVnd(r.balance)},{h:'Người ghi',f:r=>esc(r.createdByName||'')}], b.rows,
+      {actions:r=>r.canDelete?`<button class="btn sm ghost danger" data-act="quy-del" data-id="${esc(r.id)}">Xóa</button>`:''}) : emptyBox('Tháng này chưa có dòng thu, chi nào.')); }
+  return head+pick+quyHero(sel,pend,debts,d.canAdmin)+`<div class="tabs">${tabs.map(([k,l,n])=>`<button class="${t===k?'on':''}" data-act="tab" data-g="quy" data-id="${k}">${l}${n?` <span class="cnt">${n}</span>`:''}</button>`).join('')}</div>`+body;
 };
 
 function quyFund(){ const d=VP.quy[quyKey()]; return d&&d.funds? (d.funds.find(f=>f.id===S.f.quyf)||d.funds[0]) : null; }
 async function quyPost(f, body, msg){ await api('POST',`/api/vp/quy/${encodeURIComponent(f.id)}/ghi`, body); quyReset(); VP.reqs={}; toast(msg); render(); }
 const quyFields = (extra=[]) => [{key:'date',label:'Ngày',type:'date',req:true},{key:'amount',label:'Số tiền',type:'money',req:true},...extra,
   {key:'content',label:'Nội dung',full:true,req:true,ph:'Ví dụ: Công ty cấp quỹ phòng tháng 12'},{key:'person',label:'Người nộp / người nhận',full:true}];
-ACT['quy-thu']=()=>{ const f=quyFund(); if(!f) return;
-  openForm({title:'Nhập quỹ: '+f.name, narrow:true, submit:'Ghi thu', value:{date:TODAY}, fields:quyFields(),
+ACT['quy-thu']=lack=>{ const f=quyFund(); if(!f) return;
+  openForm({title:'Nhập quỹ: '+f.name, narrow:true, submit:'Ghi thu', value:{date:TODAY}, fields:[...(N(lack)>0?[{key:'info',label:'',type:'html',full:true,html:`<div class="small muted">Cần thêm ${qVnd(lack)} để chi đủ các đề xuất đang chờ.</div>`}]:[]),...quyFields()],
     onSave:v=>quyPost(f,{kind:'thu', date:v.date, amount:v.amount, content:v.content, person:v.person}, 'Đã nhập quỹ '+qVnd(v.amount))}); };
 ACT['quy-chi']=()=>{ const f=quyFund(); if(!f) return;
   openForm({title:'Chi quỹ: '+f.name, narrow:true, submit:'Ghi chi', value:{date:TODAY}, fields:quyFields().map(x=>x.key==='content'?{...x,ph:'Ví dụ: Mua mực in cho phòng'}:x),

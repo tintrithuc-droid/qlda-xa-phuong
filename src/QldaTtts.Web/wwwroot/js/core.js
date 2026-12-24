@@ -986,7 +986,7 @@ function donut(items, center){
     const [x1,y1]=p(a,R),[x2,y2]=p(a2,R),[x3,y3]=p(a2,r),[x4,y4]=p(a,r);
     g+=`<path d="M${x1},${y1} A${R},${R} 0 ${lg} 1 ${x2},${y2} L${x3},${y3} A${r},${r} 0 ${lg} 0 ${x4},${y4}Z" fill="${it.color}"><title>${esc(it.label)}: ${it.value}</title></path>`; a+=da;
   });
-  g+=`<text x="${cx}" y="${cy-2}" text-anchor="middle" style="font-size:24px;fill:var(--ink);font-family:var(--f-num)">${esc(center??tot)}</text><text x="${cx}" y="${cy+16}" text-anchor="middle">dự án</text>`;
+  g+=`<text x="${cx}" y="${cy-2}" text-anchor="middle" style="font-size:24px;fill:var(--ink);font-family:var(--f-num)">${esc(center??tot)}</text><text x="${cx}" y="${cy+16}" text-anchor="middle" fill="var(--muted)">dự án</text>`;
   return `<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><svg viewBox="0 0 180 180" style="width:170px;max-width:100%">${g}</svg><div class="list small">${items.map(i=>`<div><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${i.color};margin-right:6px"></i>${esc(i.label)} <b class="num">${i.value}</b></div>`).join('')}</div></div>`;
 }
 /* Đường cong S kế hoạch – thực tế theo tháng */
@@ -1075,8 +1075,8 @@ document.addEventListener('click', e=>{
 const UI_OPTS = {
   style:  {label:'Phong cách', def:'unit', list:[['unit','Theo đơn vị'],['gov','Hành chính'],['tech','Công nghệ']]},
   mode:   {label:'Chế độ hiển thị', def:'auto', list:[['auto','Tự động theo máy'],['light','Sáng'],['dark','Tối']]},
-  color:  {label:'Tông màu chủ đạo', def:'unit', list:[['unit','Theo đơn vị'],['navy','Xanh hành chính','#1f5fbf','#0d2a57'],['teal','Xanh ngọc','#0b7a72','#0a3431'],['indigo','Tím than','#4338ca','#1e1b4b'],['green','Xanh lá','#15803d','#0f2f1c'],['earth','Cam đất','#b4490c','#2e1608'],['slate','Than chì','#334155','#111827']]},
-  sidebg: {label:'Màu nền menu và trang đăng nhập (phong cách Công nghệ)', def:'unit', list:[['unit','Theo đơn vị'],['peach','Cam nhạt','#f8d6b8','#fdebdc'],['blue','Xanh Tri Thức','#2149a3','#133a8a'],['night','Xanh đêm','#1d2e58','#0d1b3d'],['teal','Xanh ngọc','#175358','#0c3b3f'],['slate','Xám đậm','#323d4f','#1f2937']]},
+  color:  {label:'Tông màu chủ đạo', def:'unit', list:[['unit','Theo đơn vị'],['trithuc','Xanh cam Tri Thức','#1d4fa8','#f08942'],['navy','Xanh hành chính','#1f5fbf','#0d2a57'],['teal','Xanh ngọc','#0b7a72','#0a3431'],['indigo','Tím than','#4338ca','#1e1b4b'],['green','Xanh lá','#15803d','#0f2f1c'],['earth','Cam đất','#b4490c','#2e1608'],['slate','Than chì','#334155','#111827']]},
+  sidebg: {label:'Màu nền menu và trang đăng nhập (phong cách Công nghệ)', def:'unit', list:[['unit','Theo đơn vị'],['white','Trắng','#ffffff','#dfe6f2'],['peach','Cam nhạt','#f8d6b8','#fdebdc'],['blue','Xanh Tri Thức','#2149a3','#133a8a'],['night','Xanh đêm','#1d2e58','#0d1b3d'],['teal','Xanh ngọc','#175358','#0c3b3f'],['slate','Xám đậm','#323d4f','#1f2937']]},
   side:   {label:'Thanh điều hướng', def:'dark', list:[['dark','Nền đậm theo tông màu'],['light','Nền sáng']]},
   size:   {label:'Cỡ chữ', def:'md', list:[['sm','Nhỏ'],['md','Vừa'],['lg','Lớn'],['xl','Rất lớn']]},
   density:{label:'Mật độ hiển thị', def:'comfy', list:[['comfy','Thoáng'],['compact','Gọn (nhiều dòng hơn)']]}
@@ -1086,7 +1086,10 @@ const UI = {
   p:{}, _uid:null,
   /* Bản 1.8 trở về trước không có lựa chọn «Theo đơn vị»: màu mặc định cũ (navy) coi như chưa tự chọn */
   clean(o){ const r={}; for(const [k,d] of Object.entries(UI_OPTS)){ const v=o&&o[k]; r[k]=d.list.some(x=>x[0]===v)? v : d.def; }
-    if(o && !o.v && r.color==='navy') r.color='unit'; r.v=2; return r; },
+    if(o && !o.v && r.color==='navy') r.color='unit';
+    /* Bản 1.10.45: đơn vị chuyển sang giao diện mới (màu Tri Thức) thì lựa chọn màu cũ về «Theo đơn vị» một lần; sau đó mỗi người vẫn tự đổi được */
+    if(BR.color==='trithuc' && (!o||!(o.v>=3))){ r.color='unit'; r.sidebg='unit'; r.side='dark'; }
+    r.v=BR.color==='trithuc'? 3 : Math.max(2, (o&&o.v)||2); return r; },
   apply(p){
     this.p=this.clean(p); const r=document.documentElement, dark=this.p.mode==='dark' || (this.p.mode==='auto' && matchMedia('(prefers-color-scheme: dark)').matches);
     r.dataset.mode=dark?'dark':'light'; r.dataset.color=this.p.color==='unit'?(BR.color||'navy'):this.p.color; r.dataset.style=this.p.style==='unit'?(BR.style||'gov'):this.p.style; r.dataset.sidebg=this.p.sidebg==='unit'?(BR.sideBg||'peach'):this.p.sidebg; r.dataset.login=BR.loginTpl||'split'; r.dataset.side=this.p.side; r.dataset.size=this.p.size; r.dataset.density=this.p.density;

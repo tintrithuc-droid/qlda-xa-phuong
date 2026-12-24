@@ -65,6 +65,7 @@ const vnDay = (n = 0) => new Date(Date.now() + 7 * 3600e3 + n * 864e5).toISOStri
   const p2 = await ctx.newPage(); p2.on('pageerror', e => errs.push('PAGEERR ' + e.message));
   await p2.goto(BASE + '/#quy'); await p2.waitForSelector('.quy-card', { timeout: 20000 });
   ok((await p2.textContent('.quy-b')).includes('50.000.000'), 'Thẻ quỹ phải hiện tồn 50.000.000');
+  await p2.waitForSelector('.quy-out', { timeout: 20000 }).catch(() => {}); await p2.waitForTimeout(500);
   ok((await p2.$$('.quy-in')).length === 2 && (await p2.$$('.quy-out')).length === 1, 'Sổ quỹ phải có 2 dòng thu, 1 dòng chi');
   await b.close();
   if (errs.length) { console.log('v110-so-quy: LỖI\n- ' + errs.join('\n- ')); process.exit(1); }

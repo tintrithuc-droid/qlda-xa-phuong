@@ -154,6 +154,21 @@ public static class Upgrades
             }
         }
 
+        // Bản 1.10.44 (anh Trí chọn 24/12/2026): điểm sản phẩm KPI = 70% chất lượng + 30% khối lượng, từ KPI tháng 12/2026; chỉ đơn vị đã chuyển từ e-work
+        {
+            const string key = "upgrade:1.10.44-kpi-khoi-luong";
+            if (!db.Settings.Any(x => x.Key == key))
+            {
+                if (db.Employees.Any(e => e.EworkId != null))
+                {
+                    var k = QldaTtts.Web.Controllers.KpiSettings.Load(db);
+                    if (k.VolumeShare == 0) { k.VolumeShare = 30m; k.Save(db, "he-thong"); }
+                }
+                db.Settings.Add(new AppSetting { Key = key, Value = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
+                db.SaveChanges();
+            }
+        }
+
         // Bản 1.10.18 (anh Trí 26/11/2026): quản lý Công việc theo kết quả sản phẩm cho đơn vị đã chuyển từ e-work; KPI áp dụng từ tháng 12/2026.
         // Chất lượng nghiệm thu tính vào điểm (anh chọn): Đạt tốt 100%, Đạt 85%. Bỏ tiến độ %, bỏ chọn việc khi nhận nhiệm vụ.
         {

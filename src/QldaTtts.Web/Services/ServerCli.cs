@@ -17,6 +17,7 @@ namespace QldaTtts.Web.Services;
 ///   --tao-khoa-chep &lt;tệp khóa&gt; [--tu-ngay yyyy-MM-dd]   tạo khóa chép chấm công sang e-work, ghi thẳng ra tệp (không in ra màn hình)
 ///   --doi-chieu-luong &lt;yyyy-MM&gt; [--ra &lt;tệp csv&gt;]        bản 1.10.4: đối chiếu bảng lương QLDA tính với bảng lương e-work đã chuyển (BangLuongs), ghi tệp CSV; màn hình chỉ in số người lệch
 ///   --chot-bo-sung-luong &lt;yyyy-MM&gt;                     bản 1.10.35: chốt các phiếu lương chưa khóa của tháng (phiếu đã khóa, đã xác nhận giữ nguyên)
+///   --ghi-ung-da-tra &lt;mã DX&gt; [--ngay-tra yyyy-MM-dd]   bản 1.10.44: ghi vào sổ quỹ công ty một khoản ứng đã chi và đã trả đủ ngoài phần mềm (dòng chi + dòng hoàn ứng)
 ///   --tu-chot-kpi                                        bản 1.10.13: chạy ngay bước tự chốt KPI tháng trước (tác vụ nền vẫn tự chạy)
 ///   --nhap-phieu-luong-ework --tu yyyy-MM --den yyyy-MM [--thu]   bản 1.10.26: nạp phiếu lương đã trả trên e-work (BangLuongs) thành phiếu đã chốt, đã duyệt chi, khóa sửa; ghi đè phiếu cũ cùng tháng (không nhận tháng hiện tại)
 ///   --nhap-tep-ework &lt;tệp json&gt; --thu-muc &lt;thư mục site e-work&gt; [--thu]   bản 1.10.12: chép tệp đính kèm e-work (bằng cấp, CCCD, lịch họp…); --thu: chỉ đếm, không chép
@@ -152,6 +153,15 @@ public static class ServerCli
             if (done is null) { Console.WriteLine("Không có tháng cần tự chốt (đã chốt, đã mở chốt để sửa, tắt tự chốt, chưa đến ngày, hoặc tháng có bảng lương e-work)."); return true; }
             Log("Tự chốt KPI tháng (dòng lệnh trên máy chủ)", "KPI", done); await db.SaveChangesAsync();
             Console.WriteLine("Đã tự chốt KPI " + done); return true;
+        }
+        if (args.Contains("--ghi-ung-da-tra"))
+        {
+            var code = Arg("--ghi-ung-da-tra"); if (string.IsNullOrWhiteSpace(code)) { Fail("Cần --ghi-ung-da-tra <mã đề xuất, ví dụ DX2026-0004>"); return true; }
+            DateOnly? back = Arg("--ngay-tra") is { } nt ? (DateOnly.TryParse(nt, out var dn) ? dn : null) : null;
+            if (Arg("--ngay-tra") is not null && back is null) { Fail("--ngay-tra dạng yyyy-MM-dd"); return true; }
+            var msg = await QuyController.RecordSettledAdvance(db, code.Trim(), back, "Hệ thống (ghi lại khoản ứng)");
+            Log("Ghi lại khoản ứng đã trả (dòng lệnh trên máy chủ)", "Quỹ", msg); await db.SaveChangesAsync();
+            Console.WriteLine(msg); return true;
         }
         if (args.Contains("--chot-bo-sung-luong"))
         {

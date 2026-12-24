@@ -85,6 +85,7 @@ public class VanPhongController : ApiControllerBase
             leave = new { year, total = me is null ? s.LeavePerYear : VnTime.LeaveEntitlement(me, s, year), used, left = (me is null ? s.LeavePerYear : VnTime.LeaveEntitlement(me, s, year)) - used },
             perms = new { hr = Uc.Can("nhan-su"), hrEdit = Uc.Can("nhan-su", true), att = Uc.Can("diem-danh"), attEdit = Uc.Can("diem-danh", true),
                 req = Uc.Can("de-xuat"), approve = CanApproveAll || depts.Count > 0, admin = Uc.IsAdmin, managed = depts },
+            canFund = CanApproveAll || Uc.Can("luong", true) || await Db.Funds.AnyAsync(f => !f.Closed && (f.KeeperUserId == Uc.User.Id || (f.DepartmentId != null && (depts.Contains(f.DepartmentId) || (me != null && f.DepartmentId == me.DepartmentId))))),
             pending, types = RequestTypes, ip = Uc.Ip, otMax = new { normal = PaySettings.Load(Db).OtMaxPerDay, urgent = PaySettings.Load(Db).OtMaxUrgent }
         });
     }

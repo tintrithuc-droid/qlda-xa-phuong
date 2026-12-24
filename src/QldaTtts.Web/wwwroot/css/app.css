@@ -1128,3 +1128,29 @@ details.kpi-how>summary{cursor:pointer; color:var(--accent,inherit)}
   .db-week{grid-auto-columns:minmax(130px,46%)}
   .db-pr{grid-template-columns:28px minmax(70px,110px) 1fr}
 }
+
+/* Bản 1.10.44: Sổ quỹ */
+.quy-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.quy-card{text-align:left;cursor:pointer;font:inherit;color:inherit;border:2px solid transparent;display:flex;flex-direction:column;gap:4px}
+.quy-card.on{border-color:var(--accent)}
+.quy-n{font-weight:700}
+.quy-b{font-size:28px;font-weight:800;line-height:1.1;color:var(--accent)}
+.quy-b.bad{color:var(--red,#c0392b)}
+.quy-bars{display:grid;gap:4px;margin:8px 0 4px}
+.quy-bars div{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:center;font-size:13px}
+.quy-bars i{height:8px;border-radius:4px;display:block;min-width:2px}
+.quy-bars i.in{background:#0f9d58}.quy-bars i.out{background:#e67e22}
+.quy-debt{color:#c0392b;font-weight:600}
+.quy-pend{display:grid;gap:8px}
+.quy-pi{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.quy-pi:first-child{border-top:0}
+.quy-pi .grow{flex:1;min-width:0}
+.quy-t{font-size:12px;font-weight:700;padding:4px 8px;border-radius:6px;white-space:nowrap}
+.quy-t.adv{background:#fff1e0;color:#b9590b}.quy-t.pay{background:#e6f4ea;color:#0b7a3e}
+.quy-amt{white-space:nowrap}.quy-amt.bad{color:#c0392b}
+.quy-prog{height:6px;background:var(--line);border-radius:3px;margin:4px 0;overflow:hidden}
+.quy-prog i{display:block;height:100%;background:#0f9d58}
+.quy-in{color:#0b7a3e}.quy-out{color:#c0392b}
+.quy-ob{display:flex;gap:24px;flex-wrap:wrap;margin:4px 0 10px}
+.quy-pi .av{width:34px;height:34px;border-radius:50%;background:#fdebd0;color:#b9590b;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.db-mnav{display:flex;align-items:center;gap:6px;margin-right:8px}

@@ -180,7 +180,7 @@ ACT['cv-new']=async (mode, el, ev, base, preset)=>{
     projectId:{key:'projectId',label:'Dự án (cấp cha)',type:'select',options:projOpts,req:true},
     packageId:{key:'packageId',label:'Gói thầu (cấp con)',type:'select',options:pkFor,dep:'projectId',req:true,allowEmpty:true,hint:'Dự án chưa có gói thầu hoặc việc chung của dự án thì để "Việc chung của dự án".'},
     name:{key:'name',label:rm?'Tên việc':'Tên công việc',req:true,full:true},
-    deliverable:{key:'deliverable',label:'Sản phẩm bàn giao',req:rm&&!(r&&!r.deliverable),full:true,ph:'Ví dụ: Biên bản nghiệm thu có chữ ký của khách hàng (bản PDF)',hint:'Bàn giao cái gì, để người giao kiểm được khi nghiệm thu.'},
+    deliverable:{key:'deliverable',label:'Sản phẩm bàn giao',req:rm&&!(r&&!r.deliverable),full:true,ph:'Ví dụ: Máy chủ đã cài Kaspersky, Windows đã kích hoạt  ·  Báo cáo KTKT được phê duyệt',hint:'Kết quả kiểm tra được khi xong. Không bắt buộc phải có biên bản: việc kỹ thuật ghi trạng thái đạt được là đủ.'},
     criteria:{key:'criteria',label:'Tiêu chí đạt (không bắt buộc)',type:'textarea',rows:2,keepLines:true,ph:'Ví dụ: đủ chức năng theo hợp đồng; khách hàng ký, đóng dấu'},
     who:{key:'who',label:'Ai làm',type:'select',req:true,options:[hasMe&&['me','Việc của tôi (tôi tự làm)'], canGive&&['give','Giao cho người khác']].filter(Boolean)},
     assigneeUserId:{key:'assigneeUserId',label:'Người thực hiện',type:'select',dep:'who',options:w=>w==='give'? others : [['', (me&&me.name)||'Tôi']]},
@@ -220,10 +220,10 @@ ACT['cv-done']=id=>{ const r=cvRow(id)||VP.cvd&&VP.cvd.row; if(!r) return;
   if(cvRM()) return openForm({title:'Nộp sản phẩm: '+r.name, narrow:true, submit:'Nộp sản phẩm', value:{doneDate:TODAY},
     fields:[{key:'_p',type:'html',full:true,html:`<div class="fld full"><label>Sản phẩm cần bàn giao</label><div>${r.deliverable?esc(r.deliverable):'<span class="muted">chưa ghi</span>'}</div>${r.criteria?`<div class="small muted" style="white-space:pre-wrap">Tiêu chí đạt: ${esc(r.criteria)}</div>`:''}</div>`},
       ...(left.length?[{key:'_i',type:'html',html:`<div class="fld full small" style="color:var(--amber,#b45309)">Người phối hợp chưa báo xong phần mình: ${esc(left.join(', '))}. Vẫn nộp được; nhật ký sẽ ghi lại.</div>`}]:[]),
-      {key:'files',label:'Tệp sản phẩm',type:'files',multiple:true},{key:'link',label:'Hoặc đường dẫn, nơi kiểm tra',full:true,ph:'Ví dụ: https://… hoặc "đã chạy trên máy chủ khách hàng A"',hint:'Cần có tệp, hoặc đường dẫn, hoặc nơi kiểm tra.'},
+      {key:'files',label:'Tệp sản phẩm',type:'files',multiple:true},{key:'link',label:'Hoặc ghi kết quả, nơi kiểm tra',full:true,ph:'Ví dụ: Đã cài Kaspersky, kích hoạt Windows trên máy chủ 10.0.0.5  ·  https://…',hint:'Việc không có biên bản: ghi kết quả và nơi kiểm tra (có thể kèm ảnh chụp màn hình). Chỉ cần một trong ba: tệp, đường dẫn, hoặc kết quả.'},
       {key:'result',label:'Ghi chú cho người nghiệm thu',type:'textarea',rows:2,keepLines:true},{key:'doneDate',label:'Ngày nộp',type:'date',req:true}],
     onSave:async v=>{ const fs=[...(v.files||[])];
-      if(!fs.length && !String(v.link||'').trim()) throw new Error('Đính kèm tệp sản phẩm, hoặc ghi đường dẫn, nơi kiểm tra.');
+      if(!fs.length && !String(v.link||'').trim()) throw new Error('Đính kèm tệp, ảnh chụp, hoặc ghi kết quả và nơi kiểm tra.');
       const res=[fs.length?'Tệp: '+fs.map(f=>f.name).join(', '):'', String(v.link||'').trim(), String(v.result||'').trim()].filter(Boolean).join('\n');
       await api('POST',`/api/vp/viec/${encodeURIComponent(id)}/trang-thai`,{status:'Hoàn thành', doneDate:v.doneDate, result:res}); await cvUpload(id, fs, null, 'Sản phẩm');
       setTimeout(()=>cvAfter(id, r.role==='tu-lam'?'Đã nộp sản phẩm':'Đã nộp sản phẩm: chờ người giao nghiệm thu'),50); return {id}; }});

@@ -287,11 +287,12 @@ function vpReqCards(rows, t, myId){
   const card=r=>{ const nf=(typeof VPT!=='undefined'&&VPT.cnt['vp-de-xuat']||{})[r.id]; let act='';
     if(nf) act+=`<button class="btn sm ghost" data-act="vpt-req" data-id="${esc(r.id)}">${AICO.clip} ${nf} tệp</button>`;
     if(t==='approve' && r.status==='Chờ duyệt') act+=`<button class="btn sm primary" data-act="vp-req-decide" data-a="approve" data-id="${esc(r.id)}">Duyệt</button><button class="btn sm ghost danger" data-act="vp-req-decide" data-a="reject" data-id="${esc(r.id)}">Không duyệt</button>`;
+    if(r.status==='Đã duyệt' && !r.paidAt && ['Tạm ứng','Ứng lương','Thanh toán'].includes(r.type) && typeof can==='function' && VP.st && VP.st.canFund) act+=`<a class="btn sm" href="#quy">Chi từ quỹ</a>`;
     if(r.employeeId===myId && r.status==='Chờ duyệt') act+=`<button class="btn sm ghost" data-act="vp-req-edit" data-id="${esc(r.id)}">Sửa</button><button class="btn sm ghost danger" data-act="vp-req-decide" data-a="cancel" data-id="${esc(r.id)}">Hủy</button>`;
     const e=vpEmp(r.employeeId)||{}, mine=r.employeeId===myId;
     const qty=[r.days!=null?fmtN(r.days,1)+' ngày':'', r.hours!=null?fmtN(r.hours,1)+(r.type==='Xăng xe'?' km':' giờ'):'', r.amount!=null?fmtN(r.amount)+' đ':''].filter(Boolean).join(' · ');
     return `<div class="dx-card ${cls(r.status)}"><span class="dx-ic">${typeof homeIc==='function'? homeIc(VP_REQ_IC[r.type]||'doc',20) : ''}</span><div class="dx-b">
-      <div class="dx-t"><b>${esc(vpTypeLabel(r.type))}</b>${r.title?` <span class="dx-tt">${esc(r.title)}</span>`:''}<span class="dx-st">${vpStatus(r.status)}</span></div>
+      <div class="dx-t"><b>${esc(vpTypeLabel(r.type))}</b>${r.title?` <span class="dx-tt">${esc(r.title)}</span>`:''}<span class="dx-st">${vpStatus(r.status)}${typeof quyReqTag==='function'?' '+quyReqTag(r):''}</span></div>
       <div class="dx-m">${mine&&t!=='all'?'':`<b>${esc(e.name||'')}</b>${e.departmentId?' · '+esc(vpDeptName(e.departmentId)):''} · `}${vpRange(r)}${qty?' · <b>'+qty+'</b>':''}</div>
       ${r.taskName||r.reason||r.place?`<div class="dx-r">${r.taskName?`<span class="muted">Việc:</span> ${esc(r.taskName)}. `:''}${esc(r.reason||'')}${r.place?` <span class="muted">· ${esc(r.place)}</span>`:''}</div>`:''}
       ${r.approverName||r.decisionNote?`<div class="dx-d small muted">${r.approverName?esc(r.approverName)+(r.decidedAt?' · '+fmtDT(r.decidedAt):''):''}${r.decisionNote?' · '+esc(r.decisionNote):''}</div>`:''}

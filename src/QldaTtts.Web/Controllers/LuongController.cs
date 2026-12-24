@@ -53,6 +53,8 @@ public class PaySettings
     public bool PayUnusedLeave { get; set; } = true;
     /// <summary>Mặc định đưa đề xuất xăng xe (cộng, không tính thuế) và tạm ứng (trừ) đã duyệt vào lương; từng đề xuất có thể chọn khác.</summary>
     public bool FuelToPayroll { get; set; } = true; public bool AdvanceToPayroll { get; set; }
+    /// <summary>Bản 1.10.44 (anh Trí 24/12/2026): ứng lương là xuất quỹ, lương vẫn nhận đủ, người ứng tự trả lại quỹ; bật thì trừ ứng lương vào lương tháng như trước.</summary>
+    public bool SalaryAdvanceDeduct { get; set; }
     /// <summary>Bản 1.10.21 (anh Trí 26/11: bỏ bước Kế toán bấm chốt): 0 giờ ngày AutoLockDay tháng sau tự chốt bảng lương tháng trước (sau khi KPI tự chốt),
     /// mở cho người lao động tự xác nhận. Kế toán mở chốt để sửa thì không tự chốt lại.</summary>
     public bool AutoLock { get; set; } = true; public int AutoLockDay { get; set; } = 1;
@@ -223,7 +225,7 @@ public class LuongController : ApiControllerBase
             .Where(r => (ps.OtByApproval ? r.DecidedAt ?? r.FromAt : r.FromAt) is { } dd && dd >= f && dd < t)
             .GroupBy(r => r.EmployeeId).ToDictionary(g => g.Key, g => g.ToList());
         decimal OtFactor(Request r) { var k = VnTime.Day(DateOnly.FromDateTime(VnTime.ToVn(r.FromAt!.Value)), vs).Kind; return (k == "holiday" ? ps.OtHolidayRate : k == "off" ? ps.OtRestRate : ps.OtRate) / 100; }
-        var adv = monthReqs.Where(r => r.Type == "Ứng lương").GroupBy(r => r.EmployeeId).ToDictionary(g => g.Key, g => g.Sum(r => r.Amount ?? 0));
+        var adv = monthReqs.Where(r => r.Type == "Ứng lương" && ps.SalaryAdvanceDeduct).GroupBy(r => r.EmployeeId).ToDictionary(g => g.Key, g => g.Sum(r => r.Amount ?? 0));
         // Phép năm đã nghỉ trong năm trước tháng này (để biết tháng này còn phép hay đã vượt)
         var y0 = VnTime.ToUtc(new DateTime(from.Year, 1, 1));
         var leaveBefore = (await Db.Requests.AsNoTracking().Where(r => r.Status == "Đã duyệt" && r.Type == "Nghỉ phép" && r.FromAt != null && r.FromAt >= y0 && r.FromAt < f).ToListAsync())

@@ -414,7 +414,7 @@ public class ViecController : ApiControllerBase
             var dd = b.DoneDate ?? today; if (KpiSettings.Load(Db).ResultMode) dd = today; // theo kết quả: ngày nộp là ngày thật, không ghi lùi để tránh trễ hạn
             if (dd > today) return Error(400, "Ngày hoàn thành không được sau hôm nay.");
             // bản 1.10.18 (theo kết quả): nộp sản phẩm phải có tệp, đường dẫn hoặc nơi kiểm tra
-            if (KpiSettings.Load(Db).ResultMode && string.IsNullOrWhiteSpace(b.Result)) return Error(400, "Nộp sản phẩm: đính kèm tệp, dán đường dẫn hoặc ghi nơi kiểm tra.");
+            if (KpiSettings.Load(Db).ResultMode && string.IsNullOrWhiteSpace(b.Result)) return Error(400, "Nộp sản phẩm: đính kèm tệp, ảnh chụp, hoặc ghi kết quả và nơi kiểm tra.");
             t.DoneDate = dd; t.ReportedAt = DateTime.UtcNow; t.Progress = 100;
             var cs0 = CollabStates(t); var notDone = KpiController.CollabIds(t).Where(u => !(cs0.TryGetValue(u, out var x) && x.S == Done)).Select(NameOf).Where(n => n.Length > 0).ToList();
             AddLog(t, "bao-xong", (string.IsNullOrWhiteSpace(b.Result) ? $"Báo xong ngày {dd:dd/MM/yyyy}" : b.Result.Trim())

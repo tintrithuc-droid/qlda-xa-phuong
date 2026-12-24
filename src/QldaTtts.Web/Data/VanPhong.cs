@@ -153,6 +153,39 @@ public class Request : EntityBase
     [MaxLength(64)] public string? TaskId { get; set; }
     /// <summary>Tên công việc của phiếu tăng ca (chỉ để hiển thị, không lưu).</summary>
     [NotMapped] public string? TaskName { get; set; }
+    /// <summary>Bản 1.10.44 (anh Trí 24/12/2026): đề xuất có tiền đã chi thật (từ sổ quỹ). Ứng lương, tạm ứng là xuất quỹ, không trừ vào lương; người ứng tự trả lại quỹ (dòng thu cùng RequestId).</summary>
+    public DateTime? PaidAt { get; set; }
+    [MaxLength(200)] public string? PaidByName { get; set; }
+    [MaxLength(64)] public string? FundId { get; set; }
+}
+
+/// <summary>Bản 1.10.44: quỹ tiền mặt của phòng hoặc của công ty (DepartmentId trống). Nhập quỹ trước rồi mới chi.</summary>
+[Table("Funds")]
+public class Fund : EntityBase
+{
+    [MaxLength(200)] public string Name { get; set; } = "";
+    [MaxLength(64)] public string? DepartmentId { get; set; }
+    /// <summary>Người giữ quỹ (thủ quỹ): được nhập, chi quỹ này.</summary>
+    [MaxLength(64)] public string? KeeperUserId { get; set; }
+    public bool Closed { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>Một dòng sổ quỹ: thu (nhập quỹ) hoặc chi. Chi theo đề xuất ghi RequestId; người ứng trả lại quỹ là dòng thu cùng RequestId.</summary>
+[Table("FundEntries")]
+public class FundEntry : EntityBase
+{
+    [MaxLength(64)] public string FundId { get; set; } = "";
+    /// <summary>thu / chi</summary>
+    [MaxLength(10)] public string Kind { get; set; } = "thu";
+    public DateOnly Date { get; set; }
+    [Column(TypeName = "decimal(20,0)")] public decimal Amount { get; set; }
+    [MaxLength(500)] public string Content { get; set; } = "";
+    /// <summary>Người nộp (thu) hoặc người nhận (chi), ghi tự do.</summary>
+    [MaxLength(200)] public string? Person { get; set; }
+    [MaxLength(64)] public string? RequestId { get; set; }
+    [MaxLength(200)] public string? CreatedByName { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 /* Bản 1.10: lịch công tác, lịch họp và thông báo nội bộ. */

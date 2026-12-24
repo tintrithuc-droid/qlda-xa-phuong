@@ -92,6 +92,9 @@ public class KpiSettings
     /// <summary>Theo dõi tiến độ % trên từng việc (mặc định tắt ở chế độ theo kết quả).</summary>
     public bool TrackProgress { get; set; }
     /// <summary>Bản 1.10.24 (anh Trí chọn 60/20/20): tỷ trọng các tháng theo kết quả: sản phẩm / chuyên cần / tương tác (tự đếm từ thao tác trên phần mềm).</summary>
+    /// <summary>Bản 1.10.44 (anh Tám, Trưởng phòng DA-KT, 24/12/2026: "số việc khác nhau mà điểm bằng nhau"): tỷ trọng khối lượng trong điểm sản phẩm (%).
+    /// Điểm sản phẩm = chất lượng × (100 − VolumeShare)% + khối lượng × VolumeShare%; khối lượng = sản phẩm đã xong quy đổi (quy mô × mức độ) so với người nhiều nhất cùng phòng. 0 = tắt.</summary>
+    public decimal VolumeShare { get; set; }
     public decimal RWork { get; set; } = 60;
     public decimal RAttendance { get; set; } = 20;
     public decimal RInteract { get; set; } = 20;
@@ -135,7 +138,7 @@ public class KpiController : ApiControllerBase
         (await Db.Departments.AsNoTracking().Where(d => d.ManagerUserId == Uc.User.Id || d.DeputyUserId == Uc.User.Id).Select(d => d.Id).ToListAsync()).ToHashSet();
     public static string Norm(string? s) => System.Text.RegularExpressions.Regex.Replace((s ?? "").Normalize(System.Text.NormalizationForm.FormC).Trim().ToLowerInvariant(), @"\s+", " ");
 
-    public record WorkDetail(int Total, int OnTime, int Late, int Overdue, decimal Score, int Collab = 0);
+    public record WorkDetail(int Total, int OnTime, int Late, int Overdue, decimal Score, int Collab = 0, decimal Units = 0, decimal? Quality = null, decimal? Volume = null);
 
     public static bool IsDone(ProjectTask t) => t.Status == "Hoàn thành";
     /// <summary>Việc được tính KPI: không phải nhiệm vụ có việc con, chưa hủy, việc phát sinh đã được xác nhận.</summary>
@@ -150,7 +153,7 @@ public class KpiController : ApiControllerBase
     public static WorkDetail? WorkOf(Employee e, string? username, List<ProjectTask> tasks, HashSet<string> parents, DateOnly from, DateOnly to, VpSettings vs, KpiSettings k, DateOnly? asOf = null, IReadOnlyDictionary<string, decimal>? factor = null)
     {
         var today = asOf ?? DateOnly.FromDateTime(VnTime.Now);
-        decimal sw = 0, got = 0; int onTime = 0, late = 0, overdue = 0, n = 0, collab = 0; var rm = k.ResultFor(from);
+        decimal sw = 0, got = 0, du = 0; int onTime = 0, late = 0, overdue = 0, n = 0, collab = 0; var rm = k.ResultFor(from);
         foreach (var t in tasks)
         {
             if (!Countable(t, parents)) continue;
@@ -165,6 +168,7 @@ public class KpiController : ApiControllerBase
             var w = k.LevelWeight(t.Priority) * (mineCo ? k.CollabFactor : 1m) * (rm && factor is not null && factor.TryGetValue(t.Id, out var fx) ? fx : 1m); if (w <= 0) continue;
             sw += w; n++; if (mineCo) collab++;
             if (!done) { overdue++; continue; }
+            du += w; // khối lượng: chỉ sản phẩm đã xong
             var fin = t.DoneDate ?? today; var lateDays = 0; var ld = rm && t.KpiDue is { } kd && kd < d ? kd : d;
             for (var x = ld.AddDays(1); x <= fin; x = x.AddDays(1)) if (VnTime.WorkValue(x, vs) > 0) lateDays++;
             if (lateDays == 0) onTime++; else late++;
@@ -173,7 +177,7 @@ public class KpiController : ApiControllerBase
                 : k.LateFactor(lateDays) * k.QualityFactor(t.Quality) * Math.Max(0m, 1m - t.ReopenCount * k.ReopenPenalty - t.ExtendCount * k.ExtendPenalty);
             got += w * c;
         }
-        return n == 0 ? null : new WorkDetail(n, onTime, late, overdue, Math.Round(100 * got / sw, 1, MidpointRounding.AwayFromZero), collab);
+        return n == 0 ? null : new WorkDetail(n, onTime, late, overdue, Math.Round(100 * got / sw, 1, MidpointRounding.AwayFromZero), collab, du);
     }
 
     /// <summary>Bản 1.10.24 (anh Trí 26/11/2026): hệ số của từng việc theo quy mô sản phẩm (Nhỏ 1, Vừa 2, Lớn 4) và tỷ lệ mốc kết quả.
@@ -249,11 +253,25 @@ public class KpiController : ApiControllerBase
         // bản 1.10.24: chiều Tương tác tự đếm số ngày làm việc có cập nhật trên phần mềm (mỗi ngày tính 1 lần, bấm nhiều không cộng thêm)
         var rmode = k.Auto && k.ResultFor(from) && k.RInteract > 0;
         var actDays = rmode ? await InteractDays(db, from, to, vs) : new Dictionary<string, int>();
+        var wds = emps.ToDictionary(e => e.Id, e => WorkOf(e, e.UserId != null && users.TryGetValue(e.UserId, out var un0) ? un0 : null, tasks, parents, from, to, vs, k, null, factor));
+        if (k.ResultFor(from) && k.VolumeShare > 0)
+        {
+            var vsh = Math.Clamp(k.VolumeShare, 0m, 100m) / 100m;
+            foreach (var g in emps.Where(e => wds[e.Id] is not null).GroupBy(e => e.DepartmentId ?? ""))
+            {
+                var max = g.Max(e => wds[e.Id]!.Units); if (max <= 0) continue;
+                foreach (var e in g)
+                {
+                    var w0 = wds[e.Id]!; var vol = Math.Round(100m * w0.Units / max, 1, MidpointRounding.AwayFromZero);
+                    wds[e.Id] = w0 with { Quality = w0.Score, Volume = vol, Score = Math.Round(w0.Score * (1 - vsh) + vol * vsh, 1, MidpointRounding.AwayFromZero) };
+                }
+            }
+        }
         var pre = emps.Select(e =>
         {
             sheets.TryGetValue(e.Id, out var sh); var locked = sh?.LockedAt != null;
             var st = stats.First(x => x.EmployeeId == e.Id);
-            var wd = WorkOf(e, e.UserId != null && users.TryGetValue(e.UserId, out var un) ? un : null, tasks, parents, from, to, vs, k, null, factor);
+            var wd = wds[e.Id];
             var work = locked ? sh!.WorkFinal : sh?.WorkScore ?? wd?.Score;
             // bản 1.10.24 (anh Trí: "kết quả sản phẩm xác định KPI"): theo kết quả, cả tháng không có sản phẩm nào đến hạn hoặc nộp thì phần công việc 0 điểm khi chốt,
             // không để KPI chỉ còn chuyên cần mà vẫn xếp loại cao
@@ -489,6 +507,7 @@ public class KpiController : ApiControllerBase
         k.ResultFrom = string.IsNullOrWhiteSpace(k.ResultFrom) ? null : k.ResultFrom.Trim();
         if (k.ResultFrom is not null && !System.Text.RegularExpressions.Regex.IsMatch(k.ResultFrom, @"^\d{4}-\d{2}$")) return Error(400, "Quản lý theo kết quả: tháng áp dụng dạng 2026-12, hoặc để trống để tắt.");
         if (k.GoodFactor is < 0 or > 1.5m || k.PassFactor is < 0 or > 1.5m) return Error(400, "Hệ số Đạt tốt, Đạt từ 0 đến 1,5.");
+        if (k.VolumeShare is < 0 or > 100) return Error(400, "Tỷ trọng khối lượng từ 0 đến 100.");
         if (k.RWork < 0 || k.RAttendance < 0 || k.RInteract < 0 || k.RWork + k.RAttendance + k.RInteract != 100) return Error(400, "Tỷ trọng sản phẩm, chuyên cần, tương tác phải cộng bằng 100.");
         if (k.InteractTarget is < 0.1m or > 1m) return Error(400, "Mức tương tác đủ điểm từ 0,1 đến 1.");
         k.Save(Db, Uc.User.Username);

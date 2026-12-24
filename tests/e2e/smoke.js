@@ -81,7 +81,7 @@ async function login(p, u, pw = PW) {
 
   // Tiến độ, khối lượng, thanh toán
   await go(p, 'tien-do'); await p.click('[data-act=upd-sched]'); await p.fill('#f_progress', '90'); await p.click('#mform [type=submit]'); await p.waitForSelector('#mform', { state: 'detached', timeout: 15000 }).catch(async () => console.log('Hộp thoại tiến độ còn mở:', await p.evaluate(() => document.querySelector('#mform_err')?.textContent || '')));
-  await go(p, 'khoi-luong'); await p.click('[data-act=vb-new]'); await p.fill('.vb-grid tbody tr:first-child [data-k=d]', '10'); await p.fill('.vb-grid tbody tr:first-child [data-k=a]', '5'); await p.click('#mform [type=submit]'); await p.waitForSelector('#mform', { state: 'detached', timeout: 20000 }).catch(() => {}); await p.waitForFunction(() => Store.data.vbatches.some(b => b.status === 'Soạn thảo'), null, { timeout: 10000 }).catch(() => {});
+  await go(p, 'khoi-luong'); await p.click('[data-act=vb-new]'); /* biểu mẫu tự đưa con trỏ vào ô đầu sau khi mở: chờ xong mới gõ */ await p.waitForFunction(() => document.activeElement && document.activeElement.id === 'f_name', null, { timeout: 5000 }).catch(() => {}); await p.fill('.vb-grid tbody tr:first-child [data-k=d]', '10'); await p.fill('.vb-grid tbody tr:first-child [data-k=a]', '5'); await p.click('#mform [type=submit]'); await p.waitForSelector('#mform', { state: 'detached', timeout: 20000 }).catch(() => {}); await p.waitForFunction(() => Store.data.vbatches.some(b => b.status === 'Soạn thảo'), null, { timeout: 10000 }).catch(() => {});
   { const nb = await p.evaluate(() => Store.data.vbatches.filter(b => b.status === 'Soạn thảo').length); if (nb !== 1) errs.push('Không lập được đợt nghiệm thu: ' + nb + ' ' + (await p.evaluate(() => document.querySelector('#mform_err')?.textContent || ''))); }
   if (await p.$('#ov:not([hidden])')) { const t = await p.evaluate(() => (document.querySelector('#ov')?.innerText || '').replace(/\s+/g, ' ').slice(0, 300)); errs.push('Hộp thoại còn mở sau khi lưu đợt khối lượng: ' + t); await p.evaluate(() => closeModal()); }
   for (const t of ['nt', 'th']) { await p.click(`[data-g=kl][data-id=${t}]`); await p.waitForTimeout(200); }
@@ -354,10 +354,9 @@ async function login(p, u, pw = PW) {
   console.log('Giám sát thấy', await m.evaluate(() => Store.data.projects.length), 'dự án, logs', await m.evaluate(() => Store.data.logs.length));
 
   // Quản trị đặt lại mật khẩu: phiên đang mở của giám sát phải hết hiệu lực
+  m._expectFail = true; // từ đây trang của giám sát tự làm mới số liệu sẽ nhận 401, là đúng
   const r1 = await p.evaluate(async () => (await fetch('/api/users/u-giamsat/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-QLDA': '1' }, body: JSON.stringify({ password: 'Moi2026abc' }) })).status);
-  m._expectFail = true;
   const r2 = await m.evaluate(async () => (await fetch('/api/data')).status);
-  m._expectFail = false;
   console.log('Đặt lại mật khẩu:', r1, '→ phiên cũ của giám sát:', r2);
   if (r1 !== 200 || r2 !== 401) errs.push('Phiên cũ vẫn dùng được sau khi đặt lại mật khẩu');
 

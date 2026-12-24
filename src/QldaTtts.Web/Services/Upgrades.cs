@@ -168,6 +168,26 @@ public static class Upgrades
             }
         }
 
+        // Bản 1.10.45 (anh Trí 24/12/2026): giao diện mới, màu theo logo Tri Thức, menu nền trắng; chỉ đơn vị đã chuyển từ e-work, làm một lần
+        {
+            const string key = "upgrade:1.10.45-giao-dien-moi";
+            if (!db.Settings.Any(x => x.Key == key))
+            {
+                var br = db.Settings.FirstOrDefault(x => x.Key == QldaTtts.Web.Controllers.BrandingController.Key);
+                if (br?.Value is { } v && db.Employees.Any(e => e.EworkId != null))
+                {
+                    try
+                    {
+                        if (System.Text.Json.Nodes.JsonNode.Parse(v) is System.Text.Json.Nodes.JsonObject o && o["style"]?.GetValue<string>() == "tech")
+                        { o["color"] = "trithuc"; o["sideBg"] = "white"; br.Value = o.ToJsonString(); br.UpdatedAt = DateTime.UtcNow; br.UpdatedBy = "he-thong"; }
+                    }
+                    catch (System.Text.Json.JsonException) { }
+                }
+                db.Settings.Add(new AppSetting { Key = key, Value = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
+                db.SaveChanges();
+            }
+        }
+
         // Bản 1.10.44 (anh Trí chọn 24/12/2026): điểm sản phẩm KPI = 70% chất lượng + 30% khối lượng, từ KPI tháng 12/2026; chỉ đơn vị đã chuyển từ e-work
         {
             const string key = "upgrade:1.10.44-kpi-khoi-luong";

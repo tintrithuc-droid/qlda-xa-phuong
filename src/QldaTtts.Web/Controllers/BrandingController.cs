@@ -61,8 +61,8 @@ public class BrandingController : ApiControllerBase
 
     /// <summary>Tông màu được phép (trùng danh sách trong hộp thoại Giao diện) và màu nền thanh tiêu đề trình duyệt tương ứng.</summary>
     public static readonly Dictionary<string, string> Colors = new()
-    { ["navy"] = "#0d2a57", ["teal"] = "#0a3431", ["indigo"] = "#1e1b4b", ["green"] = "#0f2f1c", ["earth"] = "#2e1608", ["slate"] = "#111827" };
-    public static readonly HashSet<string> SideBgs = new() { "peach", "blue", "night", "teal", "slate" };
+    { ["navy"] = "#0d2a57", ["teal"] = "#0a3431", ["indigo"] = "#1e1b4b", ["green"] = "#0f2f1c", ["earth"] = "#2e1608", ["slate"] = "#111827", ["trithuc"] = "#10295a" };
+    public static readonly HashSet<string> SideBgs = new() { "white", "peach", "blue", "night", "teal", "slate" };
     public static readonly HashSet<string> LoginTpls = new() { "split", "si", "aurora", "network", "grid", "orbit", "bento", "glass" };
     private static readonly HashSet<string> Flags = new() { "bannerDeco", "printNation" };
 

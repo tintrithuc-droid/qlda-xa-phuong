@@ -1,4 +1,4 @@
-// Nội dung Hướng dẫn sử dụng e-work Tri Thức (bản 1.10.43: trang Hôm nay trực quan; phần Dự án, quyền không xóa, Nhận nhiệm vụ, KPI và bảng lương tự chốt, Công việc theo kết quả sản phẩm, người cùng phụ trách phòng) theo vai trò.
+// Nội dung Hướng dẫn sử dụng e-work Tri Thức (bản 1.10.44: Sổ quỹ, ứng lương không trừ lương, KPI có khối lượng; bản 1.10.43: trang Hôm nay trực quan; phần Dự án, quyền không xóa, Nhận nhiệm vụ, KPI và bảng lương tự chốt, Công việc theo kết quả sản phẩm, người cùng phụ trách phòng) theo vai trò.
 // Mỗi chương: id, title, roles (nv: Nhân viên, tp: Trưởng phòng, kt: Kế toán, gd: Ban giám đốc, qt: Quản trị), html, shot (ảnh trong shots/, có thể thiếu).
 // Chương chung cho mọi người đặt roles: ALL.
 const ALL = ['nv', 'tp', 'kt', 'gd', 'qt'];
@@ -95,7 +95,8 @@ exports.CHAPTERS = [
 <tr><td>Làm việc online, Công tác</td><td>Không bắt buộc: chỉ cần chọn khi nhận nhiệm vụ. Lập phiếu khi cả ngày không vào được phần mềm hoặc cần công tác phí. Công tác phí theo mức Công ty đặt (nếu bật).</td></tr>
 <tr><td>Tăng ca (phiếu xác nhận)</td><td>Lập <b>sau khi đã làm thêm</b>: chọn loại (bình thường tối đa 3 giờ/ngày; theo yêu cầu gấp tối đa 4 giờ/ngày), ngày, số giờ đã làm, nội dung, và chọn <b>Tăng ca cho công việc</b> (việc bạn làm chính hoặc phối hợp; số giờ tăng ca hiện trong chi tiết công việc). Không lập cho ngày chưa tới. Trưởng bộ phận hoặc Giám đốc duyệt. Phiếu duyệt trong tháng nào tính vào lương tháng đó. Tiền = số giờ × (lương chính + phụ cấp) ÷ công chuẩn ÷ 8 × hệ số theo loại ngày, đặt trong <b>Lương → Thiết lập</b> (Công ty đang trả như e-work: làm thêm ngày nghỉ 150%).</td></tr>
 <tr><td>Đi muộn; Quên nhận nhiệm vụ</td><td>Được duyệt thì không tính đi muộn hoặc nghỉ không phép.</td></tr>
-<tr><td>Tạm ứng, Xăng xe, Thanh toán, Ứng lương</td><td>Kế toán hoặc Ban giám đốc chọn có đưa vào lương tháng hay không.</td></tr></table>` },
+<tr><td>Xăng xe</td><td>Kế toán hoặc Ban giám đốc chọn có đưa vào lương tháng hay không.</td></tr>
+<tr><td>Ứng lương, Tạm ứng, Thanh toán</td><td>Chi từ <b>Sổ quỹ</b> sau khi duyệt (nhãn <i>Chờ chi</i> → <i>Đã chi</i>). Ứng lương, tạm ứng <b>không trừ vào lương</b>: lương vẫn nhận đủ, người ứng tự trả lại quỹ.</td></tr></table>` },
 
   { id: 'cong-viec', title: 'Công việc', roles: ALL, shot: 'cong-viec', shots: ['nop-san-pham', 'chi-tiet-viec'], html: `
 <p>Công ty quản lý công việc <b>theo kết quả sản phẩm</b>: giao việc là giao <b>một sản phẩm có hạn bàn giao</b>. Người làm tự chủ cách làm, không phải báo tiến độ từng bước; người giao kiểm sản phẩm khi được nộp. KPI tính trên sản phẩm được nghiệm thu: đúng hạn và đạt chất lượng.</p>
@@ -106,10 +107,11 @@ exports.CHAPTERS = [
 <tr><td><b>Được giao</b></td><td>Việc người khác giao cho tôi: làm chính, <i>Phối hợp</i> hoặc <i>Theo dõi</i>.</td></tr>
 <tr><td><b>Tôi giao</b></td><td>Việc tôi giao cho người khác. Sản phẩm chờ nghiệm thu luôn ở đầu.</td></tr></table>
 <p>Danh sách có cột <b>Sản phẩm bàn giao</b>; dòng dự án, gói thầu hiện số sản phẩm đã nghiệm thu trên tổng số (ví dụ "5/8 sản phẩm đã nghiệm thu"). Lọc theo trạng thái, dự án, gói thầu, loại công việc, tháng; <b>Xuất Excel</b> để lưu danh sách. Đầu trang hiện việc sắp đến hạn, quá hạn và <b>KPI tạm tính</b> tháng này.</p>
-<p><b>Thêm việc</b>: bấm <b>+ Thêm việc</b> (đầu trang, hoặc trên dòng dự án, gói thầu). Ghi <b>Tên việc</b>, <b>Sản phẩm bàn giao</b> (bắt buộc, ví dụ "Biên bản nghiệm thu có chữ ký khách hàng, bản PDF"), <b>Tiêu chí đạt</b> (không bắt buộc), ô <b>Ai làm</b> (<i>Việc của tôi</i> hoặc <i>Giao cho người khác</i>), <b>Hạn bàn giao</b>, mức độ. Bấm <b>+ Thêm chi tiết</b> khi cần người phối hợp, người theo dõi, sản phẩm thành phần, loại công việc, ghi chú, tệp đính kèm.</p>
+<p><b>Thêm việc</b>: bấm <b>+ Thêm việc</b> (đầu trang, hoặc trên dòng dự án, gói thầu). Ghi <b>Tên việc</b>, <b>Sản phẩm bàn giao</b> (bắt buộc: kết quả kiểm tra được; <b>không bắt buộc phải có biên bản</b>, việc kỹ thuật ghi trạng thái đạt được, ví dụ "Máy chủ đã cài Kaspersky, Windows đã kích hoạt"), <b>Tiêu chí đạt</b> (không bắt buộc), ô <b>Ai làm</b> (<i>Việc của tôi</i> hoặc <i>Giao cho người khác</i>), <b>Hạn bàn giao</b>, mức độ. Bấm <b>+ Thêm chi tiết</b> khi cần người phối hợp, người theo dõi, sản phẩm thành phần, loại công việc, ghi chú, tệp đính kèm.</p>
 <p><b>Sản phẩm là kết quả cuối cùng dùng được</b>, không phải số phần trăm hay bản nháp. Không nhập chi tiết từng bước kiểu cũ; người làm tự sắp xếp các bước.</p>
 <table><tr><th>Việc</th><th>Sản phẩm bàn giao</th><th>Tiêu chí đạt</th></tr>
 <tr><td>Lập báo cáo KTKT dự án X</td><td>Báo cáo KTKT dự án X được phê duyệt</td><td>Có quyết định phê duyệt; đính kèm báo cáo và quyết định</td></tr>
+<tr><td>Cài Kaspersky, kích hoạt Windows máy chủ công ty</td><td>Máy chủ đã cài Kaspersky, Windows đã kích hoạt</td><td>Nộp: ghi "Đã cài, kích hoạt trên máy chủ …", kèm ảnh chụp màn hình nếu có</td></tr>
 <tr><td>Hỗ trợ khách hàng A dùng phần mềm</td><td>Biên bản hỗ trợ có xác nhận của khách hàng</td><td>Khách hàng ký hoặc xác nhận qua thư</td></tr>
 <tr><td>Cập nhật hồ sơ thanh toán gói 03</td><td>Hồ sơ thanh toán đợt 2 gói 03 đủ trên phần mềm</td><td>Đủ giấy đề nghị, bảng giá trị, biên bản nghiệm thu</td></tr></table>
 <p><b>Sản phẩm làm nhiều tháng, cần phê duyệt</b>: khi giao chọn <b>Sản phẩm cần cơ quan phê duyệt: Có</b>, phần mềm tự tạo 3 mốc (Dự thảo, Trình thẩm định, Được phê duyệt) và tự đặt hạn; người làm nộp từng mốc như một sản phẩm. Không cần tự chia.</p>
@@ -117,7 +119,7 @@ exports.CHAPTERS = [
 <p><b>Làm việc</b>: bấm vào tên việc để xem sản phẩm cần bàn giao, tiêu chí và nhật ký.</p>
 <ol><li><b>Trao đổi</b> (không bắt buộc): hỏi, báo vướng mắc, gửi tài liệu tham khảo.</li>
 <li><b>Xin gia hạn</b>: chọn hạn mới, ghi lý do; người giao duyệt (việc của tôi thì gia hạn ngay). Xin <b>trước hạn</b> và được duyệt thì không trừ điểm; xin khi đã quá hạn thì vẫn tính trễ theo hạn cũ.</li>
-<li><b>Nộp sản phẩm</b>: đính kèm tệp sản phẩm, hoặc ghi đường dẫn, nơi kiểm tra (ví dụ "đã chạy trên máy chủ khách hàng A"); không có thì chưa nộp được. Việc chuyển sang <i>Chờ nghiệm thu</i>.</li>
+<li><b>Nộp sản phẩm</b>: chỉ cần một trong ba: tệp (hoặc ảnh chụp màn hình), đường dẫn, hoặc <b>ghi kết quả và nơi kiểm tra</b> (ví dụ "Đã cài Kaspersky, kích hoạt Windows trên máy chủ 10.0.0.5"). Việc không có biên bản vẫn nộp được. Việc chuyển sang <i>Chờ nghiệm thu</i>.</li>
 <li>Người phối hợp bấm <b>Xong phần tôi</b> khi làm xong phần mình; chi tiết việc hiện ✓ cạnh tên người đã xong.</li>
 <li>Người giao <b>Nghiệm thu</b>: <b>Đạt tốt</b>, <b>Đạt</b>, hoặc <b>Chưa đạt</b> (trả lại sửa, ghi rõ cần sửa gì và hạn sửa). Quá <b>3 ngày làm việc</b> chưa nghiệm thu thì việc tự tính <b>Đạt</b>.</li></ol>
 <p>Việc lớn chỉ chia <b>sản phẩm thành phần</b> khi mỗi phần có sản phẩm riêng, người làm riêng; KPI tính theo từng sản phẩm thành phần. Việc tự tạo hiện <i>Tự tạo, chờ xác nhận</i>: người giao việc cha hoặc Trưởng phòng xác nhận thì mới tính KPI.</p>
@@ -231,6 +233,16 @@ exports.CHAPTERS = [
 <li>Phép năm: làm đủ năm được 12 ngày (như e-work, không cộng thêm theo thâm niên); năm đầu tính theo số tháng làm việc. Nghỉ phép trong số phép được hưởng lương; vượt phép trừ lương. Cuối năm còn phép thì trả vào lương tháng 12.</li>
 <li>Ngày nghỉ không phép (không nhận nhiệm vụ, không có phiếu nghỉ) trừ lương ngày đó.</li>
 <li>Công tác phí theo mức trong Thiết lập (bật hoặc tắt). Tạm ứng, xăng xe theo lựa chọn từng đề xuất.</li></ul>` },
+
+  { id: 'so-quy', title: 'Sổ quỹ: nhập quỹ, chi theo đề xuất, hoàn ứng', roles: ['tp', 'kt', 'gd'], shot: 'so-quy', html: `
+<p>Mục <b>Văn phòng → Sổ quỹ</b> theo dõi tiền của <b>Quỹ công ty</b> và quỹ của từng phòng. Nguyên tắc: <b>nhập quỹ trước rồi mới chi</b>; chi quá số tồn thì phần mềm không cho ghi.</p>
+<ol><li><b>Lập quỹ</b> (Kế toán, Giám đốc): ghi tên quỹ, chọn phòng (trống = quỹ công ty) và <b>người giữ quỹ</b>. Người giữ quỹ, trưởng phòng được ghi sổ quỹ của phòng mình; người trong phòng xem được.</li>
+<li><b>Nhập quỹ</b>: ghi ngày, số tiền, nội dung (ví dụ: Công ty cấp quỹ phòng tháng 12), người nộp.</li>
+<li><b>Đề xuất đã duyệt chờ chi</b>: các đề xuất ứng lương, tạm ứng, thanh toán đã duyệt hiện ở đây. Bấm <b>Chi</b> khi đưa tiền; đề xuất chuyển sang <i>Đã chi</i>.</li>
+<li><b>Đang ứng, chưa trả quỹ</b>: mỗi người đang ứng có thanh đã trả / còn nợ. Khi người ứng trả lại, bấm <b>Thu hoàn ứng</b> (trả một phần hoặc trả đủ).</li>
+<li><b>Chi khác</b>: khoản chi không qua đề xuất (mua văn phòng phẩm…).</li></ol>
+<p>Thẻ quỹ hiện tồn quỹ, thanh thu và chi trong tháng; sổ thu chi có tồn đầu tháng, tồn sau từng dòng và tồn cuối tháng. Chọn tháng bằng mũi tên ‹ ›.</p>
+<p class="note">Ứng lương là xuất quỹ: <b>lương vẫn nhận đủ</b>, không trừ vào lương. Người ứng dùng lương của mình trả lại quỹ.</p>` },
 
   { id: 'kt-duyet-chi', title: 'Duyệt chi, xuất bảng lương và danh sách chuyển khoản', roles: ['kt', 'gd'], shot: 'duyet-chi', html: `
 <ol><li>Sau hạn xác nhận và đã trả lời hết kiến nghị, <b>chỉ Giám đốc</b> bấm <b>Duyệt chi lương</b> (Kế toán lập, Giám đốc duyệt: tách người lập với người duyệt). Còn kiến nghị chờ xử lý thì phần mềm chưa cho duyệt.</li>

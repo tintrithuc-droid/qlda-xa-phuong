@@ -154,6 +154,20 @@ public static class Upgrades
             }
         }
 
+        // Bản 1.10.44: đề xuất tiền (tạm ứng, ứng lương, thanh toán) duyệt trước tháng 12/2026 đã chi, quyết toán ngoài phần mềm (e-work, lương T11) -> đánh dấu đã chi để không hiện "Chờ chi" ở Sổ quỹ; không ghi dòng sổ
+        {
+            const string key = "upgrade:1.10.44-de-xuat-cu-da-chi";
+            if (!db.Settings.Any(x => x.Key == key))
+            {
+                var cut = VnTime.ToUtc(new DateTime(2026, 12, 1));
+                var types = QldaTtts.Web.Controllers.QuyController.MoneyTypes;
+                foreach (var r in db.Requests.Where(r => r.Status == "Đã duyệt" && r.PaidAt == null && types.Contains(r.Type) && (r.DecidedAt ?? r.CreatedAt) < cut).ToList())
+                { r.PaidAt = r.DecidedAt ?? r.CreatedAt; r.PaidByName = "Đã chi trước khi có sổ quỹ"; r.UpdatedAt = DateTime.UtcNow; r.UpdatedBy = "he-thong"; }
+                db.Settings.Add(new AppSetting { Key = key, Value = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
+                db.SaveChanges();
+            }
+        }
+
         // Bản 1.10.44 (anh Trí chọn 24/12/2026): điểm sản phẩm KPI = 70% chất lượng + 30% khối lượng, từ KPI tháng 12/2026; chỉ đơn vị đã chuyển từ e-work
         {
             const string key = "upgrade:1.10.44-kpi-khoi-luong";

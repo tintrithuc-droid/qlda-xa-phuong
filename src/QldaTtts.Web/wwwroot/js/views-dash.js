@@ -186,7 +186,7 @@ VIEWS['trang-chu']=()=>{
   const tiles=`<div class="card hm-card db-tilecard"><div class="hm-ch"><h2>Lối tắt</h2></div>${homeTiles()}</div>`;
   return `<div class="hm db">${homeHead()}${hero}
     <div class="db-stats">${dbKpi(d)}${dbStreak(d)}${dbProducts(d)}</div>
-    <div class="hm-grid"><div class="hm-main">${dbWeek(d)}${mgr}${homeMsgs()}</div>
+    <div class="hm-grid"><div class="hm-main">${typeof dbWhere==='function'?dbWhere():''}${dbWeek(d)}${mgr}${homeMsgs()}</div>
       <div class="hm-side">${team}${dbApprove(d)}${dbFame(d)}${homeProj()}${tiles}</div></div></div>`;
 };
 

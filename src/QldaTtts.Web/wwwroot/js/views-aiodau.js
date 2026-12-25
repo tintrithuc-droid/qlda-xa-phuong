@@ -51,3 +51,16 @@ VIEWS['ai-o-dau']=()=>{
 };
 ACT['aod-go']=d=>{ S.f.aod=d; render(); };
 ACT['aod-full']=()=>{ S.tab.dd='hom-nay'; S.f.tdd=aodDay(); goRoute('diem-danh'); };
+/* Bản 1.10.47 (anh Trí 25/12): "Ai ở đâu" đặt ngay trên trang Hôm nay để nhìn là biết tức thời */
+function dbWhere(){
+  if(!VP.st || !((VP.st.settings&&VP.st.settings.todayPublic)||vpCanAttAll())) return '';
+  const today=VP.st.today||TODAY; VP.td=VP.td||{}; const b=vpFetch(VP.td, today, '/api/vp/today?date='+today);
+  const head=`<div class="hm-ch"><h2>Ai ở đâu hôm nay</h2><a class="small" href="#ai-o-dau">Cả tuần ›</a></div>`;
+  if(b===null) return `<div class="card db-card db-aod">${head}<div class="empty">Đang tải…</div></div>`;
+  if(b.error) return '';
+  if(!b.workday && !b.rows.some(r=>r.inAt)) return `<div class="card db-card db-aod">${head}<div class="small muted">Hôm nay là ngày nghỉ${b.dayName?' ('+esc(b.dayName)+')':''}.</div></div>`;
+  const rows=b.rows.map(r=>({r, w:aodWhere(r,today,today)}));
+  const gs=AOD_G.filter(([k],i)=>AOD_G.findIndex(g=>g[1]===AOD_G[i][1])===i).map(([k,l])=>{ const ks=AOD_G.filter(g=>g[1]===l).map(g=>g[0]); return {k,l,xs:rows.filter(x=>ks.includes(x.w.k))}; }).filter(g=>g.xs.length);
+  const nm=({r,w})=>`<span class="db-aod-n" title="${esc(vpDeptName(r.departmentId))}"><span class="av" aria-hidden="true">${esc(initials(r.name))}</span><span><b>${esc(r.name)}</b>${w.at?`<i>${w.k==='ct'?'📍 ':''}${esc(w.at)}</i>`:''}</span></span>`;
+  return `<div class="card db-card db-aod">${head}${gs.map(g=>`<div class="db-aod-r"><span class="aod-t ${g.k}">${esc(g.l)} <b>${g.xs.length}</b></span><div class="db-aod-ns">${g.xs.map(nm).join('')}</div></div>`).join('')}</div>`;
+}

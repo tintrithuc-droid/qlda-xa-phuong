@@ -1,4 +1,4 @@
-// Nội dung Hướng dẫn sử dụng e-work Tri Thức (bản 1.10.44: Sổ quỹ, ứng lương không trừ lương, KPI có khối lượng; bản 1.10.43: trang Hôm nay trực quan; phần Dự án, quyền không xóa, Nhận nhiệm vụ, KPI và bảng lương tự chốt, Công việc theo kết quả sản phẩm, người cùng phụ trách phòng) theo vai trò.
+// Nội dung Hướng dẫn sử dụng e-work Tri Thức (bản 1.10.46: nhận nhiệm vụ ngoài công ty cần đề xuất đã duyệt, chốt sổ quỹ; bản 1.10.44: Sổ quỹ, ứng lương không trừ lương, KPI có khối lượng; bản 1.10.43: trang Hôm nay trực quan; phần Dự án, quyền không xóa, Nhận nhiệm vụ, KPI và bảng lương tự chốt, Công việc theo kết quả sản phẩm, người cùng phụ trách phòng) theo vai trò.
 // Mỗi chương: id, title, roles (nv: Nhân viên, tp: Trưởng phòng, kt: Kế toán, gd: Ban giám đốc, qt: Quản trị), html, shot (ảnh trong shots/, có thể thiếu).
 // Chương chung cho mọi người đặt roles: ALL.
 const ALL = ['nv', 'tp', 'kt', 'gd', 'qt'];
@@ -67,7 +67,8 @@ exports.CHAPTERS = [
   { id: 'diem-danh', title: 'Nhận nhiệm vụ hằng ngày', roles: ALL, shot: 'nhan-nhiem-vu', shots: ['diem-danh'], html: `
 <p>"Nhận nhiệm vụ" thay cho điểm danh: <b>mỗi ngày làm việc bấm một lần</b>, khi bắt đầu làm việc. Không cần định vị, không cần phiếu duyệt, không bấm khi ra về.</p>
 <ol><li>Cách nhanh nhất: ở trang <b>Hôm nay</b>, chạm một trong bốn ô nơi làm việc là nhận xong. Hoặc vào <b>Văn phòng → Nhận nhiệm vụ</b>.</li>
-<li>Chọn hôm nay làm việc ở đâu: <i>Ở công ty</i>, <i>Làm việc online</i>, <i>Đi công tác</i> hoặc <i>Khác</i>. Chọn <i>Khác</i> thì bắt buộc ghi nội dung công việc hôm nay (ví dụ: họp với chủ đầu tư tại UBND xã).</li>
+<li>Chọn hôm nay làm việc ở đâu: <i>Ở công ty</i>, <i>Làm việc online</i>, <i>Đi công tác</i> hoặc <i>Khác</i>. <b>Làm việc ngoài công ty phải có đề xuất đã duyệt cho hôm đó</b>: <i>Làm việc online</i> cần đề xuất <b>Làm việc online</b> (hoặc đăng ký <b>Làm việc</b>) đã duyệt; <i>Đi công tác</i> cần đề xuất <b>Công tác</b> đã duyệt hoặc có tên trong lịch công tác; <i>Khác</i> cần đề xuất <b>Làm việc</b> hoặc <b>Khác</b> đã duyệt và ghi nội dung công việc. Chưa có thì nút hiện mờ "Cần đề xuất đã duyệt": chạm vào để gửi đề xuất, được duyệt rồi chọn lại; đang ở công ty thì chọn <i>Ở công ty</i>.</li>
+<li>Gửi đề xuất từ hôm trước để sáng được duyệt kịp. Đề xuất gửi trước giờ vào làm mà duyệt muộn thì không bị tính đi muộn. Đề xuất <b>Công tác</b> duyệt sau khi bạn đã nhận "Ở công ty" thì ngày đó tự đổi thành <i>Công tác</i>; ngày công tác đã qua mà chưa nhận nhiệm vụ cũng tự ghi công tác.</li>
 <li>Bấm <b>Nhận nhiệm vụ</b>. Màn hình hiện giờ nhận, nơi làm; đi muộn thì hiện số phút muộn.</li></ol>
 <p>Công ty quản lý công việc theo <b>kết quả sản phẩm</b> nên không phải chọn việc làm trong ngày hay ghi kết quả cuối ngày: việc nào xong thì nộp sản phẩm ở mục <i>Công việc</i>.</p>
 <table><tr><th>Trường hợp</th><th>Cách tính</th></tr>
@@ -92,7 +93,7 @@ exports.CHAPTERS = [
 <tr><td>Nghỉ việc riêng có lương</td><td>Kết hôn 3 ngày, con kết hôn 1 ngày, bố mẹ (hai bên), vợ hoặc chồng, con mất 3 ngày (Điều 115 Bộ luật Lao động). Không trừ phép.</td></tr>
 <tr><td>Nghỉ không lương</td><td>Không tính lương ngày đó, không tính vắng không phép.</td></tr>
 <tr><td>Nghỉ ốm, thai sản (BHXH)</td><td>Công ty không trả lương ngày đó; bảo hiểm xã hội chi trả theo chứng từ.</td></tr>
-<tr><td>Làm việc online, Công tác</td><td>Không bắt buộc: chỉ cần chọn khi nhận nhiệm vụ. Lập phiếu khi cả ngày không vào được phần mềm hoặc cần công tác phí. Công tác phí theo mức Công ty đặt (nếu bật).</td></tr>
+<tr><td>Làm việc online, Công tác</td><td><b>Bắt buộc</b> trước khi nhận nhiệm vụ ngoài công ty (từ bản 1.10.46). Trưởng phòng duyệt chuyên viên; Giám đốc duyệt trưởng phòng. Công tác phí theo mức Công ty đặt (nếu bật).</td></tr>
 <tr><td>Tăng ca (phiếu xác nhận)</td><td>Lập <b>sau khi đã làm thêm</b>: chọn loại (bình thường tối đa 3 giờ/ngày; theo yêu cầu gấp tối đa 4 giờ/ngày), ngày, số giờ đã làm, nội dung, và chọn <b>Tăng ca cho công việc</b> (việc bạn làm chính hoặc phối hợp; số giờ tăng ca hiện trong chi tiết công việc). Không lập cho ngày chưa tới. Trưởng bộ phận hoặc Giám đốc duyệt. Phiếu duyệt trong tháng nào tính vào lương tháng đó. Tiền = số giờ × (lương chính + phụ cấp) ÷ công chuẩn ÷ 8 × hệ số theo loại ngày, đặt trong <b>Lương → Thiết lập</b> (Công ty đang trả như e-work: làm thêm ngày nghỉ 150%).</td></tr>
 <tr><td>Đi muộn; Quên nhận nhiệm vụ</td><td>Được duyệt thì không tính đi muộn hoặc nghỉ không phép.</td></tr>
 <tr><td>Xăng xe</td><td>Kế toán hoặc Ban giám đốc chọn có đưa vào lương tháng hay không.</td></tr>
@@ -235,6 +236,12 @@ exports.CHAPTERS = [
 <li>Ngày nghỉ không phép (không nhận nhiệm vụ, không có phiếu nghỉ) trừ lương ngày đó.</li>
 <li>Công tác phí theo mức trong Thiết lập (bật hoặc tắt). Tạm ứng, xăng xe theo lựa chọn từng đề xuất.</li></ul>` },
 
+  { id: 'ai-o-dau', title: 'Ai ở đâu: lịch làm việc của mọi người', roles: ['nv', 'tp', 'kt', 'gd'], html: `
+<p>Mục <b>Văn phòng → Ai ở đâu</b> cho mọi người thấy hôm nay ai ở công ty, ai làm việc online, ai <b>đi công tác ở đâu</b> (theo đề xuất công tác và lịch công tác), ai nghỉ, ai chưa nhận nhiệm vụ. Dùng để điều phối, hẹn phối hợp.</p>
+<ul><li><b>Trong ngày</b>: chia nhóm theo nơi làm; mỗi người có phòng, giờ nhận, nơi công tác, việc hôm nay. Dùng mũi tên ‹ › hoặc chọn ngày để xem ngày khác.</li>
+<li><b>Cả tuần</b>: bảng từng người × 7 ngày. Ngày tới lấy theo đề xuất công tác, online, nghỉ (cả đề xuất đang chờ duyệt, có ghi "chờ duyệt") và lịch công tác; ngày đã qua theo lượt nhận nhiệm vụ.</li>
+<li>Đi muộn, kết quả, loại nghỉ chỉ người quản lý thấy (trưởng phòng thấy người trong phòng mình).</li></ul>` },
+
   { id: 'so-quy', title: 'Sổ quỹ: nhập quỹ, chi theo đề xuất, hoàn ứng', roles: ['tp', 'kt', 'gd'], shot: 'so-quy', html: `
 <p>Mục <b>Văn phòng → Sổ quỹ</b> theo dõi tiền của <b>Quỹ công ty</b> và quỹ của từng phòng. Nguyên tắc: <b>nhập quỹ trước rồi mới chi</b>; chi quá số tồn thì phần mềm không cho ghi.</p>
 <ol><li><b>Lập quỹ</b> (Kế toán, Giám đốc): ghi tên quỹ, chọn phòng (trống = quỹ công ty) và <b>người giữ quỹ</b>. Người giữ quỹ, trưởng phòng được ghi sổ quỹ của phòng mình; người trong phòng xem được.</li>
@@ -243,6 +250,9 @@ exports.CHAPTERS = [
 <li><b>Đang ứng, chưa trả quỹ</b>: mỗi người đang ứng có thanh đã trả / còn nợ. Khi người ứng trả lại, bấm <b>Thu hoàn ứng</b> (trả một phần hoặc trả đủ).</li>
 <li><b>Chi khác</b>: khoản chi không qua đề xuất (mua văn phòng phẩm…).</li></ol>
 <p>Thẻ quỹ hiện tồn quỹ, thanh thu và chi trong tháng; sổ thu chi có tồn đầu tháng, tồn sau từng dòng và tồn cuối tháng. Chọn tháng bằng mũi tên ‹ ›.</p>
+<p><b>Ai làm gì</b>: người đề nghị gửi đề xuất (tạm ứng, ứng lương, thanh toán) → trưởng phòng duyệt (đề xuất của trưởng phòng do Giám đốc duyệt) → <b>người giữ quỹ</b> bấm <b>Chi</b> khi đưa tiền. Người giữ quỹ ghi <b>Nhập quỹ</b> khi nhận tiền (ghi người nộp). Kế toán, Giám đốc xem được mọi quỹ.</p>
+<p><b>Xăng xe</b> trả qua phiếu lương: không nằm ở Chờ chi; nhãn <i>Trả qua lương</i>, phiếu lương chốt thì tự thành <i>Đã trả qua lương</i>.</p>
+<p><b>Chốt sổ khi bắt đầu dùng (làm một lần)</b>: (1) <b>Nhập quỹ</b> số tiền quỹ đang thực có hôm nay, nội dung "Tồn quỹ đầu kỳ". (2) Ở thẻ <b>Chờ chi</b>, tích chọn các khoản <b>đã đưa tiền rồi</b> → bấm <b>Đã chi trước (không ghi sổ)</b>: phần mềm ghi đã chi, không trừ quỹ lần nữa. (3) Khoản <b>chưa đưa tiền</b> để nguyên; khi đưa tiền bấm <b>Chi</b>.</p>
 <p class="note">Ứng lương là xuất quỹ: <b>lương vẫn nhận đủ</b>, không trừ vào lương. Người ứng dùng lương của mình trả lại quỹ.</p>` },
 
   { id: 'kt-duyet-chi', title: 'Duyệt chi, xuất bảng lương và danh sách chuyển khoản', roles: ['kt', 'gd'], shot: 'duyet-chi', html: `

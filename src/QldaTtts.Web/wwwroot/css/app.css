@@ -1180,3 +1180,23 @@ details.kpi-how>summary{cursor:pointer; color:var(--accent,inherit)}
   .quy-pi .btn{min-height:44px}
 }
 .db-mnav{display:flex;align-items:center;gap:6px;margin-right:8px}
+/* 1.10.46: chốt sổ quỹ, chọn nhiều khoản */
+.quy-bulk{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border-bottom:1px solid var(--line,#e5e7eb)}
+.quy-bulk label{display:flex;align-items:center;gap:6px;font-size:.9rem}
+.quy-pi .quy-ck{width:18px;height:18px;flex:0 0 auto}
+.quy-start{margin:0 0 12px;padding:12px 16px}
+.quy-start summary{cursor:pointer}
+.place-lock{opacity:.6;flex-direction:column!important;gap:2px!important}
+.place-why{display:block;font-size:.75rem;font-weight:400;line-height:1.3;margin-top:2px}
+/* 1.10.46: Ai ở đâu */
+.aod-sum{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.aod-t{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:999px;font-size:.82rem;font-weight:600;background:#eef2f7;color:#334155}
+.aod-t.cty{background:#e7f6ec;color:#166534}.aod-t.on{background:#e8f0fe;color:#1d4ed8}.aod-t.ct{background:#fff4e5;color:#b45309}
+.aod-t.kh{background:#f3e8ff;color:#6b21a8}.aod-t.nghi{background:#f1f5f9;color:#475569}.aod-t.chua,.aod-t.vang{background:#fdecec;color:#b91c1c}
+.aod-g{margin:0 0 12px;padding:12px 16px}.aod-h{font-size:1rem;margin:0 0 10px;display:flex;gap:8px;align-items:center}
+.aod-ps{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.aod-p{display:flex;gap:10px;align-items:flex-start;padding:8px;border:1px solid var(--line,#e5e7eb);border-radius:10px}
+.aod-pt{display:flex;flex-direction:column;gap:2px;min-width:0}.aod-at{font-size:.85rem;font-weight:600;color:#b45309}
+.aod-wk th.on,.aod-wk td.on{background:rgba(37,99,235,.06)}.aod-wk td{vertical-align:top;min-width:96px}
+.quy-pi:has(> .quy-ck){grid-template-columns:auto auto minmax(150px,.6fr) minmax(0,1.6fr) auto auto}
+@media (max-width:820px){ .quy-pi:has(> .quy-ck){grid-template-columns:auto auto minmax(0,1fr) auto} .quy-pi:has(> .quy-ck) .quy-amt{grid-column:3} }

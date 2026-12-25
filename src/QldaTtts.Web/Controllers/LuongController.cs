@@ -410,7 +410,14 @@ public class LuongController : ApiControllerBase
                 if (sl is null) { sl = new Payslip { Id = "pl-" + Guid.NewGuid().ToString("N")[..20], Month = month, EmployeeId = s.EmployeeId }; Db.Payslips.Add(sl); }
                 sl.Data = JsonSerializer.Serialize(s, Opts); sl.Net = s.Net; sl.LockedAt = DateTime.UtcNow; sl.LockedBy = by; sl.ConfirmedAt = s.NoAttendance ? DateTime.UtcNow : null; n++;
             }
-        else foreach (var sl in slips.Where(x => x.LockedAt != null)) { sl.LockedAt = null; sl.LockedBy = "Mở chốt: " + by; sl.Data = null; sl.Net = null; n++; } // dấu vết để tác vụ tự chốt không chốt lại
+        else
+        {
+            foreach (var sl in slips.Where(x => x.LockedAt != null)) { sl.LockedAt = null; sl.LockedBy = "Mở chốt: " + by; sl.Data = null; sl.Net = null; n++; } // dấu vết để tác vụ tự chốt không chốt lại
+            // Bản 1.10.46: mở chốt thì các khoản "Trả qua lương" tháng này trở lại chưa trả (chốt lại sẽ ghi lại)
+            var tag = $"Trả qua lương T{month[5..]}/{month[..4]}";
+            foreach (var r in await Db.Requests.Where(r => r.PaidByName == tag).ToListAsync()) { r.PaidAt = null; r.PaidByName = null; }
+        }
+        if (lck) { await Db.SaveChangesAsync(); await QuyController.MarkPaidByPayroll(Db, month); }
         return n;
     }
 

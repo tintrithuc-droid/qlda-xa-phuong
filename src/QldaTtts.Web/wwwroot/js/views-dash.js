@@ -45,7 +45,7 @@ function dbHero(d){
   if(vpNeedIn()){
     const b=[['office','office','Ở công ty'],['online','online','Làm việc online'],['congtac','trip','Đi công tác'],['khac','pen','Khác…']];
     return `<div class="db-hero in"><div class="db-hk">Bước tiếp theo · trước ${esc(VP.st.settings.checkIn)}</div><h2>Chạm nơi làm việc hôm nay để ${esc(w)}</h2>
-      <div class="db-places">${b.map(([k,i,l])=>`<button class="db-place" data-act="${k==='khac'?'db-khac':'vp-quick'}" data-id="${k}">${dbIc(i,30)}<span>${esc(l)}</span></button>`).join('')}</div></div>`;
+      <div class="db-places">${b.map(([k,i,l])=>vpPlaceBtn(k,l,'db-place',`${dbIc(i,30)}<span>${esc(l)}</span>`)||`<button class="db-place" data-act="${k==='khac'?'db-khac':'vp-quick'}" data-id="${k}">${dbIc(i,30)}<span>${esc(l)}</span></button>`).join('')}</div></div>`;
   }
   const qp=vpQuickPay(); if(qp) return qp;
   if(!d||d.error) return '';

@@ -24,7 +24,7 @@ Object.assign(ICON,{
 });
 /* [biểu tượng, tông màu]: cùng nhóm việc cùng tông, dùng chung cho menu, đầu trang, ô tìm */
 const MOI_IC={'trang-chu':['home',1],'van-phong':['tick',3],'de-xuat':['send',2],'lich-hop':['cal',4],'cong-viec':['kanban',1],'nhac-nho':['alarm',2],'thong-bao':['horn',6],'diem-danh':['sheet',5],
-  quy:['safe',3],kpi:['target',4],luong:['cash',3],'nhan-su':['team',1],'ho-so':['idcard',5],'tong-quan':['chart',1],'trinh-duyet':['stamp',4],'canh-bao':['warn',2],'du-an':['proj',1],'danh-muc-don-vi':['building',5],von:['wallet',3],
+  quy:['safe',3],'ai-o-dau':['team',2],kpi:['target',4],luong:['cash',3],'nhan-su':['team',1],'ho-so':['idcard',5],'tong-quan':['chart',1],'trinh-duyet':['stamp',4],'canh-bao':['warn',2],'du-an':['proj',1],'danh-muc-don-vi':['building',5],von:['wallet',3],
   'cb-goi-thau':['layers',1],'cb-thanh-toan':['bill',3],'goi-thau':['doc',1],'tv-thanh-toan':['bill',5],'tien-do':['gantt',4],'nhat-ky':['book',2],'khoi-luong':['ruler',5],'nghiem-thu':['tick',3],'thanh-toan':['coin',3],'quyet-toan':['seal',4],
   gpmb:['map',2],'mo-hinh':['cube',1],'bao-cao':['chart',5],'quan-tri':['gear',1],'hien-truong':['phone',5],'huong-dan':['help',1],'doi-chieu':['list',5],'ework-cu':['book',5]};
 const moiOn=()=>document.documentElement.dataset.style==='tech';

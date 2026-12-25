@@ -90,7 +90,7 @@ function homeTeam(){
       `<div class="hm-team"><div class="hm-ring" style="--p:${pct}"><b>${has.length}</b><span>/${rows.length}</span></div>
         <div class="hm-tstat"><div><b>${has.length}</b> đã ${esc(W)}</div><div><b>${lv.length}</b> nghỉ, vắng có phiếu</div><div class="${miss.length?'bad':''}"><b>${miss.length}</b> chưa ${esc(W)}</div>${late.length?`<div class="warn"><b>${late.length}</b> đi muộn</div>`:''}</div></div>
         ${miss.length?`<div class="small" style="margin-top:8px"><span class="muted">Chưa ${esc(W)}:</span> ${miss.slice(0,6).map(r=>esc(r.name)).join(', ')}${miss.length>6?` và ${miss.length-6} người khác`:''}</div>`:''}`; }
-  return `<div class="card hm-card"><div class="hm-ch"><h2>${VP.st.perms.att?'Công ty hôm nay':'Phòng hôm nay'}</h2><a class="small" href="#diem-danh">Ai ở đâu ›</a></div>${body}
+  return `<div class="card hm-card"><div class="hm-ch"><h2>${VP.st.perms.att?'Công ty hôm nay':'Phòng hôm nay'}</h2><a class="small" href="#ai-o-dau">Ai ở đâu ›</a></div>${body}
     ${pend?`<a class="hm-row warn" href="#de-xuat" style="margin-top:10px"><span class="hm-ri">${homeIc('stamp',18)}</span><span class="hm-rt"><span class="hm-rk">Chờ bạn duyệt</span><span class="hm-rx">${pend} đề xuất</span></span><span class="hm-go" aria-hidden="true">›</span></a>`:''}</div>`;
 }
 

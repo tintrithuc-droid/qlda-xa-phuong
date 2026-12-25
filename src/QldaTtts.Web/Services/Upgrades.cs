@@ -154,6 +154,27 @@ public static class Upgrades
             }
         }
 
+        // Bản 1.10.46 (anh Trí 25/12/2026): nhận nhiệm vụ ngoài công ty phải có đề xuất đã duyệt; xăng xe đã trả qua lương
+        {
+            const string key = "upgrade:1.10.46-noi-lam-va-xang-xe";
+            if (!db.Settings.Any(x => x.Key == key))
+            {
+                if (db.Employees.Any(e => e.EworkId != null))
+                {
+                    var vs = VpSettings.Load(db);
+                    if (vs.InOnly && (!vs.PlaceNeedsRequest || !vs.TodayPublic)) { vs.PlaceNeedsRequest = true; vs.TodayPublic = true; VpSettings.Save(db, vs, "he-thong"); }
+                    // xăng xe các tháng tính lương trên e-work cũ (đến T10/2026) đã trả qua bảng lương e-work
+                    var cut = VnTime.ToUtc(new DateTime(2026, 11, 1));
+                    foreach (var r in db.Requests.Where(r => r.Type == "Xăng xe" && r.Status == "Đã duyệt" && r.PaidAt == null && (r.FromAt ?? r.CreatedAt) < cut).ToList())
+                    { r.PaidAt = r.DecidedAt ?? r.CreatedAt; r.PaidByName = "Đã trả qua lương e-work cũ"; r.UpdatedAt = DateTime.UtcNow; r.UpdatedBy = "he-thong"; }
+                    db.SaveChanges();
+                    QldaTtts.Web.Controllers.QuyController.MarkPaidByPayroll(db).GetAwaiter().GetResult();
+                }
+                db.Settings.Add(new AppSetting { Key = key, Value = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
+                db.SaveChanges();
+            }
+        }
+
         // Bản 1.10.44: đề xuất tiền (tạm ứng, ứng lương, thanh toán) duyệt trước tháng 12/2026 đã chi, quyết toán ngoài phần mềm (e-work, lương T11) -> đánh dấu đã chi để không hiện "Chờ chi" ở Sổ quỹ; không ghi dòng sổ
         {
             const string key = "upgrade:1.10.44-de-xuat-cu-da-chi";

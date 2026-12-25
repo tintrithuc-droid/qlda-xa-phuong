@@ -41,9 +41,14 @@ VIEWS['quy']=()=>{
   const tabs=[['cho','Chờ chi',pend.length],['so','Sổ thu chi',0],['ung','Đang ứng, chưa trả',debts.length]];
   const t=tabs.some(x=>x[0]===S.tab.quy)? S.tab.quy : pend.length?'cho':'so';
   let body='';
-  if(t==='cho') body=pend.length? `<div class="card quy-list">${pend.map(p=>`<div class="quy-pi">${quyAv(p.name)}
-      <div class="quy-w"><b>${esc(p.name||'')}</b><span class="quy-t ${p.type==='Thanh toán'?'pay':'adv'}">${esc(p.type)}</span></div>
-      <div class="quy-d">${esc(p.title||p.reason||'')}<div class="small muted">${esc(p.code)} · ${esc(p.approverName||'')} duyệt ${fmtDate(p.decidedAt)}</div></div>
+  const selIds=VP.quySel||(VP.quySel=new Set());
+  const start=sel.canEdit&&pend.length? `<details class="card quy-start"${sel.balance<=0&&!sel.inMonth&&!sel.outMonth?' open':''}><summary><b>Chốt sổ: xử lý các khoản tồn</b> <span class="small muted">làm một lần khi bắt đầu dùng sổ quỹ</span></summary>
+      <ol class="small" style="margin:8px 0 4px 18px;padding:0;line-height:1.6"><li><b>Nhập quỹ</b> số tiền quỹ đang thực có hôm nay (theo sổ tay, Excel), nội dung "Tồn quỹ đầu kỳ".</li>
+      <li>Khoản nào <b>đã đưa tiền rồi</b> (đã trừ trong số tồn ở bước 1): tích chọn rồi bấm <b>Đã chi trước</b>. Phần mềm chỉ ghi nhận đã chi, không trừ quỹ lần nữa.</li>
+      <li>Khoản <b>chưa đưa tiền</b>: để nguyên. Khi đưa tiền thì bấm <b>Chi</b> ở dòng đó, quỹ tự trừ.</li></ol></details>` : '';
+  if(t==='cho') body=pend.length? start+`<div class="card quy-list">${sel.canEdit?`<div class="quy-bulk"><label><input type="checkbox" data-act="quy-all"${pend.every(p=>selIds.has(p.id))?' checked':''}> Chọn tất cả</label><span class="grow"></span>${selIds.size?`<span class="small">Đã chọn ${[...selIds].filter(i=>pend.some(p=>p.id===i)).length} khoản · ${qVnd(sum(pend.filter(p=>selIds.has(p.id)),p=>N(p.amount)))}</span><button class="btn" data-act="quy-pre">Đã chi trước (không ghi sổ)</button>`:''}</div>`:''}${pend.map(p=>`<div class="quy-pi">${sel.canEdit?`<input type="checkbox" class="quy-ck" data-act="quy-ck" data-id="${esc(p.id)}"${selIds.has(p.id)?' checked':''} aria-label="Chọn ${esc(p.code)}">`:''}${quyAv(p.name)}
+      <div class="quy-w"><b>${esc(p.name||'')}</b><span class="quy-t ${p.type==='Thanh toán'||p.type==='Xăng xe'?'pay':'adv'}">${esc(p.type)}</span></div>
+      <div class="quy-d">${esc(p.title||p.reason||'')}<div class="small muted">${esc(p.code)} · ngày ${fmtDate(p.date)} · ${esc(p.approverName||'')} duyệt ${fmtDate(p.decidedAt)}</div></div>
       <b class="quy-amt">${qVnd(p.amount)}</b>${sel.canEdit?`<button class="btn primary" data-act="quy-pay" data-id="${esc(p.id)}" aria-label="Chi ${esc(p.code)}">Chi</button>`:''}</div>`).join('')}
       <div class="quy-sum"><span>Tổng chờ chi</span><b>${qVnd(sum(pend,p=>N(p.amount)))}</b></div></div>` : emptyBox('Không có đề xuất nào chờ chi.');
   else if(t==='ung') body=debts.length? `<div class="card quy-list">${debts.map(x=>`<div class="quy-pi">${quyAv(x.name)}
@@ -85,8 +90,17 @@ function quyFundForm(f){ const d=VP.quy[quyKey()]||{};
       {key:'keeperUserId',label:'Người giữ quỹ',type:'select',full:true,options:()=>[['','— Chưa chọn —'],...(d.people||[]).map(x=>[x.id,x.name])],hint:'Người giữ quỹ được nhập quỹ, chi, thu hoàn ứng.'},
       ...(f?[{key:'closed',label:'Đóng quỹ (không ghi thêm)',type:'select',options:[['','Đang dùng'],['1','Đóng quỹ']]}]:[])],
     onSave:async v=>{ const id=f?f.id:'quy-'+Math.random().toString(36).slice(2,12); await api('PUT','/api/vp/quy/'+id,{name:v.name, departmentId:v.departmentId||null, keeperUserId:v.keeperUserId||null, closed:v.closed==='1'}); S.f.quyf=id; quyReset(); toast('Đã lưu quỹ'); render(); }}); }
+ACT['quy-ck']=(id,el)=>{ const S2=VP.quySel||(VP.quySel=new Set()); if(el&&el.checked) S2.add(id); else S2.delete(id); render(); };
+ACT['quy-all']=(_,el)=>{ const d=VP.quy[quyKey()], f=quyFund(); if(!d||!f) return; const S2=VP.quySel||(VP.quySel=new Set()); const ids=d.pending.filter(p=>p.funds.includes(f.id)).map(p=>p.id);
+  if(el&&el.checked) ids.forEach(i=>S2.add(i)); else ids.forEach(i=>S2.delete(i)); render(); };
+ACT['quy-pre']=async()=>{ const d=VP.quy[quyKey()], f=quyFund(); if(!d||!f) return; const ps=d.pending.filter(p=>p.funds.includes(f.id)&&VP.quySel.has(p.id)); if(!ps.length) return;
+  if(!await confirmBox(`Ghi nhận ${ps.length} khoản (${qVnd(sum(ps,p=>N(p.amount)))}) đã chi trước đây, không trừ quỹ lần nữa? Chỉ chọn khoản đã thực sự đưa tiền.`)) return;
+  try{ const r=await api('POST',`/api/vp/quy/${encodeURIComponent(f.id)}/da-chi-truoc`,{ids:ps.map(p=>p.id)}); VP.quySel=new Set(); quyReset(); VP.reqs={}; toast(`Đã ghi ${r.n} khoản đã chi trước`); render(); }catch(e){ toast(errText(e),'err'); } };
 ACT['quy-new']=()=>quyFundForm(null);
 ACT['quy-edit']=id=>{ const d=VP.quy[quyKey()]; quyFundForm(d.funds.find(f=>f.id===id)); };
 
 /* Đề xuất có tiền: hiện "Đã chi" / "Chờ chi" ở danh sách đề xuất */
-function quyReqTag(r){ if(!r||r.status!=='Đã duyệt'||!['Tạm ứng','Ứng lương','Thanh toán'].includes(r.type)) return ''; return r.paidAt? pill('Đã chi','ok') : pill('Chờ chi','warn'); }
+function quyReqTag(r){ if(!r||r.status!=='Đã duyệt'||!['Tạm ứng','Ứng lương','Thanh toán','Xăng xe'].includes(r.type)) return '';
+  if(r.paidAt) return /^(Trả qua lương|Đã trả qua lương)/.test(r.paidByName||'')? pill('Đã trả qua lương','ok') : pill('Đã chi','ok');
+  if((r.type==='Xăng xe'&&r.payroll!==false)||(r.type==='Tạm ứng'&&r.payroll===true)) return pill('Trả qua lương','');
+  return pill('Chờ chi','warn'); }

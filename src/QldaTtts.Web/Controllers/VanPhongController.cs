@@ -72,15 +72,23 @@ public class VanPhongController : ApiControllerBase
         var onl = dreq.FirstOrDefault(x => x.Type == "Làm việc online" && x.Status == "Đã duyệt" && AllDay(x));
         var trip = dreq.FirstOrDefault(x => x.Type == "Công tác" && (VnTime.Covers(x, today, true, s) || VnTime.Covers(x, today, false, s)));
         var leaveAll = dreq.FirstOrDefault(x => VpCalc.LeaveTypes.Contains(x.Type) && x.Status == "Đã duyệt" && AllDay(x));
+        // Bản 1.10.46: nơi nhận nhiệm vụ nào được chọn hôm nay (cần đề xuất đã duyệt)
+        object? gate = null;
+        if (me is not null && s.InOnly && s.PlaceNeedsRequest && att?.InAt is null)
+        {
+            async Task<object> G(string pl) { var (rq, msg) = await PlaceBasis(me.Id, today, pl, s); return new { ok = msg is null, code = rq?.Code, msg }; }
+            gate = new { online = await G("Làm việc online"), congtac = await G("Công tác"), khac = await G("Khác") };
+        }
         var greet = di.Value > 0 ? s.GreetWork : (di.Kind == "holiday" && di.Name is { } hn ? hn + ". " : "") + s.GreetOff;
         return Ok(new
         {
             day = new { value = di.Value, kind = di.Kind, name = di.Name, greeting = greet, canCheck = di.Value > 0 || att?.InAt != null,
+                placeGate = gate,
                 online = onl is null ? null : new { onl.Code }, trip = trip is null ? null : new { trip.Code, trip.Status, trip.Place }, leave = leaveAll is null ? null : new { leaveAll.Code, leaveAll.Type } },
             payConfirm = me is null ? null : await LuongController.PendingConfirm(Db, me.Id),
             payFeedback = Uc.Can("luong", true) ? await Db.Payslips.CountAsync(x => x.FeedbackStatus == "Chờ xử lý") : 0,
             me = me is null ? null : Public(me), today = today.ToString("yyyy-MM-dd"), now = VnTime.Now.ToString("yyyy-MM-ddTHH:mm:ss"), attendance = att,
-            settings = new { s.CheckIn, s.CheckOut, s.InOnly, s.DailyTasks, s.Word, s.RemindAt, s.OutsideTripOnly, s.MorningStart, s.MorningEnd, s.AfternoonStart, s.AfternoonEnd, s.HoursPerDay, s.LeavePerYear, s.Saturday, s.SaturdayAnchor, s.AllowOutside,
+            settings = new { s.TodayPublic, s.PlaceNeedsRequest, s.CheckIn, s.CheckOut, s.InOnly, s.DailyTasks, s.Word, s.RemindAt, s.OutsideTripOnly, s.MorningStart, s.MorningEnd, s.AfternoonStart, s.AfternoonEnd, s.HoursPerDay, s.LeavePerYear, s.Saturday, s.SaturdayAnchor, s.AllowOutside,
                 places = s.Places.Select(p => new { p.Name, p.Lat, p.Lng, p.Radius }), holidays = s.EffectiveHolidays(new[] { year - 1, year, year + 1 }), s.Workdays, s.AutoLegal, ipCount = s.Ips.Count, syncOn = s.SyncKeyHash != null, s.SyncFrom },
             leave = new { year, total = me is null ? s.LeavePerYear : VnTime.LeaveEntitlement(me, s, year), used, left = (me is null ? s.LeavePerYear : VnTime.LeaveEntitlement(me, s, year)) - used },
             perms = new { hr = Uc.Can("nhan-su"), hrEdit = Uc.Can("nhan-su", true), att = Uc.Can("diem-danh"), attEdit = Uc.Can("diem-danh", true),
@@ -274,6 +282,29 @@ public class VanPhongController : ApiControllerBase
             .Where(x => (x.ToAt ?? x.FromAt) >= t).ToList();
     }
 
+    /// <summary>Bản 1.10.46: căn cứ để nhận nhiệm vụ ngoài công ty: đề xuất đã duyệt phủ hôm nay (online: "Làm việc online"; công tác: "Công tác" hoặc lịch công tác có tên;
+    /// khác: "Làm việc" hoặc "Khác"). Trả (đề xuất, null) khi được; (null, lời báo) khi chưa được.</summary>
+    private async Task<(Request?, string?)> PlaceBasis(string empId, DateOnly d, string place, VpSettings s)
+    {
+        // "Làm việc" (đăng ký làm việc ngoài công ty dài hạn, nạp từ e-work) dùng được cho mọi nơi ngoài công ty
+        string[] types = place switch { "Làm việc online" => new[] { "Làm việc online", "Làm việc" }, "Công tác" => new[] { "Công tác", "Làm việc" }, _ => new[] { "Làm việc", "Khác", "Công tác", "Làm việc online" } };
+        var f = VnTime.ToUtc(d.AddDays(1).ToDateTime(TimeOnly.MinValue)); var t = VnTime.ToUtc(d.ToDateTime(TimeOnly.MinValue));
+        var reqs = (await Db.Requests.AsNoTracking().Where(x => x.EmployeeId == empId && types.Contains(x.Type) && x.Status != "Từ chối" && x.Status != "Đã hủy").ToListAsync())
+            .Where(x => (x.FromAt ?? x.CreatedAt) < f && (x.ToAt ?? x.FromAt ?? x.CreatedAt) >= t.AddDays(-1))
+            .Where(x => x.FromAt is null || VnTime.Covers(x, d, true, s) || VnTime.Covers(x, d, false, s)).ToList();
+        var ok = reqs.Where(x => x.Status == "Đã duyệt").OrderByDescending(x => x.DecidedAt).FirstOrDefault();
+        if (ok is not null) return (ok, null);
+        if (place == "Công tác")
+        {
+            var mts = await Db.Meetings.AsNoTracking().Where(m => m.Kind == "Công tác" && m.AttendeeIds != null && m.AttendeeIds.Contains(empId) && m.StartAt < f).ToListAsync();
+            if (mts.Any(m => (m.EndAt ?? m.StartAt) >= t && ("," + m.AttendeeIds + ",").Replace(" ", "").Contains("," + empId + ","))) return (null, null);
+        }
+        var label = place switch { "Làm việc online" => "làm việc online", "Công tác" => "công tác", _ => "làm việc (ngoài công ty)" };
+        var wait = reqs.FirstOrDefault(x => x.Status is "Chờ duyệt" or "Chờ kiểm tra");
+        if (wait is not null) return (null, $"Đề xuất {label} {wait.Code} đang chờ duyệt. Được duyệt rồi chọn lại; nếu đang ở công ty thì chọn \"Ở công ty\".");
+        return (null, $"Hôm nay bạn chưa có đề xuất {label} được duyệt. Gửi đề xuất ở mục Đề xuất, được duyệt rồi chọn lại; nếu đang ở công ty thì chọn \"Ở công ty\".");
+    }
+
     /// <summary>Bản 1.10.16: tính phút đi muộn của một lượt vào theo buổi phải làm (nghỉ sáng thì tính từ đầu ca chiều; công tác, online cả ngày thì không tính).</summary>
     private async Task<int> LateOf(Employee emp, DateOnly d, DateTime inUtc, VpSettings s)
     {
@@ -340,9 +371,13 @@ public class VanPhongController : ApiControllerBase
     {
         await Uc.LoadAsync(); if (Uc.User is null) return NotSignedIn();
         var me = await Me(); var s = VpSettings.Load(Db);
-        if (!Uc.Can("diem-danh") && (await ManagedDepts()).Count == 0) return Denied();
+        var full = Uc.Can("diem-danh") || (await ManagedDepts()).Count > 0;
+        if (!full && !s.TodayPublic) return Denied();
         var d = DateOnly.TryParse(date, out var dd) ? dd : DateOnly.FromDateTime(VnTime.Now);
-        var scope = await AttendanceScope(me);
+        var scope = full ? await AttendanceScope(me) : null;
+        // Bản 1.10.46: bảng công khai: mọi người thấy cả công ty; trưởng phòng ngoài phòng mình thấy như thành viên
+        if (s.TodayPublic) scope = null;
+        var mine = full && !Uc.Can("diem-danh") ? (await AttendanceScope(me)) : null;
         var offU = await StaffFilter.LockedUsers(Db);
         var emps = (await Db.Employees.AsNoTracking().Where(e => e.Attendance && (e.EndDate == null || e.EndDate >= d) && (e.StartDate == null || e.StartDate <= d)).OrderBy(e => e.Name).ToListAsync())
             .Where(e => (scope is null || scope.Contains(e.Id)) && StaffFilter.Working(e, offU, d)).ToList();
@@ -352,17 +387,25 @@ public class VanPhongController : ApiControllerBase
         var reqs = (await Db.Requests.AsNoTracking().Where(x => (x.Status == "Đã duyệt" || x.Status == "Chờ duyệt") && x.FromAt != null && x.FromAt < dU2).ToListAsync())
             .Where(x => ids.Contains(x.EmployeeId) && (x.ToAt ?? x.FromAt) >= dU && x.Type != "Tăng ca").ToList();
         var day = VnTime.Day(d, s);
+        // lịch công tác, làm việc trong ngày có tên người (để biết đi đâu)
+        var mts = (await Db.Meetings.AsNoTracking().Where(m => (m.Kind == "Công tác" || m.Kind == "Làm việc") && m.AttendeeIds != null && m.StartAt < dU2).ToListAsync())
+            .Where(m => (m.EndAt ?? m.StartAt) >= dU).ToList();
+        bool Sees(string empId) => Uc.Can("diem-danh") || (full && (mine?.Contains(empId) ?? true)) || empId == me?.Id;
+        static string Hm(DateTime? t) => t is { } v ? VnTime.ToVn(v).ToString("dd/MM HH:mm") : "";
         return Ok(new
         {
-            date = d, workday = day.Value > 0, dayName = day.Name,
+            date = d, workday = day.Value > 0, dayName = day.Name, full,
             rows = emps.Select(e =>
             {
-                atts.TryGetValue(e.Id, out var a);
-                var rq = reqs.Where(x => x.EmployeeId == e.Id).Select(x => new { x.Type, x.Status, x.Code }).ToList();
+                atts.TryGetValue(e.Id, out var a); var see = Sees(e.Id);
+                var rq = reqs.Where(x => x.EmployeeId == e.Id && (see || !VpCalc.LeaveTypes.Contains(x.Type) || x.Status == "Đã duyệt"))
+                    .Select(x => new { type = !see && VpCalc.LeaveTypes.Contains(x.Type) ? "Nghỉ" : x.Type, x.Status, x.Code, place = x.Type is "Công tác" or "Làm việc online" or "Làm việc" ? x.Place : null,
+                        title = x.Type is "Công tác" or "Làm việc" ? (x.Title ?? x.Reason) : null, from = x.FromAt, to = x.ToAt }).ToList();
+                var cal = mts.Where(m => ("," + m.AttendeeIds + ",").Replace(" ", "").Contains("," + e.Id + ",")).Select(m => new { m.Kind, m.Title, m.Place, from = m.StartAt, to = m.EndAt }).ToList();
                 return new
                 {
-                    employeeId = e.Id, e.Name, e.DepartmentId, inAt = a?.InAt, place = a?.InPlace, late = a?.LateMinutes ?? 0, note = a?.Note,
-                    tasks = a?.TaskNames?.Split('\n', StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>(), result = a?.Result, requests = rq
+                    employeeId = e.Id, e.Name, e.DepartmentId, inAt = a?.InAt, place = a?.InPlace, late = see ? a?.LateMinutes ?? 0 : 0, note = see ? a?.Note : (a?.InPlace == "Khác" ? a?.Note : null),
+                    tasks = a?.TaskNames?.Split('\n', StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>(), result = see ? a?.Result : null, requests = rq, calendar = cal, see
                 };
             })
         });
@@ -389,13 +432,23 @@ public class VanPhongController : ApiControllerBase
             var place0 = r.Mode switch { "online" => "Làm việc online", "congtac" => "Công tác", "khac" => "Khác", _ => "Trong công ty" };
             var note0 = r.Note?.Trim();
             if (place0 == "Khác" && string.IsNullOrWhiteSpace(note0)) return Error(400, "Chọn \"Khác\" thì ghi nội dung công việc hôm nay.");
+            Request? basis = null;
+            if (s.PlaceNeedsRequest && place0 != "Trong công ty")
+            {
+                var (okReq, msg) = await PlaceBasis(me.Id, today, place0, s);
+                if (msg is not null) return Error(400, msg);
+                basis = okReq;
+            }
             var a0 = await Db.Attendances.FirstOrDefaultAsync(x => x.EmployeeId == me.Id && x.Date == today);
             if (a0?.InAt is not null) return Error(409, $"Bạn đã {w.ToLower()} lúc {VnTime.ToVn(a0.InAt.Value):HH:mm}.");
             if (a0 is null) { a0 = new Attendance { Id = NewId("cc"), EmployeeId = me.Id, Date = today }; Db.Attendances.Add(a0); }
             a0.InAt = DateTime.UtcNow; a0.InPlace = place0; a0.InIp = Uc.Ip; a0.InLat = null; a0.InLng = null; a0.Site = null;
             a0.Note = string.IsNullOrWhiteSpace(note0) ? null : note0.Length > 500 ? note0[..500] : note0;
             (a0.TaskIds, a0.TaskNames) = await PickTasks(r.TaskIds);
-            a0.LateMinutes = place0 is "Trong công ty" or "Làm việc online" ? await LateOf(me, today, a0.InAt.Value, s) : 0;
+            // Chờ duyệt đề xuất online mới nhận được: tính muộn theo giờ gửi đề xuất (nếu gửi sớm hơn), không phạt người chờ duyệt
+            var lateAt = basis is { DecidedAt: { } dAt } && dAt > a0.InAt.Value.AddMinutes(-60) && basis.CreatedAt < a0.InAt.Value ? basis.CreatedAt : a0.InAt.Value;
+            a0.LateMinutes = place0 is "Trong công ty" or "Làm việc online" ? await LateOf(me, today, lateAt, s) : 0;
+            if (basis is not null) a0.Site = $"Theo đề xuất {basis.Code}";
             if (dOff.Value == 0) a0.Note = (a0.Note is null ? "" : a0.Note + "; ") + "Đi làm ngày nghỉ" + (dOff.Name is { } nn0 ? " (" + nn0 + ")" : "");
             a0.UpdatedAt = DateTime.UtcNow; a0.UpdatedBy = Uc.User.Username;
             try { await Db.SaveChangesAsync(); }
@@ -681,7 +734,7 @@ public class VanPhongController : ApiControllerBase
     {
         if (x.FromAt is not { } f) return;
         var s = VpSettings.Load(Db);
-        if (x.Type == "Làm việc online") { await VpCalc.EnsureOnlineDays(Db, s, x.EmployeeId); return; }
+        if (x.Type is "Làm việc online" or "Công tác") { await VpCalc.EnsureOnlineDays(Db, s, x.EmployeeId); return; }
         if (x.Type is not ("Quên điểm danh" or "Đi muộn, về sớm")) return;
         var emp = await Db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == x.EmployeeId); if (emp is null) return;
         var fv = VnTime.ToVn(f); var d = DateOnly.FromDateTime(fv);

@@ -381,6 +381,10 @@ ACT['nh-task']=id=>{ const r=cvRow(id)||VP.cvd&&VP.cvd.row; if(!r) return; nhCom
 
 /* Bản 1.10.34 (anh Trí 03/12/2026: "có nhắc nhưng nút nhận nhiệm vụ phải đi tìm"): chưa nhận nhiệm vụ trong ngày làm việc thì đầu trang có ngay
    khung Nhận nhiệm vụ một chạm (chọn nơi làm là ghi luôn), trước mọi thông báo, tổng kết tháng, nhắc việc */
+/* Bản 1.10.46: nơi nhận nhiệm vụ ngoài công ty cần đề xuất đã duyệt hôm nay; không có thì nút mờ, chạm vào thì báo lý do và mở tạo đề xuất */
+function vpGate(k){ const g=VP.st&&VP.st.day&&VP.st.day.placeGate; if(!g||k==='office') return null; const x=g[k]; return x&&!x.ok? x : null; }
+function vpPlaceBtn(k,label,cls,inner){ const g=vpGate(k); return g? `<button class="${cls} place-lock" data-act="vp-gate" data-id="${k}" title="${esc(g.msg||'')}">${inner||esc(label)}<span class="place-why">Cần đề xuất đã duyệt</span></button>` : null; }
+ACT['vp-gate']=async k=>{ const g=vpGate(k); if(!g) return; if(await confirmBox((g.msg||'Cần đề xuất đã duyệt.')+(/đang chờ duyệt/.test(g.msg||'')?'':' Tạo đề xuất bây giờ?'))&&!/đang chờ duyệt/.test(g.msg||'')) ACT['vp-req-new'](); };
 function vpNeedIn(){ const st=VP.st; if(!st||!st.me||!st.me.attendance||!vpSimple()) return false; if(st.day && st.day.canCheck===false) return false; return !(st.attendance&&st.attendance.inAt); }
 function vpQuickIn(){
   if(!vpNeedIn()) return '';
@@ -388,7 +392,7 @@ function vpQuickIn(){
   return `<div class="card vp-quick" id="vp_quick" style="margin:0 0 12px;border:2px solid var(--accent)">
     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Hôm nay bạn chưa ${esc(w)}</h2><span class="small muted">${esc(W)} trước ${esc(VP.st.settings.checkIn)}</span></div>
     <p class="small muted" style="margin:4px 0 10px">Chạm vào nơi làm việc hôm nay là ${esc(w)} xong.</p>
-    <div class="vp-qbtns" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác'],['khac','Khác…']].map(([k,l],i)=>`<button class="btn ${i===0?'primary':''} vp-big" data-act="vp-quick" data-id="${k}">${esc(l)}</button>`).join('')}</div></div>`;
+    <div class="vp-qbtns" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác'],['khac','Khác…']].map(([k,l],i)=>vpPlaceBtn(k,l,'btn vp-big')||`<button class="btn ${i===0?'primary':''} vp-big" data-act="vp-quick" data-id="${k}">${esc(l)}</button>`).join('')}</div></div>`;
 }
 ACT['vp-quick']=async(mode,el)=>{
   if(mode==='khac'){ S.f.vpmode='khac'; render(); setTimeout(()=>{ const r=document.querySelector('input[name="vp_mode"][value="khac"]'); if(r) r.checked=true; const b=$('#vp_note_box'); if(b) b.style.display=''; const n=$('#vp_note'); if(n){ n.scrollIntoView({behavior:'smooth',block:'center'}); n.focus(); } },50); return; }

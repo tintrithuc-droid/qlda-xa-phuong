@@ -19,7 +19,32 @@ public class QuyController : ApiControllerBase
     public QuyController(AppDbContext db, UserContext uc) : base(db, uc) { }
 
     private static string M(decimal? v) => (v ?? 0).ToString("#,0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
-    public static readonly string[] MoneyTypes = { "Tạm ứng", "Ứng lương", "Thanh toán" };
+    public static readonly string[] MoneyTypes = { "Tạm ứng", "Ứng lương", "Thanh toán", "Xăng xe" };
+    /// <summary>Bản 1.10.46: khoản trả qua phiếu lương (xăng xe, tạm ứng chọn "Đưa vào lương") không chi từ quỹ; phiếu lương chốt thì tự ghi "Đã trả qua lương".</summary>
+    public static bool ViaPayroll(Request r, PaySettings ps) => r.Type switch { "Xăng xe" => r.Payroll ?? ps.FuelToPayroll, "Tạm ứng" => r.Payroll ?? ps.AdvanceToPayroll, _ => false };
+
+    /// <summary>Bản 1.10.46: đề xuất đã nằm trong phiếu lương đã chốt (đưa vào lương) -> ghi đã trả qua lương tháng đó. Trả về số đề xuất vừa ghi.</summary>
+    public static async Task<int> MarkPaidByPayroll(AppDbContext db, string? month = null)
+    {
+        var slips = await db.Payslips.AsNoTracking().Where(x => x.LockedAt != null && x.Data != null && (month == null || x.Month == month)).Select(x => new { x.Month, x.LockedAt, x.Data }).ToListAsync();
+        var map = new Dictionary<string, (string month, DateTime at)>();
+        foreach (var sl in slips)
+        {
+            try
+            {
+                if (System.Text.Json.Nodes.JsonNode.Parse(sl.Data!)?["items"] is System.Text.Json.Nodes.JsonArray items)
+                    foreach (var it in items)
+                        if (it?["included"]?.GetValue<bool>() == true && it["id"]?.GetValue<string>() is { Length: > 0 } rid) map[rid] = (sl.Month, sl.LockedAt!.Value);
+            }
+            catch (System.Text.Json.JsonException) { }
+        }
+        if (map.Count == 0) return 0;
+        var ids = map.Keys.ToList();
+        var reqs = await db.Requests.Where(r => ids.Contains(r.Id) && r.PaidAt == null).ToListAsync();
+        foreach (var r in reqs) { var (mo, at) = map[r.Id]; r.PaidAt = at; r.PaidByName = $"Trả qua lương T{mo[5..]}/{mo[..4]}"; r.UpdatedAt = DateTime.UtcNow; r.UpdatedBy = "he-thong"; }
+        if (reqs.Count > 0) await db.SaveChangesAsync();
+        return reqs.Count;
+    }
     public static bool IsAdvance(string type) => type is "Tạm ứng" or "Ứng lương";
 
     private bool CanAdmin => Uc.IsAdmin || Uc.Can("luong", true) || (Uc.Group?.Perms.TryGetValue("de-xuat:duyet", out var v) == true && v == "1");
@@ -78,13 +103,16 @@ public class QuyController : ApiControllerBase
         var pending = new List<object>();
         if (editable.Count > 0)
         {
+            await MarkPaidByPayroll(Db);
+            var ps = PaySettings.Load(Db);
             var reqs = await Db.Requests.AsNoTracking().Where(r => r.Status == "Đã duyệt" && r.PaidAt == null && MoneyTypes.Contains(r.Type)).OrderBy(r => r.DecidedAt).ToListAsync();
             foreach (var r in reqs)
             {
+                if (ViaPayroll(r, ps)) continue; // trả qua phiếu lương, không chi từ quỹ
                 var dept = emps.TryGetValue(r.EmployeeId, out var e) ? e.DepartmentId : null;
                 var can = editable.Where(f => f.DepartmentId == null || f.DepartmentId == dept).Select(f => f.Id).ToList();
                 if (can.Count == 0) continue;
-                pending.Add(new { r.Id, r.Code, r.Type, r.Title, r.Amount, r.Reason, r.EmployeeId, name = e?.Name, r.ApproverName, r.DecidedAt, funds = can });
+                pending.Add(new { r.Id, r.Code, r.Type, r.Title, r.Amount, r.Reason, r.EmployeeId, name = e?.Name, r.ApproverName, r.DecidedAt, date = r.FromAt ?? r.CreatedAt, funds = can });
             }
         }
         var debts = await Debts(Db, ids);
@@ -103,6 +131,28 @@ public class QuyController : ApiControllerBase
             departments = CanAdmin ? depts.Select(d => new { id = d.Key, name = d.Value }).OrderBy(d => d.name).ToList() : null,
             people = CanAdmin ? emps.Values.Where(e => e.UserId != null && e.Status != "Nghỉ việc").OrderBy(e => e.Name).Select(e => new { id = e.UserId, e.Name, e.DepartmentId }).ToList() : null
         });
+    }
+
+    public record PrePaidBody(List<string>? Ids, string? Note);
+
+    /// <summary>Bản 1.10.46 (chốt sổ khi bắt đầu dùng sổ quỹ): các đề xuất đã duyệt mà thực tế ĐÃ CHI trước đây (ngoài phần mềm, đã tính trong số tồn quỹ hiện có)
+    /// được đánh dấu đã chi, không ghi dòng sổ. Người giữ quỹ, trưởng phòng của quỹ đó, Kế toán, Giám đốc làm.</summary>
+    [HttpPost("{id}/da-chi-truoc")]
+    public async Task<IActionResult> PrePaid(string id, [FromBody] PrePaidBody b)
+    {
+        await Uc.LoadAsync(); if (Uc.User is null) return NotSignedIn();
+        var f = await Db.Funds.FirstOrDefaultAsync(x => x.Id == id); if (f is null) return NotFound();
+        var (_, managed) = await Who(); if (!CanEdit(f, managed)) return Denied("Chỉ người giữ quỹ, trưởng phòng, Kế toán hoặc Giám đốc ghi sổ quỹ này.");
+        var ids = (b.Ids ?? new()).Distinct().Take(500).ToList(); if (ids.Count == 0) return Error(400, "Chọn đề xuất đã chi.");
+        var reqs = await Db.Requests.Where(r => ids.Contains(r.Id)).ToListAsync();
+        var emps = await Db.Employees.AsNoTracking().ToDictionaryAsync(e => e.Id, e => e.DepartmentId);
+        var bad = reqs.Where(r => r.Status != "Đã duyệt" || r.PaidAt != null || !MoneyTypes.Contains(r.Type) || (f.DepartmentId is { } dp && emps.GetValueOrDefault(r.EmployeeId) != dp)).Select(r => r.Code).ToList();
+        if (bad.Count > 0 || reqs.Count != ids.Count) return Error(409, "Có đề xuất không còn chờ chi hoặc không thuộc quỹ này: " + string.Join(", ", bad) + ". Tải lại trang rồi chọn lại.");
+        var by = Uc.User.Name ?? Uc.User.Username; var today = VnTime.Now.ToString("dd/MM/yyyy");
+        foreach (var r in reqs) { r.PaidAt = r.DecidedAt ?? r.CreatedAt; r.PaidByName = $"Đã chi trước khi ghi sổ ({by} xác nhận {today})"; r.FundId = f.Id; r.UpdatedAt = DateTime.UtcNow; r.UpdatedBy = Uc.User.Username; }
+        Uc.Log("Đánh dấu đã chi trước khi ghi sổ quỹ", "Sổ quỹ", $"{f.Name}: {string.Join(", ", reqs.Select(r => r.Code))}" + (string.IsNullOrWhiteSpace(b.Note) ? "" : " · " + b.Note.Trim()), "funds", f.Id);
+        await Db.SaveChangesAsync();
+        return Ok(new { n = reqs.Count, amount = reqs.Sum(r => r.Amount ?? 0) });
     }
 
     /// <summary>Sổ quỹ một tháng: tồn đầu, từng dòng thu/chi kèm tồn sau dòng, tồn cuối.</summary>

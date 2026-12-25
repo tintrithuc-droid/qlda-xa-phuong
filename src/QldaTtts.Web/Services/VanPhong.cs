@@ -50,6 +50,12 @@ public class VpSettings
     public string Word { get; set; } = "Điểm danh";
     /// <summary>Bản 1.10.16: ngoài vùng điểm danh chỉ được ghi khi hôm đó có phiếu công tác (đã duyệt hoặc đang chờ duyệt); phiếu làm việc online đã duyệt thì không phải điểm danh.</summary>
     public bool OutsideTripOnly { get; set; }
+    /// <summary>Bản 1.10.46 (anh Trí 25/12/2026): "Nhận nhiệm vụ" chọn Làm việc online / Đi công tác / Khác chỉ khi hôm đó có đề xuất tương ứng ĐÃ DUYỆT
+    /// (công tác: hoặc có tên trong lịch công tác); không có thì chỉ chọn Ở công ty.</summary>
+    public bool PlaceNeedsRequest { get; set; }
+    /// <summary>Bản 1.10.46 (anh Trí 25/12): mọi thành viên xem bảng "Ai ở đâu" (nơi làm, nơi công tác, việc hôm nay) để điều phối, phối hợp;
+    /// đi muộn, kết quả, loại nghỉ chỉ người quản lý xem.</summary>
+    public bool TodayPublic { get; set; }
     /// <summary>Ngày nghỉ lễ, tết (yyyy-MM-dd), nửa ngày ghi thêm ":s" (sáng) hoặc ":c" (chiều).</summary>
     public List<string> Holidays { get; set; } = new();
     /// <summary>Bản 1.10.4: ngày đi làm bù (làm việc dù là cuối tuần hoặc ngày nghỉ), dạng yyyy-MM-dd, làm nửa ngày ghi thêm ":s"; có thể kèm ghi chú sau dấu cách.</summary>
@@ -275,7 +281,8 @@ public static class VpCalc
         var today = DateOnly.FromDateTime(VnTime.Now);
         var start = since ?? today.AddDays(-60);
         var sU = VnTime.ToUtc(start.ToDateTime(TimeOnly.MinValue));
-        var reqs = await db.Requests.AsNoTracking().Where(r => r.Type == "Làm việc online" && r.Status == "Đã duyệt" && r.FromAt != null && (empId == null || r.EmployeeId == empId)
+        // Bản 1.10.46: cả phiếu Công tác đã duyệt: ngày đã nhận "Ở công ty" (duyệt muộn) đổi thành Công tác, không tính muộn; ngày chưa nhận thì ghi công tác
+        var reqs = await db.Requests.AsNoTracking().Where(r => (r.Type == "Làm việc online" || r.Type == "Công tác") && r.Status == "Đã duyệt" && r.FromAt != null && (empId == null || r.EmployeeId == empId)
             && (r.ToAt ?? r.FromAt) >= sU).ToListAsync();
         if (reqs.Count == 0) return;
         var emps = await db.Employees.AsNoTracking().Where(e => e.Attendance).ToDictionaryAsync(e => e.Id);
@@ -290,10 +297,23 @@ public static class VpCalc
                 if (e.EndDate is { } ed && d > ed) break;
                 var (am, pm) = VnTime.Sessions(d, s); if (!am && !pm) continue;
                 if ((am && !VnTime.Covers(r, d, true, s)) || (pm && !VnTime.Covers(r, d, false, s))) continue;
-                if (await db.Attendances.AnyAsync(a => a.EmployeeId == e.Id && a.Date == d)) continue;
+                var trip = r.Type == "Công tác";
+                var had = await db.Attendances.FirstOrDefaultAsync(a => a.EmployeeId == e.Id && a.Date == d);
+                if (had is not null)
+                {
+                    if (trip && had.InAt != null && had.InPlace is "Trong công ty" or "Làm việc online")
+                    {
+                        had.InPlace = "Công tác"; had.LateMinutes = 0; had.Site = $"Theo đề xuất {r.Code}";
+                        var nt = $"Đổi sang công tác theo đề xuất {r.Code} đã duyệt";
+                        had.Note = string.IsNullOrEmpty(had.Note) ? nt : had.Note.Contains(r.Code) ? had.Note : had.Note + "; " + nt;
+                        had.SyncedAt = null; had.UpdatedAt = DateTime.UtcNow; had.UpdatedBy = "he-thong"; added++;
+                    }
+                    continue;
+                }
+                if (trip && d == today) continue; // hôm nay: người đi công tác tự nhận nhiệm vụ (chọn Đi công tác)
                 var t = VnTime.ToUtc(d.ToDateTime(TimeOnly.FromTimeSpan(VnTime.Hm(am ? s.MorningStart : s.AfternoonStart, "08:00"))));
-                db.Attendances.Add(new Attendance { Id = "cc-" + Guid.NewGuid().ToString("N")[..16], EmployeeId = e.Id, Date = d, InAt = t, InPlace = "Làm việc online",
-                    Site = $"Theo phiếu {r.Code}", Note = "Làm việc online theo phiếu đã duyệt (không phải bấm)", UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
+                db.Attendances.Add(new Attendance { Id = "cc-" + Guid.NewGuid().ToString("N")[..16], EmployeeId = e.Id, Date = d, InAt = t, InPlace = trip ? "Công tác" : "Làm việc online",
+                    Site = $"Theo phiếu {r.Code}", Note = trip ? "Công tác theo đề xuất đã duyệt (không phải bấm)" : "Làm việc online theo phiếu đã duyệt (không phải bấm)", UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
                 added++;
             }
         }

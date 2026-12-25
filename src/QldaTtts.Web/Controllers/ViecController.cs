@@ -787,6 +787,9 @@ public class ViecController : ApiControllerBase
         object? team = null;
         if (Boss || _managed.Count > 0)
         {
+            // Người không chấm công hoặc không tính KPI (cố vấn, hành chính - kế toán) chỉ hiện khi có việc
+            var kx = KpiSettings.Load(Db).Exclude;
+            var _quiet = _empByUser.Values.Where(e => !e.Attendance || kx.Contains(e.Id)).Select(e => e.UserId!).ToHashSet();
             var people = _empByUser.Values.Where(e => !_off.Contains(e.UserId!) && e.UserId != Me && (Boss || (e.DepartmentId != null && _managed.Contains(e.DepartmentId))))
                 .OrderBy(e => e.Name).Select(e =>
                 {
@@ -797,7 +800,7 @@ public class ViecController : ApiControllerBase
                         userId = e.UserId, name = e.Name, open = op.Count, overdue = op.Count(t => t.Due < today), review = ts.Count(t => PendingReview(t, today, vs, parents)),
                         done = ts.Count(t => t.Status == Done && t.DoneDate >= mFrom && t.DoneDate < mTo)
                     };
-                }).Where(p => p.open + p.review + p.done > 0 || Boss).ToList();
+                }).Where(p => p.open + p.review + p.done > 0 || (Boss && !_quiet.Contains(p.userId!))).ToList();
             var reviewMe = all.Where(t => PendingReview(t, today, vs, parents) && CanManage(t)).OrderBy(t => t.ReportedAt).Take(10)
                 .Select(t => new { t.Id, t.Name, assignee = NameOf(t.AssigneeUserId), t.Due, t.DoneDate, projectName = t.ProjectId is not null ? projects.GetValueOrDefault(t.ProjectId) : null }).ToList();
             var proj = all.Where(t => t.ProjectId != null && !parents.Contains(t.Id) && Uc.InScope(t.ProjectId)).GroupBy(t => t.ProjectId!).Select(g =>

@@ -51,6 +51,8 @@ public class PaySettings
     public bool LeaveOverDeduct { get; set; } = true;
     /// <summary>Tháng 12: ngày phép năm chưa nghỉ hết được trả vào lương (lương chính ÷ công chuẩn × số ngày).</summary>
     public bool PayUnusedLeave { get; set; } = true;
+    /// <summary>Bản 1.10.48: làm chưa đủ số tháng này (tính đến 31/12) thì không trả tiền phép chưa nghỉ; 0 = không giới hạn.</summary>
+    public int UnusedLeaveMinMonths { get; set; }
     /// <summary>Mặc định đưa đề xuất xăng xe (cộng, không tính thuế) và tạm ứng (trừ) đã duyệt vào lương; từng đề xuất có thể chọn khác.</summary>
     public bool FuelToPayroll { get; set; } = true; public bool AdvanceToPayroll { get; set; }
     /// <summary>Bản 1.10.44 (anh Trí 24/12/2026): ứng lương là xuất quỹ, lương vẫn nhận đủ, người ứng tự trả lại quỹ; bật thì trừ ứng lương vào lương tháng như trước.</summary>
@@ -257,7 +259,8 @@ public class LuongController : ApiControllerBase
             var daily = standard > 0 ? s.BaseSalary / standard : 0;
             if (from.Month == 12 && ps.PayUnusedLeave && p is not null)
             {
-                s.UnusedLeave = Math.Max(0, s.LeaveTotal - s.LeaveUsedYear); s.UnusedLeavePay = Math.Round(daily * s.UnusedLeave, 0);
+                var tooNew = ps.UnusedLeaveMinMonths > 0 && e.StartDate is { } sj && sj.AddMonths(ps.UnusedLeaveMinMonths) > new DateOnly(from.Year, 12, 31).AddDays(1);
+                s.UnusedLeave = tooNew ? 0 : Math.Max(0, s.LeaveTotal - s.LeaveUsedYear); s.UnusedLeavePay = Math.Round(daily * s.UnusedLeave, 0);
             }
             var tripRate = p?.TripRate ?? ps.TripRate; // 1.10.14: mức riêng từng người (như e-work), trống = mức chung
             if (ps.TripOn && tripRate > 0) { s.TripDays = st.Trip; s.TripPay = Math.Round(st.Trip * tripRate, 0); }

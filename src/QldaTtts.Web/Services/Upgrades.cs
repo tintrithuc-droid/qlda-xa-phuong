@@ -155,6 +155,21 @@ public static class Upgrades
         }
 
         // Bản 1.10.46 (anh Trí 25/12/2026): nhận nhiệm vụ ngoài công ty phải có đề xuất đã duyệt; xăng xe đã trả qua lương
+        // Bản 1.10.48 (anh Trí 25/12/2026: "Đỗ Hòa, Thanh, Thảo sẽ không có phép năm"): người không chấm công không có phép năm
+        {
+            const string key = "upgrade:1.10.48-khong-cham-cong-khong-phep";
+            if (!db.Settings.Any(x => x.Key == key))
+            {
+                if (db.Employees.Any(e => e.EworkId != null))
+                { var vs = VpSettings.Load(db); if (!vs.NoLeaveWithoutAttendance) { vs.NoLeaveWithoutAttendance = true; VpSettings.Save(db, vs, "he-thong"); } }
+                // anh chốt "áp" (25/12): làm chưa đủ 6 tháng tính đến 31/12 thì không trả tiền phép chưa nghỉ (ngày phép vẫn theo tháng làm để nghỉ)
+                if (db.Employees.Any(e => e.EworkId != null))
+                { var ps = QldaTtts.Web.Controllers.PaySettings.Load(db); if (ps.UnusedLeaveMinMonths == 0) { ps.UnusedLeaveMinMonths = 6; ps.Save(db, "he-thong"); } }
+                db.Settings.Add(new AppSetting { Key = key, Value = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
+                db.SaveChanges();
+            }
+        }
+
         {
             const string key = "upgrade:1.10.46-noi-lam-va-xang-xe";
             if (!db.Settings.Any(x => x.Key == key))

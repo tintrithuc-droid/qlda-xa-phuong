@@ -496,6 +496,9 @@ VIEWS['luong']=()=>{
       {h:'Lương theo công', r:1, f:r=>vnd(r.timePay)}, {h:'Phụ cấp', r:1, f:r=>vnd(r.allowances-(r.allowanceCut||0))},
       {h:'Tăng ca', r:1, f:r=>r.otPay?`${vnd(r.otPay)}<div class="small muted">${fmtN(r.otHours,1)} giờ</div>`:'0'},
       {h:'Thưởng', r:1, f:r=>vnd(r.kpiBonus+r.bonus)+(r.kpiGrade?`<div class="small muted">KPI ${esc(r.kpiGrade)}</div>`:'')},
+      ...(rows.some(r=>r.unusedLeavePay||r.tripPay||r.fuelPay)? [{h:'Phép năm, công tác, xăng xe', r:1, f:r=>{ const t=(r.unusedLeavePay||0)+(r.tripPay||0)+(r.fuelPay||0); if(!t) return '0';
+        const ls=[r.unusedLeavePay?`phép ${fmtN(r.unusedLeave,1)} ngày`:'', r.tripPay?`công tác ${vnd(r.tripPay)}`:'', r.fuelPay?`xăng xe ${vnd(r.fuelPay)}`:''].filter(Boolean);
+        return `${vnd(t)}<div class="small muted">${ls.join(' · ')}</div>`; }}] : []),
       {h:'Bảo hiểm', r:1, f:r=>vnd(r.insurance)}, {h:'Thuế TNCN', r:1, f:r=>vnd(r.pit)},
       {h:'Ứng, khấu trừ', r:1, f:r=>vnd(r.advance+r.deduction)},
       {h:'Thực lĩnh', r:1, f:r=>`<b>${vnd(r.net)}</b>`},
@@ -504,7 +507,7 @@ VIEWS['luong']=()=>{
   }
   const ed=d&&d.canEdit, locked=d&&d.all&&d.rows.some(r=>r.locked), appr=d&&d.all&&d.rows.some(r=>r.locked&&r.approvedAt), ap=d&&d.canApprove;
   const ar=appr&&d.rows.find(r=>r.approvedAt);
-  return `<div class="head"><div class="grow"><h1>${d&&!d.all?(d.provisional?'Phiếu lương tạm tính':'Phiếu lương'):(d&&d.all&&!locked&&!appr?'Lương tạm tính':'Bảng lương')} tháng ${m.slice(5)}/${m.slice(0,4)}</h1><p>${d&&d.all?(appr?pill('Đã duyệt chi','ok')+` <span class="small muted">${esc(ar.approvedBy||'')}, ${fmtDate(String(ar.approvedAt).slice(0,10))}</span>`:locked?pill('Đã chốt, chờ duyệt chi','info'):pill('Tạm tính đến hôm nay, chưa chốt','warn')+` <span class="small muted">${(d.settings||{}).autoLock!==false?`Máy tự chốt 0 giờ ngày ${esc(String((d.settings||{}).autoLockDay||1))}/${m.slice(5)==='12'?'01':String(+m.slice(5)+1).padStart(2,'0')}. `:''}Nhân viên xem được phiếu tạm tính của mình, xác nhận sau khi chốt.</span>`):d&&d.provisional?pill('Tạm tính đến hôm nay, chưa chốt','warn'):'Của bạn'}</p></div>
+  return `<div class="head"><div class="grow"><h1>${d&&!d.all?(d.provisional?'Phiếu lương tạm tính':'Phiếu lương'):(d&&d.all&&!locked&&!appr?'Lương tạm tính':'Bảng lương')} tháng ${m.slice(5)}/${m.slice(0,4)}</h1><p>${d&&d.all?(appr?pill('Đã duyệt chi','ok')+` <span class="small muted">${esc(ar.approvedBy||'')}, ${fmtDate(String(ar.approvedAt).slice(0,10))}</span>`:locked?pill('Đã chốt, chờ duyệt chi','info'):pill('Tạm tính cả tháng, chưa chốt','warn')+' <span class="small muted">Ngày còn lại trong tháng coi như đi làm đủ.</span>'+` <span class="small muted">${(d.settings||{}).autoLock!==false?`Máy tự chốt 0 giờ ngày ${esc(String((d.settings||{}).autoLockDay||1))}/${m.slice(5)==='12'?'01':String(+m.slice(5)+1).padStart(2,'0')}. `:''}Nhân viên xem được phiếu tạm tính của mình, xác nhận sau khi chốt.</span>`):d&&d.provisional?pill('Tạm tính cả tháng, chưa chốt','warn')+' <span class="small muted">Ngày còn lại trong tháng coi như đi làm đủ.</span>':'Của bạn'}</p></div>
     <div class="toolbar">${ed?`<button class="btn" data-act="pay-profiles">Hồ sơ lương</button><button class="btn" data-act="pay-set">Thiết lập</button>${appr?'':locked?`${d.rows.some(r=>!r.locked&&r.hasProfile)?`<button class="btn primary" data-act="pay-lock" data-id="1r">Chốt phiếu còn lại (${d.rows.filter(r=>!r.locked&&r.hasProfile).length})</button>`:''}<button class="btn" data-act="pay-lock" data-id="0">Mở chốt</button>`:payMonthEnded(m)?`<button class="btn primary" data-act="pay-lock" data-id="1">Chốt bảng lương</button>`:`<button class="btn ghost" data-act="pay-lock" data-id="1e" title="Tháng chưa kết thúc; máy tự chốt đầu tháng sau">Chốt sớm…</button>`}`:''}
       ${ap&&locked?`<button class="btn ${appr?'':'primary'}" data-act="pay-approve" data-id="${appr?'0':'1'}">${appr?'Hủy duyệt chi':'Duyệt chi lương'}</button>`:''}</div></div>
   <div class="toolbar" style="margin:4px 0 10px">${monthSel('plm', m)}${d&&d.all?`<select data-f="pld" aria-label="Phòng ban">${opts(VP.depts.map(x=>[x.id,x.name]), dep, 'Tất cả phòng ban')}</select>
@@ -650,7 +653,7 @@ ACT['pay-approve']=async a=>{ const m=payMonth(), d=VP.pay[m]; const rows=(d&&d.
   try{ const r=await api('POST',`/api/vp/luong/${m}/duyet`,{approve:a==='1'}); delete VP.pay[m]; render(); toast(a==='1'?'Đã duyệt chi lương '+r.n+' người':'Đã hủy duyệt chi'); }catch(ex){ toast(errText(ex),'err'); } };
 const payAscii = s => String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toUpperCase().replace(/\s+/g,' ').trim();
 function payBankRows(){ const m=payMonth(), d=VP.pay[m]; if(!d||!d.rows||!d.bank) return null; const s=d.settings||{}; const bk=Object.fromEntries(d.bank.map(x=>[x.employeeId,x]));
-  const note=r=>payAscii(String(s.transferNote||'THANH TOAN LUONG T{thang}.{nam}').replace(/\{thang\}/g,m.slice(5)).replace(/\{nam\}/g,m.slice(0,4)).replace(/\{ten\}/g,r.name));
+  const note=r=>payAscii(String(s.transferNote||'THANH TOAN LUONG T{thang}.{nam}').replace(/\{thang\}/g,m.slice(5)).replace(/\{nam\}/g,m.slice(0,4)).replace(/\{ten\}/g,r.name)+(r.unusedLeavePay>0&&!/PHEP/i.test(String(s.transferNote||''))?' VA TIEN PHEP NAM':''));
   const rows=d.rows.filter(r=>r.locked&&r.approvedAt&&r.net>0).sort((a,b)=>a.name.localeCompare(b.name,'vi'))
     .map(r=>({r, acc:(bk[r.employeeId]||{}).account||'', bank:(bk[r.employeeId]||{}).bankName||'', name:s.transferAscii?payAscii(r.name):r.name, note:note(r)}));
   return {m, s, rows};
@@ -671,9 +674,9 @@ ACT['pay-bank']=async()=>{ const t=payBankRows(); if(!t) return; if(!t.rows.leng
 ACT['pay-acc-pdf']=()=>{ const m=payMonth(), d=VP.pay[m]; if(!d||!d.rows) return; const dep=S.f.pld||''; const s=d.settings||{};
   const rows=d.rows.filter(r=>(!dep||r.departmentId===dep)&&(r.hasProfile||r.locked)).sort((a,b)=>vpDeptName(a.departmentId).localeCompare(vpDeptName(b.departmentId),'vi')||a.name.localeCompare(b.name,'vi'));
   const sum=k=>rows.reduce((a,r)=>a+(r[k]||0),0), v=x=>x?fmtVND(x):'';
-  const cols=[['Lương chính','baseSalary'],['Công','paid'],['Lương theo công','timePay'],['Phụ cấp','_pc'],['Tăng ca','otPay'],['Thưởng KPI','kpiBonus'],['Thưởng khác','bonus'],['Tổng thu nhập','gross'],['BHXH','bhxh'],['BHYT','bhyt'],['BHTN','bhtn'],['Thu nhập tính thuế','assessable'],['Thuế TNCN','pit'],['Ứng, khấu trừ','_adv'],['Thực lĩnh','net']];
-  const val=(r,k)=>k==='paid'?fmtN(r.paid,1):k==='_pc'?v(r.allowances-(r.allowanceCut||0)):k==='_adv'?v((r.advance||0)+(r.deduction||0)):v(r[k]);
-  const tot=k=>k==='paid'?'':k==='_pc'?v(sum('allowances')-sum('allowanceCut')):k==='_adv'?v(sum('advance')+sum('deduction')):k==='baseSalary'?'':v(sum(k));
+  const cols=[['Lương chính','baseSalary'],['Công','paid'],['Lương theo công','timePay'],['Phụ cấp','_pc'],['Tăng ca','otPay'],['Thưởng KPI','kpiBonus'],['Thưởng khác','bonus'],...(rows.some(r=>r.unusedLeavePay||r.tripPay||r.fuelPay)?[['Tiền phép năm','unusedLeavePay'],['Công tác phí, xăng xe','_ext']]:[]),['Tổng thu nhập','gross'],['BHXH','bhxh'],['BHYT','bhyt'],['BHTN','bhtn'],['Thu nhập tính thuế','assessable'],['Thuế TNCN','pit'],['Ứng, khấu trừ','_adv'],['Thực lĩnh','net']];
+  const val=(r,k)=>k==='_ext'?v((r.tripPay||0)+(r.fuelPay||0)):k==='paid'?fmtN(r.paid,1):k==='_pc'?v(r.allowances-(r.allowanceCut||0)):k==='_adv'?v((r.advance||0)+(r.deduction||0)):v(r[k]);
+  const tot=k=>k==='_ext'?v(sum('tripPay')+sum('fuelPay')):k==='paid'?'':k==='_pc'?v(sum('allowances')-sum('allowanceCut')):k==='_adv'?v(sum('advance')+sum('deduction')):k==='baseSalary'?'':v(sum(k));
   const html=`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Bảng lương ${m}</title><style>
   @page{size:A4 landscape; margin:10mm} body{font:11px/1.35 "Times New Roman",Times,serif; color:#000; margin:0}
   .hd{display:grid; grid-template-columns:1fr 1.2fr; text-align:center; margin-bottom:8px} .hd b{display:block} .hd .u{display:inline-block; border-top:1px solid #000; width:40%; margin-top:2px}

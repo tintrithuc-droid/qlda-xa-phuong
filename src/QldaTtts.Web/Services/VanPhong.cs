@@ -56,6 +56,8 @@ public class VpSettings
     /// <summary>Bản 1.10.46 (anh Trí 25/12): mọi thành viên xem bảng "Ai ở đâu" (nơi làm, nơi công tác, việc hôm nay) để điều phối, phối hợp;
     /// đi muộn, kết quả, loại nghỉ chỉ người quản lý xem.</summary>
     public bool TodayPublic { get; set; }
+    /// <summary>Bản 1.10.48 (anh Trí 25/12/2026): người không chấm công không có phép năm (không cộng tiền phép chưa nghỉ), như e-work cũ.</summary>
+    public bool NoLeaveWithoutAttendance { get; set; }
     /// <summary>Ngày nghỉ lễ, tết (yyyy-MM-dd), nửa ngày ghi thêm ":s" (sáng) hoặc ":c" (chiều).</summary>
     public List<string> Holidays { get; set; } = new();
     /// <summary>Bản 1.10.4: ngày đi làm bù (làm việc dù là cuối tuần hoặc ngày nghỉ), dạng yyyy-MM-dd, làm nửa ngày ghi thêm ":s"; có thể kèm ghi chú sau dấu cách.</summary>
@@ -171,6 +173,7 @@ public static class VnTime
     /// năm đầu vào làm tính theo số tháng làm việc trong năm; nghỉ việc trong năm tính đến tháng nghỉ.</summary>
     public static decimal LeaveEntitlement(Employee e, VpSettings s, int year)
     {
+        if (s.NoLeaveWithoutAttendance && !e.Attendance) return 0;
         var baseDays = s.LeavePerYear;
         if (e.StartDate is { } sd)
         {

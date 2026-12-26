@@ -65,7 +65,12 @@ VIEWS['quy']=()=>{
     `<div class="quy-ob"><span>Tồn đầu tháng <b>${qVnd(b.open)}</b></span><span>Tồn cuối <b>${qVnd(b.close)}</b></span></div>`+
     (b.rows.length? table([{h:'Ngày',f:r=>fmtDate(r.date)},{h:'Nội dung',f:r=>esc(r.content)+(r.request?`<div class="small muted">${esc(r.request)}</div>`:'')},{h:'Người nộp / nhận',f:r=>esc(r.person||'')},
       {h:'Thu',r:1,f:r=>r.kind==='thu'?`<b class="quy-in">+${qVnd(r.amount)}</b>`:''},{h:'Chi',r:1,f:r=>r.kind==='chi'?`<b class="quy-out">−${qVnd(r.amount)}</b>`:''},{h:'Tồn',r:1,f:r=>qVnd(r.balance)},{h:'Người ghi',f:r=>esc(r.createdByName||'')}], b.rows,
-      {actions:r=>r.canDelete?`<button class="btn sm ghost danger" data-act="quy-del" data-id="${esc(r.id)}">Xóa</button>`:''}) : emptyBox('Tháng này chưa có dòng thu, chi nào.')); }
+      {actions:r=>r.canDelete?`<button class="btn sm ghost danger" data-act="quy-del" data-id="${esc(r.id)}">Xóa</button>`:''}) : emptyBox('Tháng này chưa có dòng thu, chi nào.'))
+    + (b.locked?`<p class="small muted">${pill('Sổ tháng này đã khóa','')} Qua ngày 5 tháng sau sổ khóa: không ghi, không xóa; cần sửa thì ghi dòng điều chỉnh vào tháng hiện tại.</p>`:`<p class="small muted">Người giữ quỹ tự xóa được dòng mình ghi trong ngày; dòng cũ hơn nhờ Kế toán hoặc Giám đốc xóa (ghi lý do). Qua ngày 5 tháng sau sổ tháng trước tự khóa.</p>`)
+    + (b.cutoff?`<p class="small muted">${pill('Đã chốt sổ '+new Date(b.cutoff).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'}),'ok')} Các dòng ghi trước mốc chốt đã làm sạch, khóa, không tính vào thu chi tháng; tồn chuyển sang tính tiếp.</p>`:'')
+    + ((b.before||[]).length?`<details class="card quy-deleted"><summary><b>Dòng trước mốc chốt sổ (${b.before.length}, chỉ tra cứu)</b></summary>${table([{h:'Ngày',f:r=>fmtDate(r.date)},{h:'Nội dung',f:r=>esc(r.content)},{h:'Thu',f:r=>r.kind==='thu'?qVnd(r.amount):''},{h:'Chi',f:r=>r.kind==='chi'?qVnd(r.amount):''},{h:'Người ghi',f:r=>esc(r.createdByName||'')}],b.before)}</details>`:'')
+    + ((b.deleted||[]).length?`<details class="card quy-deleted"><summary><b>Dòng đã xóa (${b.deleted.length})</b></summary>${table([{h:'Ngày',f:r=>fmtDate(r.date)},{h:'Nội dung',f:r=>esc(r.content)+(r.request?`<div class="small muted">${esc(r.request)}</div>`:'')},
+      {h:'Thu / chi',r:1,f:r=>(r.kind==='thu'?'+':'−')+qVnd(r.amount)},{h:'Người ghi',f:r=>esc(r.createdByName||'')},{h:'Người xóa',f:r=>esc(r.deletedBy)+`<div class="small muted">${fmtDT(r.deletedAt)}</div>`},{h:'Lý do',f:r=>esc(r.reason||'Xóa trong ngày, ghi nhầm')}], b.deleted, {nopage:true})}</details>`:''); }
   return head+pick+quyHero(sel,pend,debts,d.canAdmin)+`<div class="tabs">${tabs.map(([k,l,n])=>`<button class="${t===k?'on':''}" data-act="tab" data-g="quy" data-id="${k}">${l}${n?` <span class="cnt">${n}</span>`:''}</button>`).join('')}</div>`+body;
 };
 
@@ -73,7 +78,9 @@ function quyFund(){ const d=VP.quy[quyKey()]; return d&&d.funds? (d.funds.find(f
 async function quyPost(f, body, msg){ await api('POST',`/api/vp/quy/${encodeURIComponent(f.id)}/ghi`, body); quyReset(); VP.reqs={}; toast(msg); render(); }
 const quyFields = (extra=[]) => [{key:'date',label:'Ngày',type:'date',req:true},{key:'amount',label:'Số tiền',type:'money',req:true},...extra,
   {key:'content',label:'Nội dung',full:true,req:true,ph:'Ví dụ: Công ty cấp quỹ phòng tháng 12'},{key:'person',label:'Người nộp / người nhận',full:true}];
-ACT['quy-thu']=lack=>{ const f=quyFund(); if(!f) return;
+ACT['quy-thu']=lack=>{ const f=quyFund(); if(!f) return; const d=VP.quy[quyKey()]||{};
+  /* Bản 1.10.49: người giữ quỹ (không phải Kế toán, Giám đốc) nhập quỹ qua đề xuất "Nhập quỹ" Giám đốc duyệt */
+  if(!d.canAdmin && d.fundCheck){ ACT['vp-req-form']('Nhập quỹ',null,null,{type:'Nhập quỹ', amount:N(lack)>0?N(lack):null, title:'Nhập quỹ '+f.name}); return; }
   openForm({title:'Nhập quỹ: '+f.name, narrow:true, submit:'Ghi thu', value:{date:TODAY}, fields:[...(N(lack)>0?[{key:'info',label:'',type:'html',full:true,html:`<div class="small muted">Cần thêm ${qVnd(lack)} để chi đủ các đề xuất đang chờ.</div>`}]:[]),...quyFields()],
     onSave:v=>quyPost(f,{kind:'thu', date:v.date, amount:v.amount, content:v.content, person:v.person}, 'Đã nhập quỹ '+qVnd(v.amount))}); };
 ACT['quy-chi']=()=>{ const f=quyFund(); if(!f) return;
@@ -90,8 +97,12 @@ ACT['quy-in']=id=>{ const f=quyFund(), d=VP.quy[quyKey()]; const p=d&&d.pending.
 ACT['quy-back']=rid=>{ const f=quyFund(), d=VP.quy[quyKey()]; const x=d&&d.debts.find(y=>y.requestId===rid); if(!f||!x) return;
   openForm({title:`Thu hoàn ứng: ${x.name}`, narrow:true, submit:'Ghi thu', value:{date:TODAY, amount:x.left, content:`Hoàn ứng ${x.code}`, person:x.name}, fields:quyFields(),
     onSave:v=>quyPost(f,{kind:'thu', date:v.date, amount:v.amount, content:v.content, person:v.person, requestId:rid}, 'Đã thu hoàn ứng '+qVnd(v.amount))}); };
-ACT['quy-del']=async id=>{ if(!await confirmBox('Xóa dòng sổ quỹ này?')) return;
-  try{ await api('DELETE','/api/vp/quy/dong/'+encodeURIComponent(id)); quyReset(); toast('Đã xóa'); render(); }catch(e){ toast(errText(e),'err'); } };
+ACT['quy-del']=async id=>{ const f=quyFund(); const b=f&&VP.quyBook[f.id+'|'+quyKey()]; const r=b&&b.rows&&b.rows.find(x=>x.id===id);
+  const go=async reason=>{ await api('DELETE','/api/vp/quy/dong/'+encodeURIComponent(id)+(reason?'?ly-do='+encodeURIComponent(reason):'')); quyReset(); VP.reqs={}; toast('Đã xóa, dòng vẫn xem lại được ở "Dòng đã xóa"'); render(); };
+  if(r&&r.needReason){ openForm({title:'Xóa dòng sổ quỹ', narrow:true, submit:'Xóa', value:{}, fields:[{key:'info',type:'html',full:true,html:`<div class="small">${esc(r.content)} · ${(r.kind==='thu'?'+':'−')+qVnd(r.amount)}${r.request?'<div class="small muted">Đề xuất gắn với dòng chi này sẽ trở về Chờ chi.</div>':''}</div>`},{key:'reason',label:'Lý do xóa',type:'textarea',req:true,full:true}],
+    onSave:v=>go(v.reason)}); return; }
+  if(!await confirmBox('Xóa dòng sổ quỹ ghi nhầm hôm nay?'+(r&&r.request?' Đề xuất gắn với dòng chi này sẽ trở về Chờ chi.':''))) return;
+  try{ await go(''); }catch(e){ toast(errText(e),'err'); } };
 function quyFundForm(f){ const d=VP.quy[quyKey()]||{};
   openForm({title:f?'Sửa quỹ':'Lập quỹ', narrow:true, value:f? {name:f.name, departmentId:f.departmentId||'', keeperUserId:f.keeperUserId||'', closed:f.closed?'1':''} : {name:'Quỹ công ty'},
     fields:[{key:'name',label:'Tên quỹ',req:true,full:true,ph:'Ví dụ: Quỹ Phòng Dự án - Kỹ thuật'},

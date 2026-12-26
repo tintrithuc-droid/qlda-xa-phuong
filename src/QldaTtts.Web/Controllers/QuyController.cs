@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -93,6 +94,32 @@ public class QuyController : ApiControllerBase
 
     private bool CanEdit(Fund f, HashSet<string> managed) => !f.Closed && (CanAdmin || f.KeeperUserId == Uc.User!.Id || (f.DepartmentId is { } d && managed.Contains(d)));
     private bool CanView(Fund f, Employee? me, HashSet<string> managed) => CanEdit(f, managed) || CanAdmin || Uc.Can("luong") || (f.DepartmentId is not null && f.DepartmentId == me?.DepartmentId);
+    /// <summary>Bản 1.10.49 (anh Trí đồng ý 26/12/2026): qua ngày 5 tháng sau thì sổ tháng trước khóa, không ghi, không xóa; sửa bằng dòng điều chỉnh tháng này.</summary>
+    public static bool MonthLocked(DateOnly date)
+    {
+        var today = DateOnly.FromDateTime(VnTime.Now); var cur = new DateOnly(today.Year, today.Month, 1);
+        if (date >= cur) return false;
+        return !(date >= cur.AddMonths(-1) && today.Day <= 5);
+    }
+    private bool SameDayOwn(FundEntry x) => x.CreatedByName == Uc.User!.Name && DateOnly.FromDateTime(VnTime.ToVn(x.CreatedAt)) == DateOnly.FromDateTime(VnTime.Now);
+    /// <summary>Người giữ quỹ chỉ tự xóa dòng mình ghi trong ngày; dòng cũ hơn chỉ Kế toán, Giám đốc xóa (ghi lý do); tháng đã khóa thì không ai xóa.</summary>
+    private bool CanDel(Fund f, FundEntry x, HashSet<string> managed, DateTime? cut) => CanEdit(f, managed) && !MonthLocked(x.Date) && !Before(x, cut) && (CanAdmin || SameDayOwn(x));
+    /// <summary>Bản 1.10.49 (anh Trí 26/12/2026 "xem như hôm nay làm sạch và chốt"): mốc chốt sổ của quỹ; dòng trước mốc khóa, không tính vào thu chi trong tháng, vẫn tra cứu được.</summary>
+    public const string CutKey = "quy-chot:";
+    /// <summary>Mốc chốt là thời điểm (giờ UTC): dòng ghi trước thời điểm đó là dòng cũ đã làm sạch.</summary>
+    public static async Task<Dictionary<string, DateTime>> Cutoffs(AppDbContext db) =>
+        (await db.Settings.AsNoTracking().Where(x => x.Key.StartsWith(CutKey)).ToListAsync())
+        .Where(x => DateTime.TryParse(x.Value, null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out _))
+        .ToDictionary(x => x.Key[CutKey.Length..], x => DateTime.Parse(x.Value!, null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal));
+    private static bool Before(FundEntry x, DateTime? cut) => cut is { } c && x.CreatedAt < c;
+    private static DateOnly CutDay(DateTime c) => DateOnly.FromDateTime(VnTime.ToVn(c));
+    private const string DelKey = "quy-xoa:";
+    public record Deleted(string Id, string Kind, DateOnly Date, decimal Amount, string Content, string? Person, string? Request, string? CreatedByName, string DeletedBy, DateTime DeletedAt, string? Reason);
+    private async Task<List<Deleted>> DeletedOf(string fundId)
+    {
+        var v = (await Db.Settings.AsNoTracking().FirstOrDefaultAsync(x => x.Key == DelKey + fundId))?.Value;
+        try { return string.IsNullOrEmpty(v) ? new() : JsonSerializer.Deserialize<List<Deleted>>(v) ?? new(); } catch (JsonException) { return new(); }
+    }
 
     private async Task<Dictionary<string, decimal>> Balances() =>
         (await Db.FundEntries.AsNoTracking().GroupBy(x => x.FundId).Select(g => new { g.Key, B = g.Sum(x => x.Kind == "thu" ? x.Amount : -x.Amount) }).ToListAsync())
@@ -129,7 +156,9 @@ public class QuyController : ApiControllerBase
         var bal = await Balances();
         var m = month is { Length: 7 } && DateOnly.TryParse(month + "-01", out var mf) ? mf : new DateOnly(VnTime.Now.Year, VnTime.Now.Month, 1);
         var ids = funds.Select(f => f.Id).ToList();
-        var monthRows = await Db.FundEntries.AsNoTracking().Where(x => ids.Contains(x.FundId) && x.Date >= m && x.Date < m.AddMonths(1)).ToListAsync();
+        var cuts = await Cutoffs(Db);
+        var monthRows = (await Db.FundEntries.AsNoTracking().Where(x => ids.Contains(x.FundId) && x.Date >= m && x.Date < m.AddMonths(1)).ToListAsync())
+            .Where(x => !cuts.TryGetValue(x.FundId, out var c) || x.CreatedAt >= c).ToList(); // số trong tháng chỉ tính dòng ghi sau mốc chốt sổ
         var depts = await Db.Departments.AsNoTracking().ToDictionaryAsync(d => d.Id, d => d.Name);
         var users = await Db.Users.AsNoTracking().ToDictionaryAsync(u => u.Id, u => u.Name);
         var emps = await Db.Employees.AsNoTracking().ToDictionaryAsync(e => e.Id);
@@ -161,14 +190,14 @@ public class QuyController : ApiControllerBase
         var debts = await Debts(Db, ids);
         return Ok(new
         {
-            month = m.ToString("yyyy-MM"), canAdmin = CanAdmin,
+            month = m.ToString("yyyy-MM"), canAdmin = CanAdmin, fundCheck = PaySettings.Load(Db).FundCheck,
             funds = funds.Select(f => new
             {
                 f.Id, f.Name, f.DepartmentId, departmentName = f.DepartmentId is null ? null : depts.GetValueOrDefault(f.DepartmentId), f.KeeperUserId,
                 keeperName = f.KeeperUserId is null ? null : users.GetValueOrDefault(f.KeeperUserId), f.Closed,
                 balance = bal.GetValueOrDefault(f.Id), inMonth = monthRows.Where(x => x.FundId == f.Id && x.Kind == "thu").Sum(x => x.Amount),
                 outMonth = monthRows.Where(x => x.FundId == f.Id && x.Kind == "chi").Sum(x => x.Amount),
-                debt = debts.Where(d => d.FundId == f.Id).Sum(d => d.Left), canEdit = CanEdit(f, managed)
+                debt = debts.Where(d => d.FundId == f.Id).Sum(d => d.Left), canEdit = CanEdit(f, managed), cutoff = cuts.TryGetValue(f.Id, out var cf) ? cf : (DateTime?)null
             }),
             pending, debts = debts.Where(d => d.Left > 0),
             departments = CanAdmin ? depts.Select(d => new { id = d.Key, name = d.Value }).OrderBy(d => d.name).ToList() : null,
@@ -206,13 +235,38 @@ public class QuyController : ApiControllerBase
         var f = await Db.Funds.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id); if (f is null) return NotFound();
         var (me, managed) = await Who(); if (!CanView(f, me, managed)) return Denied();
         var m = month is { Length: 7 } && DateOnly.TryParse(month + "-01", out var mf) ? mf : new DateOnly(VnTime.Now.Year, VnTime.Now.Month, 1);
-        var open = await Db.FundEntries.AsNoTracking().Where(x => x.FundId == id && x.Date < m).SumAsync(x => x.Kind == "thu" ? x.Amount : -x.Amount);
-        var rows = await Db.FundEntries.AsNoTracking().Where(x => x.FundId == id && x.Date >= m && x.Date < m.AddMonths(1)).OrderBy(x => x.Date).ThenBy(x => x.CreatedAt).ToListAsync();
-        var rids = rows.Where(x => x.RequestId != null).Select(x => x.RequestId!).Distinct().ToList();
+        var cut = (await Cutoffs(Db)).TryGetValue(id, out var c0) ? c0 : (DateTime?)null;
+        var end = m.AddMonths(1);
+        var all = await Db.FundEntries.AsNoTracking().Where(x => x.FundId == id && x.Date >= m && x.Date < end).OrderBy(x => x.Date).ThenBy(x => x.CreatedAt).ToListAsync();
+        var before = all.Where(x => Before(x, cut)).ToList(); // dòng ghi trước mốc chốt: khóa, chỉ tra cứu
+        var rows = all.Where(x => !Before(x, cut)).ToList();
+        var open = await Db.FundEntries.AsNoTracking().Where(x => x.FundId == id && x.Date < m).SumAsync(x => x.Kind == "thu" ? x.Amount : -x.Amount)
+            + before.Sum(x => x.Kind == "thu" ? x.Amount : -x.Amount);
+        var rids = all.Where(x => x.RequestId != null).Select(x => x.RequestId!).Distinct().ToList();
         var codes = await Db.Requests.AsNoTracking().Where(r => rids.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.Code + " · " + r.Type);
         var bal = open;
-        var list = rows.Select(x => { bal += x.Kind == "thu" ? x.Amount : -x.Amount; return new { x.Id, x.Kind, x.Date, x.Amount, x.Content, x.Person, x.RequestId, request = x.RequestId is null ? null : codes.GetValueOrDefault(x.RequestId), x.CreatedByName, balance = bal, canDelete = CanEdit(f, managed) && (CanAdmin || x.CreatedByName == Uc.User.Name) }; }).ToList();
-        return Ok(new { month = m.ToString("yyyy-MM"), open, close = bal, rows = list });
+        var list = rows.Select(x => { bal += x.Kind == "thu" ? x.Amount : -x.Amount; return new { x.Id, x.Kind, x.Date, x.Amount, x.Content, x.Person, x.RequestId, request = x.RequestId is null ? null : codes.GetValueOrDefault(x.RequestId), x.CreatedByName, balance = bal, canDelete = CanDel(f, x, managed, cut), needReason = !SameDayOwn(x) }; }).ToList();
+        var deleted = (await DeletedOf(id)).Where(d => d.Date >= m && d.Date < m.AddMonths(1)).OrderBy(d => d.Date).ToList();
+        return Ok(new { month = m.ToString("yyyy-MM"), open, close = bal, rows = list, deleted, locked = MonthLocked(end.AddDays(-1)) || (cut is { } ce && CutDay(ce) >= end), cutoff = cut,
+            before = before.Select(x => new { x.Id, x.Kind, x.Date, x.Amount, x.Content, x.Person, request = x.RequestId is null ? null : codes.GetValueOrDefault(x.RequestId), x.CreatedByName }) });
+    }
+
+    public record CutBody(bool? Ok);
+    /// <summary>Chốt sổ quỹ tại một ngày (Kế toán, Giám đốc): dòng trước ngày đó khóa, số thu chi trong tháng tính từ ngày chốt; tồn chuyển sang giữ nguyên.</summary>
+    [HttpPost("{id}/chot-so")]
+    public async Task<IActionResult> Cut(string id, [FromBody] CutBody b)
+    {
+        await Uc.LoadAsync(); if (Uc.User is null) return NotSignedIn();
+        if (!CanAdmin) return Denied("Kế toán hoặc Giám đốc chốt sổ quỹ.");
+        var f = await Db.Funds.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id); if (f is null) return NotFound();
+        var now = DateTime.UtcNow; var d = CutDay(now);
+        var st = await Db.Settings.FirstOrDefaultAsync(x => x.Key == CutKey + id);
+        if (st is null) { st = new AppSetting { Key = CutKey + id }; Db.Settings.Add(st); }
+        st.Value = now.ToString("O"); st.UpdatedAt = DateTime.UtcNow; st.UpdatedBy = Uc.User.Username;
+        var bal = await Db.FundEntries.Where(x => x.FundId == id).SumAsync(x => x.Kind == "thu" ? x.Amount : -x.Amount);
+        Uc.Log("Chốt sổ quỹ", "Quỹ", $"{f.Name}: chốt ngày {d:dd/MM/yyyy}, tồn chuyển sang {M(bal)} đ");
+        await Db.SaveChangesAsync();
+        return Ok(new { cutoff = now, balance = bal });
     }
 
     public record FundBody(string? Name, string? DepartmentId, string? KeeperUserId, bool? Closed);
@@ -249,6 +303,8 @@ public class QuyController : ApiControllerBase
         if (b.Amount <= 0) return Error(400, "Ghi số tiền.");
         var date = b.Date ?? DateOnly.FromDateTime(VnTime.Now);
         if (date > DateOnly.FromDateTime(VnTime.Now)) return Error(400, "Không ghi sổ quỹ cho ngày sau hôm nay.");
+        if (MonthLocked(date)) return Error(400, $"Sổ quỹ tháng {date:MM/yyyy} đã khóa (qua ngày 5 tháng sau). Ghi dòng điều chỉnh vào tháng này.");
+        if ((await Cutoffs(Db)).TryGetValue(id, out var cutA) && date < CutDay(cutA)) return Error(400, $"Sổ quỹ đã chốt ngày {CutDay(cutA):dd/MM/yyyy}: không ghi cho ngày trước mốc chốt.");
         var bal = await Db.FundEntries.Where(x => x.FundId == id).SumAsync(x => x.Kind == "thu" ? x.Amount : -x.Amount);
         Request? r = null;
         if (!string.IsNullOrEmpty(b.RequestId))
@@ -279,6 +335,8 @@ public class QuyController : ApiControllerBase
                 if (b.Amount > left) return Error(400, $"Khoản {r.Code} chỉ còn nợ {M(left)} đ.");
             }
         }
+        // Bản 1.10.49 (anh Trí: "Thịnh nhập quỹ thì ai duyệt để có quỹ"): người giữ quỹ không tự ghi thu; nhập quỹ qua đề xuất "Nhập quỹ" Giám đốc duyệt (hoàn ứng vẫn ghi như cũ)
+        if (b.Kind == "thu" && r is null && !CanAdmin && PaySettings.Load(Db).FundCheck) return Error(400, "Nhập quỹ phải qua đề xuất \"Nhập quỹ\" được Giám đốc duyệt: tạo đề xuất ở mục Đề xuất, duyệt xong bấm Ghi nhập.");
         if (b.Kind == "chi" && b.Amount > bal) return Error(400, $"Quỹ còn {M(bal)} đ, không đủ chi {M(b.Amount)} đ. Nhập quỹ trước rồi mới chi.");
         var content = (b.Content ?? "").Trim();
         if (content.Length == 0) content = r is null ? "" : b.Kind == "chi" ? $"Chi {r.Type.ToLower()} {r.Code}" : r.Type == "Nhập quỹ" ? $"Nhập quỹ theo {r.Code}" : $"Hoàn ứng {r.Code}";
@@ -299,13 +357,18 @@ public class QuyController : ApiControllerBase
     }
 
     [HttpDelete("dong/{eid}")]
-    public async Task<IActionResult> Delete(string eid)
+    public async Task<IActionResult> Delete(string eid, [FromQuery(Name = "ly-do")] string? reason)
     {
         await Uc.LoadAsync(); if (Uc.User is null) return NotSignedIn();
         var x = await Db.FundEntries.FirstOrDefaultAsync(e => e.Id == eid); if (x is null) return NotFound();
         var f = await Db.Funds.FirstAsync(z => z.Id == x.FundId);
         var (_, managed) = await Who();
-        if (!CanEdit(f, managed) || (!CanAdmin && x.CreatedByName != Uc.User.Name)) return Denied("Người ghi dòng này, kế toán hoặc Giám đốc xóa được.");
+        if (MonthLocked(x.Date)) return Error(409, $"Sổ quỹ tháng {x.Date:MM/yyyy} đã khóa: không xóa được, ghi dòng điều chỉnh vào tháng này.");
+        var cutD = (await Cutoffs(Db)).TryGetValue(f.Id, out var cd) ? cd : (DateTime?)null;
+        if (Before(x, cutD)) return Error(409, $"Sổ quỹ đã chốt ngày {CutDay(cutD!.Value):dd/MM/yyyy}: dòng ghi trước mốc chốt không xóa được.");
+        if (!CanDel(f, x, managed, cutD)) return Denied(CanEdit(f, managed) && x.CreatedByName == Uc.User.Name ? "Dòng ghi từ hôm trước: nhờ Kế toán hoặc Giám đốc xóa (ghi lý do)." : "Người ghi dòng này (trong ngày), Kế toán hoặc Giám đốc xóa được.");
+        reason = (reason ?? "").Trim();
+        if (!SameDayOwn(x) && reason.Length == 0) return Error(400, "Ghi lý do xóa.");
         if (x.Kind == "thu")
         {
             var bal = await Db.FundEntries.Where(e => e.FundId == x.FundId).SumAsync(e => e.Kind == "thu" ? e.Amount : -e.Amount);
@@ -317,8 +380,14 @@ public class QuyController : ApiControllerBase
             var r = await Db.Requests.FirstOrDefaultAsync(q => q.Id == rid);
             if (r is not null && r.FundId == x.FundId) { r.PaidAt = null; r.PaidByName = null; r.FundId = null; r.UpdatedAt = DateTime.UtcNow; r.UpdatedBy = Uc.User.Username; }
         }
+        // dòng đã xóa vẫn xem lại được trong sổ: người xóa, giờ, lý do
+        var code = x.RequestId is null ? null : (await Db.Requests.AsNoTracking().FirstOrDefaultAsync(q => q.Id == x.RequestId))?.Code;
+        var dl = await DeletedOf(f.Id); dl.Add(new Deleted(x.Id, x.Kind, x.Date, x.Amount, x.Content, x.Person, code, x.CreatedByName, Uc.User.Name, DateTime.UtcNow, reason.Length == 0 ? null : reason[..Math.Min(500, reason.Length)]));
+        var st = await Db.Settings.FirstOrDefaultAsync(z => z.Key == DelKey + f.Id);
+        if (st is null) { st = new AppSetting { Key = DelKey + f.Id }; Db.Settings.Add(st); }
+        st.Value = JsonSerializer.Serialize(dl); st.UpdatedAt = DateTime.UtcNow; st.UpdatedBy = Uc.User.Username;
         Db.FundEntries.Remove(x);
-        Uc.Log("Xóa dòng sổ quỹ", "Quỹ", $"{f.Name}: {x.Kind} {M(x.Amount)} đ {x.Content}");
+        Uc.Log("Xóa dòng sổ quỹ", "Quỹ", $"{f.Name}: {x.Kind} {M(x.Amount)} đ {x.Content}{(reason.Length > 0 ? " · Lý do: " + reason : "")}");
         await Db.SaveChangesAsync();
         return Ok(new { ok = true });
     }

@@ -162,6 +162,11 @@ public static class Upgrades
             {
                 if (db.Employees.Any(e => e.EworkId != null))
                 { var ps = QldaTtts.Web.Controllers.PaySettings.Load(db); if (!ps.FundCheck) { ps.FundCheck = true; ps.Save(db, "he-thong"); } }
+                // anh Trí 26/12/2026: "xem như hôm nay làm sạch và chốt" -> mốc chốt sổ lúc cài bản này (26/12/2026) cho các quỹ đang có (Thịnh xác nhận tồn 395.103 đ)
+                if (db.Employees.Any(e => e.EworkId != null))
+                    foreach (var f in db.Funds.Where(f => !f.Closed).ToList())
+                        if (!db.Settings.Any(x => x.Key == QldaTtts.Web.Controllers.QuyController.CutKey + f.Id))
+                            db.Settings.Add(new AppSetting { Key = QldaTtts.Web.Controllers.QuyController.CutKey + f.Id, Value = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
                 db.Settings.Add(new AppSetting { Key = key, Value = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
                 db.SaveChanges();
             }

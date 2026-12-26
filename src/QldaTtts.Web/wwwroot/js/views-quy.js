@@ -36,21 +36,26 @@ VIEWS['quy']=()=>{
   const head=`<div class="head"><div class="grow"><h1>Sổ quỹ</h1></div>${quyMonthNav()}${d.canAdmin?'<button class="btn" data-act="quy-new">+ Lập quỹ</button>':''}</div>`;
   if(!d.funds.length) return head+`<div class="card"><div class="empty">${d.canAdmin?'Chưa có quỹ nào. Bấm "Lập quỹ" để tạo Quỹ công ty hoặc quỹ của phòng.':'Bạn chưa được xem quỹ nào.'}</div></div>`;
   const sel=d.funds.find(f=>f.id===S.f.quyf)||d.funds[0];
-  const pend=d.pending.filter(p=>p.funds.includes(sel.id)), debts=d.debts.filter(x=>x.fundId===sel.id);
+  const pend0=d.pending.filter(p=>p.funds.includes(sel.id)), pend=pend0.filter(p=>p.type!=='Nhập quỹ'), inq=pend0.filter(p=>p.type==='Nhập quỹ'), debts=d.debts.filter(x=>x.fundId===sel.id);
   const pick=d.funds.length>1?`<div class="quy-pick" role="group" aria-label="Chọn quỹ">${d.funds.map(f=>`<button type="button" class="${f.id===sel.id?'on':''}" aria-pressed="${f.id===sel.id}" data-act="quy-sel" data-id="${esc(f.id)}"><span>${esc(f.name)}</span><b>${quyShort(f.balance)}</b></button>`).join('')}</div>`:'';
-  const tabs=[['cho','Chờ chi',pend.length],['so','Sổ thu chi',0],['ung','Đang ứng, chưa trả',debts.length]];
-  const t=tabs.some(x=>x[0]===S.tab.quy)? S.tab.quy : pend.length?'cho':'so';
+  const tabs=[['cho',inq.length?'Chờ chi, chờ nhập':'Chờ chi',pend.length+inq.length],['so','Sổ thu chi',0],['ung','Đang ứng, chưa trả',debts.length]];
+  const t=tabs.some(x=>x[0]===S.tab.quy)? S.tab.quy : pend.length||inq.length?'cho':'so';
   let body='';
   const selIds=VP.quySel||(VP.quySel=new Set());
   const start=sel.canEdit&&pend.length? `<details class="card quy-start"${sel.balance<=0&&!sel.inMonth&&!sel.outMonth?' open':''}><summary><b>Chốt sổ: xử lý các khoản tồn</b> <span class="small muted">làm một lần khi bắt đầu dùng sổ quỹ</span></summary>
       <ol class="small" style="margin:8px 0 4px 18px;padding:0;line-height:1.6"><li><b>Nhập quỹ</b> số tiền quỹ đang thực có hôm nay (theo sổ tay, Excel), nội dung "Tồn quỹ đầu kỳ".</li>
       <li>Khoản nào <b>đã đưa tiền rồi</b> (đã trừ trong số tồn ở bước 1): tích chọn rồi bấm <b>Đã chi trước</b>. Phần mềm chỉ ghi nhận đã chi, không trừ quỹ lần nữa.</li>
       <li>Khoản <b>chưa đưa tiền</b>: để nguyên. Khi đưa tiền thì bấm <b>Chi</b> ở dòng đó, quỹ tự trừ.</li></ol></details>` : '';
-  if(t==='cho') body=pend.length? start+`<div class="card quy-list">${sel.canEdit?`<div class="quy-bulk"><label><input type="checkbox" data-act="quy-all"${pend.every(p=>selIds.has(p.id))?' checked':''}> Chọn tất cả</label><span class="grow"></span>${selIds.size?`<span class="small">Đã chọn ${[...selIds].filter(i=>pend.some(p=>p.id===i)).length} khoản · ${qVnd(sum(pend.filter(p=>selIds.has(p.id)),p=>N(p.amount)))}</span><button class="btn" data-act="quy-pre">Đã chi trước (không ghi sổ)</button>`:''}</div>`:''}${pend.map(p=>`<div class="quy-pi">${sel.canEdit?`<input type="checkbox" class="quy-ck" data-act="quy-ck" data-id="${esc(p.id)}"${selIds.has(p.id)?' checked':''} aria-label="Chọn ${esc(p.code)}">`:''}${quyAv(p.name)}
+  /* Bản 1.10.49: đề xuất nhập quỹ Giám đốc đã duyệt: người giữ quỹ nhận tiền rồi bấm Ghi nhập */
+  const inqBox=inq.length? `<div class="card quy-list quy-inq"><h3 class="quy-h">Nhập quỹ đã duyệt, chờ ghi thu</h3>${inq.map(p=>`<div class="quy-pi">${quyAv(p.name)}
+      <div class="quy-w"><b>${esc(p.name||'')}</b><span class="quy-t in">Nhập quỹ</span></div>
+      <div class="quy-d">${esc(p.title||p.reason||'')}<div class="small muted">${esc(p.code)} · ${esc(p.approverName||'')} duyệt ${fmtDate(p.decidedAt)}</div></div>
+      <b class="quy-amt quy-in">+${qVnd(p.amount)}</b>${sel.canEdit?`<button class="btn primary" data-act="quy-in" data-id="${esc(p.id)}" aria-label="Ghi nhập ${esc(p.code)}">Ghi nhập</button>`:''}</div>`).join('')}</div>` : '';
+  if(t==='cho') body=inqBox+(pend.length? start+`<div class="card quy-list">${sel.canEdit?`<div class="quy-bulk"><label><input type="checkbox" data-act="quy-all"${pend.every(p=>selIds.has(p.id))?' checked':''}> Chọn tất cả</label><span class="grow"></span>${selIds.size?`<span class="small">Đã chọn ${[...selIds].filter(i=>pend.some(p=>p.id===i)).length} khoản · ${qVnd(sum(pend.filter(p=>selIds.has(p.id)),p=>N(p.amount)))}</span><button class="btn" data-act="quy-pre">Đã chi trước (không ghi sổ)</button>`:''}</div>`:''}${pend.map(p=>`<div class="quy-pi">${sel.canEdit?`<input type="checkbox" class="quy-ck" data-act="quy-ck" data-id="${esc(p.id)}"${selIds.has(p.id)?' checked':''} aria-label="Chọn ${esc(p.code)}">`:''}${quyAv(p.name)}
       <div class="quy-w"><b>${esc(p.name||'')}</b><span class="quy-t ${p.type==='Thanh toán'||p.type==='Xăng xe'?'pay':'adv'}">${esc(p.type)}</span></div>
       <div class="quy-d">${esc(p.title||p.reason||'')}<div class="small muted">${esc(p.code)} · ngày ${fmtDate(p.date)} · ${esc(p.approverName||'')} duyệt ${fmtDate(p.decidedAt)}</div></div>
       <b class="quy-amt">${qVnd(p.amount)}</b>${sel.canEdit?`<button class="btn primary" data-act="quy-pay" data-id="${esc(p.id)}" aria-label="Chi ${esc(p.code)}">Chi</button>`:''}</div>`).join('')}
-      <div class="quy-sum"><span>Tổng chờ chi</span><b>${qVnd(sum(pend,p=>N(p.amount)))}</b></div></div>` : emptyBox('Không có đề xuất nào chờ chi.');
+      <div class="quy-sum"><span>Tổng chờ chi</span><b>${qVnd(sum(pend,p=>N(p.amount)))}</b></div></div>` : emptyBox('Không có đề xuất nào chờ chi.'));
   else if(t==='ung') body=debts.length? `<div class="card quy-list">${debts.map(x=>`<div class="quy-pi">${quyAv(x.name)}
       <div class="quy-w"><b>${esc(x.name)}</b><span class="quy-t adv">${esc(x.type)}</span></div>
       <div class="quy-d"><div class="quy-prog"><i style="width:${Math.round(x.repaid*100/x.paid)}%"></i></div><div class="small muted">${esc(x.code)} · đã trả ${qVnd(x.repaid)} / ${qVnd(x.paid)} · ứng ngày ${fmtDate(x.paidDate)}</div></div>
@@ -78,6 +83,10 @@ ACT['quy-pay']=id=>{ const f=quyFund(), d=VP.quy[quyKey()]; const p=d&&d.pending
   openForm({title:`Chi ${p.type.toLowerCase()} ${p.code}`, narrow:true, submit:'Chi', value:{date:TODAY, amount:p.amount, content:`Chi ${p.type.toLowerCase()} ${p.code}: ${p.title||p.reason||''}`.trim(), person:p.name},
     fields:[{key:'info',label:'',type:'html',full:true,html:`<div class="small muted">Tồn quỹ ${qVnd(f.balance)}.${p.type!=='Thanh toán'?' Đây là khoản ứng: lương vẫn nhận đủ, người ứng trả lại quỹ sau (Thu hoàn ứng).':''}</div>`},...quyFields()],
     onSave:v=>quyPost(f,{kind:'chi', date:v.date, amount:v.amount, content:v.content, person:v.person, requestId:id}, 'Đã chi '+qVnd(v.amount))}); };
+ACT['quy-in']=id=>{ const f=quyFund(), d=VP.quy[quyKey()]; const p=d&&d.pending.find(x=>x.id===id); if(!f||!p) return;
+  openForm({title:`Ghi nhập quỹ ${p.code}`, narrow:true, submit:'Ghi thu', value:{date:TODAY, amount:p.amount, content:`Nhập quỹ theo ${p.code}: ${p.title||p.reason||''}`.trim(), person:p.approverName||''},
+    fields:[{key:'info',label:'',type:'html',full:true,html:'<div class="small muted">Ghi khi đã nhận tiền. Quỹ tăng ngay, các đề xuất chi gửi được theo số quỹ mới.</div>'},...quyFields()],
+    onSave:v=>quyPost(f,{kind:'thu', date:v.date, amount:v.amount, content:v.content, person:v.person, requestId:id}, 'Đã nhập quỹ '+qVnd(v.amount))}); };
 ACT['quy-back']=rid=>{ const f=quyFund(), d=VP.quy[quyKey()]; const x=d&&d.debts.find(y=>y.requestId===rid); if(!f||!x) return;
   openForm({title:`Thu hoàn ứng: ${x.name}`, narrow:true, submit:'Ghi thu', value:{date:TODAY, amount:x.left, content:`Hoàn ứng ${x.code}`, person:x.name}, fields:quyFields(),
     onSave:v=>quyPost(f,{kind:'thu', date:v.date, amount:v.amount, content:v.content, person:v.person, requestId:rid}, 'Đã thu hoàn ứng '+qVnd(v.amount))}); };
@@ -100,7 +109,8 @@ ACT['quy-new']=()=>quyFundForm(null);
 ACT['quy-edit']=id=>{ const d=VP.quy[quyKey()]; quyFundForm(d.funds.find(f=>f.id===id)); };
 
 /* Đề xuất có tiền: hiện "Đã chi" / "Chờ chi" ở danh sách đề xuất */
-function quyReqTag(r){ if(!r||r.status!=='Đã duyệt'||!['Tạm ứng','Ứng lương','Thanh toán','Xăng xe'].includes(r.type)) return '';
+function quyReqTag(r){ if(r&&r.status==='Đã duyệt'&&r.type==='Nhập quỹ') return r.paidAt? pill('Đã nhập quỹ','ok') : pill('Chờ ghi nhập quỹ','warn');
+  if(!r||r.status!=='Đã duyệt'||!['Tạm ứng','Ứng lương','Thanh toán','Xăng xe'].includes(r.type)) return '';
   if(r.paidAt) return /^(Trả qua lương|Đã trả qua lương)/.test(r.paidByName||'')? pill('Đã trả qua lương','ok') : pill('Đã chi','ok');
   if((r.type==='Xăng xe'&&r.payroll!==false)||(r.type==='Tạm ứng'&&r.payroll===true)) return pill('Trả qua lương','');
   return pill('Chờ chi','warn'); }

@@ -155,6 +155,18 @@ public static class Upgrades
         }
 
         // Bản 1.10.46 (anh Trí 25/12/2026): nhận nhiệm vụ ngoài công ty phải có đề xuất đã duyệt; xăng xe đã trả qua lương
+        // Bản 1.10.49 (anh Trí 26/12/2026): đề xuất chi tiền phải đủ quỹ, không đủ thì đề xuất nhập quỹ trước
+        {
+            const string key = "upgrade:1.10.49-kiem-tra-quy";
+            if (!db.Settings.Any(x => x.Key == key))
+            {
+                if (db.Employees.Any(e => e.EworkId != null))
+                { var ps = QldaTtts.Web.Controllers.PaySettings.Load(db); if (!ps.FundCheck) { ps.FundCheck = true; ps.Save(db, "he-thong"); } }
+                db.Settings.Add(new AppSetting { Key = key, Value = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
+                db.SaveChanges();
+            }
+        }
+
         // Bản 1.10.48 (anh Trí 25/12/2026: "Đỗ Hòa, Thanh, Thảo sẽ không có phép năm"): người không chấm công không có phép năm
         {
             const string key = "upgrade:1.10.48-khong-cham-cong-khong-phep";

@@ -53,6 +53,8 @@ public class PaySettings
     public bool PayUnusedLeave { get; set; } = true;
     /// <summary>Bản 1.10.48: làm chưa đủ số tháng này (tính đến 31/12) thì không trả tiền phép chưa nghỉ; 0 = không giới hạn.</summary>
     public int UnusedLeaveMinMonths { get; set; }
+    /// <summary>Bản 1.10.49: gửi, duyệt đề xuất chi tiền (thanh toán, tạm ứng, ứng lương chi từ quỹ) phải đủ quỹ; thiếu thì đề xuất "Nhập quỹ" trước.</summary>
+    public bool FundCheck { get; set; }
     /// <summary>Mặc định đưa đề xuất xăng xe (cộng, không tính thuế) và tạm ứng (trừ) đã duyệt vào lương; từng đề xuất có thể chọn khác.</summary>
     public bool FuelToPayroll { get; set; } = true; public bool AdvanceToPayroll { get; set; }
     /// <summary>Bản 1.10.44 (anh Trí 24/12/2026): ứng lương là xuất quỹ, lương vẫn nhận đủ, người ứng tự trả lại quỹ; bật thì trừ ứng lương vào lương tháng như trước.</summary>

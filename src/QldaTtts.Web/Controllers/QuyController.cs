@@ -47,6 +47,41 @@ public class QuyController : ApiControllerBase
     }
     public static bool IsAdvance(string type) => type is "Tạm ứng" or "Ứng lương";
 
+    /// <summary>Bản 1.10.49 (anh Trí 26/12/2026): "trước khi đề xuất kiểm tra quỹ có đủ để chi không; không đủ thì đề xuất nhập quỹ trước".
+    /// Khoản chi từ quỹ (thanh toán, tạm ứng, ứng lương; không tính khoản trả qua lương).</summary>
+    public static bool NeedsFund(Request r, PaySettings ps) => MoneyTypes.Contains(r.Type) && !ViaPayroll(r, ps);
+    public record Room(bool Applies, string? FundId, string FundName, decimal Balance, decimal Committed, decimal Available);
+    /// <summary>Quỹ chi cho người này: phòng có quỹ riêng thì quỹ phòng, không thì quỹ công ty. Còn dùng được = số tồn − đề xuất đã duyệt chưa chi của cùng quỹ.</summary>
+    public static async Task<Room> RoomFor(AppDbContext db, string employeeId, string? excludeId = null)
+    {
+        var none = new Room(false, null, "", 0, 0, 0);
+        var ps = PaySettings.Load(db); if (!ps.FundCheck) return none;
+        var funds = await db.Funds.AsNoTracking().Where(f => !f.Closed).OrderBy(f => f.CreatedAt).ToListAsync(); if (funds.Count == 0) return none;
+        var emps = await db.Employees.AsNoTracking().ToDictionaryAsync(e => e.Id, e => e.DepartmentId);
+        var dept = emps.GetValueOrDefault(employeeId);
+        var own = funds.Where(f => f.DepartmentId != null).Select(f => f.DepartmentId!).ToHashSet();
+        var mine = dept is not null && own.Contains(dept);
+        var pool = funds.Where(f => mine ? f.DepartmentId == dept : f.DepartmentId == null).ToList(); if (pool.Count == 0) return none;
+        bool InPool(string? d) => mine ? d == dept : d is null || !own.Contains(d);
+        var ids = pool.Select(f => f.Id).ToList();
+        var bal = await db.FundEntries.AsNoTracking().Where(x => ids.Contains(x.FundId)).SumAsync(x => x.Kind == "thu" ? x.Amount : -x.Amount);
+        var open = await db.Requests.AsNoTracking().Where(r => r.Status == "Đã duyệt" && r.PaidAt == null && MoneyTypes.Contains(r.Type) && r.Id != excludeId).ToListAsync();
+        var committed = open.Where(r => !ViaPayroll(r, ps) && InPool(emps.GetValueOrDefault(r.EmployeeId))).Sum(r => r.Amount ?? 0);
+        return new Room(true, pool[0].Id, string.Join(", ", pool.Select(f => f.Name)), bal, committed, bal - committed);
+    }
+    public static string ShortMsg(Room q, decimal amount, bool approving) =>
+        $"{q.FundName} còn dùng được {M(Math.Max(0, q.Available))} đ (tồn {M(q.Balance)} đ, đã duyệt chờ chi {M(q.Committed)} đ), không đủ {M(amount)} đ. "
+        + (approving ? "Người giữ quỹ cần nhập quỹ trước (đề xuất \"Nhập quỹ\" được duyệt, ghi thu vào sổ) rồi mới duyệt được." : "Cần đề xuất \"Nhập quỹ\" trước, nhập quỹ xong mới gửi được đề xuất này.");
+
+    [HttpGet("con-dung")]
+    public async Task<IActionResult> Available()
+    {
+        await Uc.LoadAsync(); if (Uc.User is null) return NotSignedIn();
+        var me = await Db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.UserId == Uc.User.Id); if (me is null) return Ok(new { applies = false });
+        var q = await RoomFor(Db, me.Id);
+        return Ok(new { applies = q.Applies, fundId = q.FundId, fundName = q.FundName, balance = q.Balance, committed = q.Committed, available = q.Available });
+    }
+
     private bool CanAdmin => Uc.IsAdmin || Uc.Can("luong", true) || (Uc.Group?.Perms.TryGetValue("de-xuat:duyet", out var v) == true && v == "1");
 
     private async Task<(Employee? me, HashSet<string> managed)> Who()
@@ -111,6 +146,14 @@ public class QuyController : ApiControllerBase
                 if (ViaPayroll(r, ps)) continue; // trả qua phiếu lương, không chi từ quỹ
                 var dept = emps.TryGetValue(r.EmployeeId, out var e) ? e.DepartmentId : null;
                 var can = editable.Where(f => f.DepartmentId == null || f.DepartmentId == dept).Select(f => f.Id).ToList();
+                if (can.Count == 0) continue;
+                pending.Add(new { r.Id, r.Code, r.Type, r.Title, r.Amount, r.Reason, r.EmployeeId, name = e?.Name, r.ApproverName, r.DecidedAt, date = r.FromAt ?? r.CreatedAt, funds = can });
+            }
+            // Bản 1.10.49: đề xuất nhập quỹ đã duyệt, chưa ghi thu
+            foreach (var r in await Db.Requests.AsNoTracking().Where(r => r.Status == "Đã duyệt" && r.PaidAt == null && r.Type == "Nhập quỹ").OrderBy(r => r.DecidedAt).ToListAsync())
+            {
+                var e = emps.GetValueOrDefault(r.EmployeeId);
+                var can = editable.Where(f => r.FundId is not null ? f.Id == r.FundId : (f.DepartmentId == null || f.DepartmentId == e?.DepartmentId)).Select(f => f.Id).ToList();
                 if (can.Count == 0) continue;
                 pending.Add(new { r.Id, r.Code, r.Type, r.Title, r.Amount, r.Reason, r.EmployeeId, name = e?.Name, r.ApproverName, r.DecidedAt, date = r.FromAt ?? r.CreatedAt, funds = can });
             }
@@ -220,9 +263,16 @@ public class QuyController : ApiControllerBase
                 if (f.DepartmentId is not null && emp?.DepartmentId != f.DepartmentId) return Error(400, "Đề xuất của người phòng khác: chi từ quỹ phòng đó hoặc quỹ công ty.");
                 if (r.Amount is > 0 && b.Amount > r.Amount) return Error(400, $"Số chi không quá số được duyệt {M(r.Amount)} đ.");
             }
+            else if (r.Type == "Nhập quỹ")
+            {
+                if (r.Status != "Đã duyệt") return Error(400, $"Đề xuất nhập quỹ {r.Code} chưa được duyệt.");
+                if (r.PaidAt is not null) return Error(409, $"Đề xuất {r.Code} đã ghi nhập quỹ.");
+                if (r.FundId is not null && r.FundId != id) return Error(400, "Đề xuất này nhập vào quỹ khác.");
+                if (r.Amount is > 0 && b.Amount > r.Amount) return Error(400, $"Số nhập không quá số được duyệt {M(r.Amount)} đ.");
+            }
             else
             {
-                if (!IsAdvance(r.Type)) return Error(400, "Thu theo đề xuất chỉ dùng cho người ứng trả lại quỹ.");
+                if (!IsAdvance(r.Type)) return Error(400, "Thu theo đề xuất chỉ dùng cho người ứng trả lại quỹ hoặc đề xuất nhập quỹ đã duyệt.");
                 var rows = await Db.FundEntries.AsNoTracking().Where(x => x.RequestId == r.Id && x.FundId == id).ToListAsync();
                 var left = rows.Where(x => x.Kind == "chi").Sum(x => x.Amount) - rows.Where(x => x.Kind == "thu").Sum(x => x.Amount);
                 if (left <= 0) return Error(400, $"Khoản {r.Code} không còn nợ quỹ này.");
@@ -231,7 +281,7 @@ public class QuyController : ApiControllerBase
         }
         if (b.Kind == "chi" && b.Amount > bal) return Error(400, $"Quỹ còn {M(bal)} đ, không đủ chi {M(b.Amount)} đ. Nhập quỹ trước rồi mới chi.");
         var content = (b.Content ?? "").Trim();
-        if (content.Length == 0) content = r is null ? "" : b.Kind == "chi" ? $"Chi {r.Type.ToLower()} {r.Code}" : $"Hoàn ứng {r.Code}";
+        if (content.Length == 0) content = r is null ? "" : b.Kind == "chi" ? $"Chi {r.Type.ToLower()} {r.Code}" : r.Type == "Nhập quỹ" ? $"Nhập quỹ theo {r.Code}" : $"Hoàn ứng {r.Code}";
         if (content.Length == 0) return Error(400, "Ghi nội dung thu, chi.");
         var x = new FundEntry
         {
@@ -241,6 +291,7 @@ public class QuyController : ApiControllerBase
         };
         if (r is not null && x.Person is null) x.Person = (await Db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == r.EmployeeId))?.Name;
         Db.FundEntries.Add(x);
+        if (r is not null && r.Type == "Nhập quỹ") { r.PaidAt = DateTime.UtcNow; r.PaidByName = $"Đã nhập quỹ ({Uc.User.Name} ghi {VnTime.Now:dd/MM/yyyy})"; r.FundId = id; r.UpdatedAt = DateTime.UtcNow; r.UpdatedBy = Uc.User.Username; }
         if (r is not null && b.Kind == "chi") { r.PaidAt = DateTime.UtcNow; r.PaidByName = Uc.User.Name; r.FundId = id; r.UpdatedAt = DateTime.UtcNow; r.UpdatedBy = Uc.User.Username; }
         Uc.Log(b.Kind == "thu" ? "Nhập quỹ" : "Chi quỹ", "Quỹ", $"{f.Name}: {M(x.Amount)} đ {x.Content}");
         await Db.SaveChangesAsync();

@@ -159,7 +159,7 @@ setInterval(()=>{ const c=document.getElementById('vp_clock'); if(c){ const n=ne
 const VP_REQ_FIELDS = {
   'Nghỉ phép':['range','days','reason'], 'Nghỉ việc riêng có lương':['range','days','reason'], 'Nghỉ không lương':['range','days','reason'], 'Nghỉ ốm, thai sản (BHXH)':['range','days','reason'], 'Làm việc online':['range','days','reason'], 'Công tác':['range','days','place','reason'],
   'Tăng ca':['otkind','day','times','hours','reason'], 'Đi muộn, về sớm':['day','times','reason'], 'Quên điểm danh':['day','times','reason'],
-  'Xăng xe':['day','place','km','reason'], 'Tạm ứng':['title','amount','reason'], 'Ứng lương':['amount','reason'], 'Thanh toán':['title','amount','reason'],
+  'Xăng xe':['day','place','km','reason'], 'Tạm ứng':['title','amount','reason'], 'Ứng lương':['amount','reason'], 'Thanh toán':['title','amount','reason'], 'Nhập quỹ':['title','amount','reason'],
   'Giải chi':['title','amount','reason'], 'Kiểm tra thanh toán':['title','amount','reason'], 'Gia hạn công việc':['title','due','reason'],
   'Mở lại công việc':['title','reason'], 'Làm việc':['title','range','reason'], 'Khác':['title','range','reason']};
 const VP_KM = 2000;
@@ -169,7 +169,7 @@ const VP_TYPE_NNV = {'Quên điểm danh':'Quên nhận nhiệm vụ','Đi muộ
 const vpOldEw = r => /^DX-EW/.test(r.code||'') && (r.status==='Đã hủy' || r.type==='Đăng ký tăng ca (e-work)');
 const vpTypeLabel = t => (vpSimple() && VP_TYPE_NNV[t]) || t;
 const VP_TYPE_GROUPS = [['Nghỉ',['Nghỉ phép','Nghỉ việc riêng có lương','Nghỉ không lương','Nghỉ ốm, thai sản (BHXH)']],
-  ['Thời gian',['Tăng ca','Công tác','Đi muộn, về sớm','Quên điểm danh']], ['Chi phí',['Tạm ứng','Ứng lương','Thanh toán','Giải chi','Kiểm tra thanh toán','Xăng xe']], ['Khác',['Khác']]];
+  ['Thời gian',['Tăng ca','Công tác','Đi muộn, về sớm','Quên điểm danh']], ['Chi phí',['Nhập quỹ','Tạm ứng','Ứng lương','Thanh toán','Giải chi','Kiểm tra thanh toán','Xăng xe']], ['Khác',['Khác']]];
 const VP_OT_KINDS = ['Tăng ca đảm bảo tiến độ dự án (bình thường)', 'Tăng ca theo yêu cầu (gấp)'];
 function vpStatus(s){ return pill(s||'', s==='Đã duyệt'?'ok':s==='Từ chối'?'bad':s==='Đã hủy'?'':'warn'); }
 function vpRange(r){ const f=r.fromAt?parseTs(r.fromAt):null, t=r.toAt?parseTs(r.toAt):null; if(!f) return '';
@@ -205,6 +205,12 @@ ACT['vp-req-form']=async (type, el, ev, rec)=>{
   let otTasks=[]; if(type==='Tăng ca'){ try{ otTasks=await api('GET','/api/vp/viec/chon'); }catch(_){ otTasks=[]; } } const fs=VP_REQ_FIELDS[type]||['title','range','reason']; const st=VP.st.settings;
   const [fd,ft]=vpSplit(r.fromAt), [td,tt]=vpSplit(r.toAt);
   const F=[];
+  /* Bản 1.10.49 (anh Trí 26/12): đề xuất chi tiền xem trước quỹ còn dùng được; không đủ thì đề xuất nhập quỹ trước */
+  const money=['Thanh toán','Tạm ứng','Ứng lương','Nhập quỹ'].includes(type); let room=null;
+  if(money){ try{ room=await api('GET','/api/vp/quy/con-dung'); }catch(_){ room=null; } }
+  if(room&&room.applies) F.push({key:'_q',type:'html',html: type==='Nhập quỹ'
+    ? `<div class="fld full small muted"><span>Nhập vào <b>${esc(room.fundName)}</b> (tồn ${fmtN(room.balance)} đ, đã duyệt chờ chi ${fmtN(room.committed)} đ). Giám đốc duyệt; nhận tiền xong người giữ quỹ bấm <b>Ghi nhập</b> ở Sổ quỹ.</span></div>`
+    : `<div class="fld full small"><span class="${room.available>0?'muted':'bad'}">${esc(room.fundName)} còn dùng được <b>${fmtN(Math.max(0,room.available))} đ</b>${room.committed?` (tồn ${fmtN(room.balance)} đ, đã duyệt chờ chi ${fmtN(room.committed)} đ)`:''}. Số tiền đề xuất không vượt số này; thiếu thì đề xuất <b>Nhập quỹ</b> trước.</span></div>`});
   if(fs.includes('title')) F.push({key:'title', label: type==='Gia hạn công việc'||type==='Mở lại công việc'?'Công việc':'Nội dung', req:true, full:true});
   if(fs.includes('range')) F.push({key:'fd',label:'Từ ngày',type:'date',req:true},{key:'ft',label:'Từ giờ',ph:st.morningStart||'08:00',def:st.morningStart||'08:00'},{key:'td',label:'Đến ngày',type:'date',req:true},{key:'tt',label:'Đến giờ',ph:st.afternoonEnd||'17:30',def:st.afternoonEnd||'17:30'});
   if(fs.includes('otkind')){ F.push({key:'title',label:'Loại tăng ca',type:'select',req:true,full:true,def:VP_OT_KINDS[0],options:VP_OT_KINDS});
@@ -231,7 +237,7 @@ ACT['vp-req-form']=async (type, el, ev, rec)=>{
   if(type==='Nghỉ phép') F.unshift({key:'_i',type:'html',html:`<div class="fld full small muted">Phép năm ${VP.st.leave.year} còn <b>${fmtN(VP.st.leave.left,1)}</b> ngày.</div>`});
   if(type==='Nghỉ việc riêng có lương') F.unshift({key:'_i',type:'html',html:`<div class="fld full small muted">Theo Điều 115 Bộ luật Lao động: bản thân kết hôn 3 ngày; con đẻ, con nuôi kết hôn 1 ngày; cha, mẹ (cả bên vợ/chồng), vợ hoặc chồng, con chết 3 ngày. Hưởng nguyên lương, không trừ phép năm.</div>`});
   if(type==='Nghỉ ốm, thai sản (BHXH)') F.unshift({key:'_i',type:'html',html:`<div class="fld full small muted">Những ngày này cơ quan BHXH trả trợ cấp theo hồ sơ, công ty không trả lương; không trừ phép năm, không tính vắng không lý do.</div>`});
-  openForm({title:(r.id?'Sửa đề xuất: ':'Đề xuất ')+vpTypeLabel(type).toLowerCase(), fields:F, value:{...r, fd:fd||undefined, ft:ft||undefined, td, tt:tt||undefined}, submit: r.id?'Lưu':'Gửi đề xuất',
+  openForm({title:(r.id?'Sửa đề xuất: ':'Đề xuất ')+vpTypeLabel(type).toLowerCase(), fields:F, value:{...r, fd:fd||undefined, ft:ft||undefined, td, tt:tt||undefined}, submit: r.status==='Từ chối'?'Gửi lại':r.id?'Lưu':'Gửi đề xuất',
     onSave:async v=>{
       const tm=x=>!x||/^\d{1,2}:\d{2}$/.test(x); if(!tm(v.ft)||!tm(v.tt)){ throw new Error('Giờ ghi dạng 08:00.'); }
       const o={id:r.id||uid('dx'), type, title:v.title||null, place:v.place||null, reason:v.reason||null, amount:v.amount??null, taskId:v.taskId||null};
@@ -246,7 +252,12 @@ ACT['vp-req-form']=async (type, el, ev, rec)=>{
         o.place=v.place||null; if(!o.place && !(v._files||[]).length && !nOld) throw new Error('Cả tháng: ghi diễn giải các chuyến hoặc đính kèm bảng tổng hợp.'); }
       else if(fuel){ if(!v.fd) throw new Error('Chọn ngày đi.'); if(!v.place) throw new Error('Ghi lộ trình.'); o.title=null; o.toAt=null; }
       if(type==='Nghỉ phép' && N(o.days)>N(VP.st.leave.left) && !await confirmBox(`Số ngày xin nghỉ (${fmtN(o.days,1)}) nhiều hơn số phép còn lại (${fmtN(VP.st.leave.left,1)}). Phần vượt sẽ tính nghỉ không lương. Vẫn gửi?`,'Gửi')) return false;
-      const saved=await api('PUT','/api/vp/requests/'+encodeURIComponent(o.id), o);
+      let saved; try{ saved=await api('PUT','/api/vp/requests/'+encodeURIComponent(o.id), o); }
+      catch(e){ const m=errText(e); if(type!=='Nhập quỹ' && /Cần đề xuất "Nhập quỹ"/.test(m)){
+          const need=Math.max(0, N(o.amount)-Math.max(0, N(room&&room.available)));
+          if(await confirmBox(esc(m)+' Tạo đề xuất nhập quỹ ngay?','Đề xuất nhập quỹ')){ setTimeout(()=>ACT['vp-req-form']('Nhập quỹ',null,null,{type:'Nhập quỹ', amount:need||N(o.amount), title:'Nhập quỹ để chi: '+(o.title||type), reason:o.reason}),50); return {}; }
+          return false; }
+        throw e; }
       if((v._files||[]).length){ const fd=new FormData(); v._files.forEach(f=>fd.append('files',f));
         try{ await api('POST','/api/vp/tep/vp-de-xuat/'+encodeURIComponent(o.id), fd); }catch(e){ toast('Đã gửi đề xuất nhưng chưa đính được tệp: '+errText(e),'err'); }
         if(typeof VPT!=='undefined') delete VPT.cnt['vp-de-xuat']; }
@@ -288,6 +299,7 @@ function vpReqCards(rows, t, myId){
     if(nf) act+=`<button class="btn sm ghost" data-act="vpt-req" data-id="${esc(r.id)}">${AICO.clip} ${nf} tệp</button>`;
     if(t==='approve' && r.status==='Chờ duyệt') act+=`<button class="btn sm primary" data-act="vp-req-decide" data-a="approve" data-id="${esc(r.id)}">Duyệt</button><button class="btn sm ghost danger" data-act="vp-req-decide" data-a="reject" data-id="${esc(r.id)}">Không duyệt</button>`;
     if(r.status==='Đã duyệt' && !r.paidAt && ['Tạm ứng','Ứng lương','Thanh toán'].includes(r.type) && typeof can==='function' && VP.st && VP.st.canFund) act+=`<a class="btn sm" href="#quy">Chi từ quỹ</a>`;
+    if(r.employeeId===myId && r.status==='Từ chối') act+=`<button class="btn sm" data-act="vp-req-edit" data-id="${esc(r.id)}">Sửa và gửi lại</button>`;
     if(r.employeeId===myId && r.status==='Chờ duyệt') act+=`<button class="btn sm ghost" data-act="vp-req-edit" data-id="${esc(r.id)}">Sửa</button><button class="btn sm ghost danger" data-act="vp-req-decide" data-a="cancel" data-id="${esc(r.id)}">Hủy</button>`;
     const e=vpEmp(r.employeeId)||{}, mine=r.employeeId===myId;
     const qty=[r.days!=null?fmtN(r.days,1)+' ngày':'', r.hours!=null?fmtN(r.hours,1)+(r.type==='Xăng xe'?' km':' giờ'):'', r.amount!=null?fmtN(r.amount)+' đ':''].filter(Boolean).join(' · ');

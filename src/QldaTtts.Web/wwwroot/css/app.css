@@ -1209,3 +1209,6 @@ details.kpi-how>summary{cursor:pointer; color:var(--accent,inherit)}
 .db-aod-n .av{width:26px;height:26px;font-size:.7rem;flex:0 0 26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700}
 .db-aod-n b{font-weight:600}.db-aod-n i{font-style:normal;color:#b45309;font-size:.82rem;margin-left:4px}
 @media (max-width:640px){.db-aod-r{flex-direction:column;gap:6px}.db-aod-r>.aod-t{flex:none}}
+/* 1.10.49: nhập quỹ theo đề xuất */
+.quy-t.in{background:var(--accent-soft);color:var(--accent)}
+.quy-inq{margin-bottom:12px}.quy-h{margin:0 0 8px;font-size:1rem}

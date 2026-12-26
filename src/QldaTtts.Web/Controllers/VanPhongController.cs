@@ -23,7 +23,7 @@ public class VanPhongController : ApiControllerBase
     public static readonly string[] RequestTypes =
     {
         "Nghỉ phép", "Nghỉ việc riêng có lương", "Nghỉ không lương", "Nghỉ ốm, thai sản (BHXH)", "Làm việc online", "Tăng ca", "Công tác", "Đi muộn, về sớm", "Quên điểm danh", "Xăng xe", "Tạm ứng", "Ứng lương",
-        "Thanh toán", "Giải chi", "Kiểm tra thanh toán", "Gia hạn công việc", "Mở lại công việc", "Làm việc", "Khác"
+        "Thanh toán", "Nhập quỹ", "Giải chi", "Kiểm tra thanh toán", "Gia hạn công việc", "Mở lại công việc", "Làm việc", "Khác"
     };
 
     private bool CanApproveAll => Uc.IsAdmin || (Uc.Group?.Perms.TryGetValue("de-xuat:duyet", out var v) == true && v == "1");
@@ -647,6 +647,7 @@ public class VanPhongController : ApiControllerBase
         var emp = await Db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == r.EmployeeId);
         if (emp?.UserId == Uc.User.Id) return Uc.IsAdmin; // không tự duyệt đề xuất của mình (trừ quản trị)
         if (CanApproveAll) return true;
+        if (r.Type == "Nhập quỹ") return false; // bản 1.10.49: nhập quỹ do Giám đốc duyệt
         if (emp?.DepartmentId is null) return false;
         var d = await Db.Departments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == emp.DepartmentId);
         if (d is null) return false;
@@ -720,8 +721,15 @@ public class VanPhongController : ApiControllerBase
             x = new Request { Id = id, EmployeeId = me.Id, CreatedAt = DateTime.UtcNow, Code = $"DX{year}-{n:0000}" };
             Db.Requests.Add(x);
         }
-        else if (x.EmployeeId != me.Id || x.Status != "Chờ duyệt") return Denied("Chỉ sửa được đề xuất của mình khi chưa duyệt.");
+        else if (x.EmployeeId != me.Id || x.Status is not ("Chờ duyệt" or "Từ chối")) return Denied("Chỉ sửa được đề xuất của mình khi chưa duyệt hoặc bị trả lại.");
+        // Bản 1.10.49: đề xuất chi tiền phải đủ quỹ; nhập quỹ: số tiền, ghi vào quỹ của phòng (hoặc quỹ công ty)
+        if (r.Type is "Nhập quỹ" or "Thanh toán" or "Tạm ứng" or "Ứng lương" && r.Amount is not > 0) return Error(400, "Ghi số tiền.");
+        var room = r.Type == "Nhập quỹ" || QuyController.NeedsFund(r, PaySettings.Load(Db)) ? await QuyController.RoomFor(Db, me.Id, id) : null;
+        if (room is { Applies: true } && r.Type != "Nhập quỹ" && r.Amount > room.Available) return Error(400, QuyController.ShortMsg(room, r.Amount!.Value, false));
+        if (r.Type == "Nhập quỹ" && PaySettings.Load(Db).FundCheck && room is not { Applies: true }) return Error(400, "Chưa có quỹ để nhập: nhờ Giám đốc hoặc Kế toán lập quỹ ở Sổ quỹ.");
         x.Type = r.Type; x.Title = r.Title; x.FromAt = r.FromAt; x.ToAt = r.ToAt; x.Days = r.Days; x.Hours = r.Hours; x.Amount = r.Amount; x.Place = r.Place; x.Reason = r.Reason; x.TaskId = taskId;
+        if (r.Type == "Nhập quỹ") x.FundId = room?.FundId;
+        if (x.Status == "Từ chối") { x.Reason = r.Reason; x.ApproverUserId = null; x.ApproverName = null; x.DecidedAt = null; x.DecisionNote = string.IsNullOrEmpty(x.DecisionNote) ? null : "Lần trước không duyệt: " + x.DecisionNote; }
         x.Status = "Chờ duyệt"; x.UpdatedAt = DateTime.UtcNow; x.UpdatedBy = Uc.User.Username;
         Uc.Log("Gửi đề xuất", "Đề xuất", $"{x.Code} {x.Type}", "requests", x.Id);
         await Db.SaveChangesAsync();
@@ -776,6 +784,11 @@ public class VanPhongController : ApiControllerBase
         {
             if (!await CanDecide(x)) return Denied("Bạn không có quyền duyệt đề xuất này.");
             if (d.Action == "reject" && string.IsNullOrWhiteSpace(d.Note)) return Error(400, "Ghi lý do không duyệt.");
+            if (d.Action == "approve" && x.Amount is > 0 && QuyController.NeedsFund(x, PaySettings.Load(Db)))
+            {
+                var q = await QuyController.RoomFor(Db, x.EmployeeId, x.Id);
+                if (q.Applies && x.Amount > q.Available) return Error(400, QuyController.ShortMsg(q, x.Amount.Value, true));
+            }
             x.Status = d.Action == "approve" ? "Đã duyệt" : d.Action == "reject" ? "Từ chối" : x.Status;
             x.ApproverUserId = Uc.User.Id; x.ApproverName = Uc.User.Name;
         }

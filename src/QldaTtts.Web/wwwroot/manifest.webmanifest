@@ -3,7 +3,7 @@
   "short_name": "QLDA Xã/Phường",
   "description": "Phần mềm quản lý dự án đầu tư xây dựng - Ban QLDA xã/phường",
   "lang": "vi",
-  "start_url": "/#hien-truong",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f5f6f8",

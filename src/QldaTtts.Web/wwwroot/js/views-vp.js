@@ -121,8 +121,12 @@ function vpReqMini(reqs){
 }
 document.addEventListener('change', e=>{ if(e.target.name!=='vp_mode') return; S.f.vpmode=e.target.value; const b=document.getElementById('vp_note_box'); if(b) b.style.display=e.target.value==='khac'?'':'none'; });
 /* Bản 1.10.16: chọn việc được giao làm hôm nay (không bắt buộc) */
-function vpTaskPick(){
-  if(VP.tk===undefined||VP.tk===null){ if(VP.tk!==null){ VP.tk=null; api('GET','/api/vp/my-tasks').then(r=>{ VP.tk=r||[]; onData(); }).catch(()=>{ VP.tk=[]; onData(); }); } return '<div class="small muted" style="margin:6px 0">Đang tải việc được giao…</div>'; }
+/* đang gõ nội dung thì trang chưa vẽ lại: danh sách việc tải xong tự điền vào khung của nó */
+function vpTaskPick(){ return `<div id="vp_tasks">${vpTaskHtml()}</div>`; }
+function vpTaskHtml(){
+  if(!VP.tk){
+    if(!VP.tkLoad){ VP.tkLoad=true; api('GET','/api/vp/my-tasks').then(r=>{ VP.tk=r||[]; }).catch(()=>{ VP.tk=[]; }).then(()=>{ VP.tkLoad=false; const b=$('#vp_tasks'); if(b) b.innerHTML=vpTaskHtml(); }); }
+    return '<div class="small muted" style="margin:6px 0">Đang tải việc được giao…</div>'; }
   if(!VP.tk.length) return `<p class="small muted" style="margin:6px 0">Bạn chưa có việc đang mở được giao trong mục <a href="#cong-viec">Công việc</a>.</p>`;
   return `<div class="vp-tasks" style="margin:8px 0"><div class="eyebrow" style="margin-bottom:4px">Việc làm hôm nay (chọn một hoặc nhiều)</div>${VP.tk.slice(0,15).map(t=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:4px 0"><input type="checkbox" name="vp_task" value="${esc(t.id)}" ${(S.f.vptasks||[]).includes(t.id)?'checked':''}><span>${esc(t.name)}${t.projectName?` <span class="small muted">· ${esc(t.projectName)}</span>`:''}${t.overdue?' '+pill('Quá hạn','bad'):''}</span></label>`).join('')}${VP.tk.length>15?`<div class="small muted">Còn ${VP.tk.length-15} việc khác trong mục <a href="#cong-viec">Công việc</a>.</div>`:''}</div>`;
 }

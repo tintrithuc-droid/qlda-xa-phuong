@@ -78,7 +78,10 @@ function totp(secret) {
 
   // 7) Khung "Khác…": đổi nơi làm, đang ghi nội dung mà dữ liệu tự về thì khung và chữ còn nguyên
   await go(n, 'van-phong'); const kh = n.locator('[data-act="vp-quick"][data-id="khac"]');
-  if (await kh.count()) { await kh.first().click(); await n.waitForSelector('#vp_note', { state: 'visible' }); await n.fill('#vp_note', 'Họp tại xã'); await n.locator('#vp_note').blur(); await sync(n); await n.waitForTimeout(700);
+  if (await kh.count()) { const gap = await n.evaluate(() => document.querySelector('.vp-page>.vp-quick').getBoundingClientRect().top - document.querySelector('.vp-page>.head').getBoundingClientRect().bottom);
+    ok(gap >= 8, 'Khung nhận nhiệm vụ không dính tiêu đề (cách ' + gap + 'px)'); await kh.first().click(); await n.waitForSelector('#vp_note', { state: 'visible' }); await n.fill('#vp_note', 'Họp tại xã');
+    ok(await n.waitForFunction(() => document.activeElement.id === 'vp_note' && !document.querySelector('#content').innerText.includes('Đang tải việc'), null, { timeout: 5000 }).then(() => true, () => false), 'Đang gõ nội dung: danh sách việc vẫn tải xong, không đứng ở "Đang tải"');
+    await n.locator('#vp_note').blur(); await sync(n); await n.waitForTimeout(700);
     ok(await n.inputValue('#vp_note') === 'Họp tại xã', 'Nội dung đang ghi còn nguyên sau khi dữ liệu tự về');
     await n.check('input[name=vp_mode][value=office]'); await sync(n); await n.waitForTimeout(700); ok(await n.isVisible('input[name=vp_mode][value=khac]'), 'Đổi nơi làm: khung chọn không tự đóng'); }
   else console.log('BỎ QUA hôm nay là ngày nghỉ, không có khung nhận nhiệm vụ');

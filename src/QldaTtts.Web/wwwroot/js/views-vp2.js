@@ -221,7 +221,7 @@ ACT['mt-xlsx']=()=>{ const w=mtWeek(), e=addD(w,6), rows=mtPrintRows(w);
     foot:`Lập ngày ${fmtDate(TODAY)}`}]); };
 
 /* ---------------------------------------------------------------- Thông báo nội bộ */
-function ntLoad(){ if(VP.nt===null){ VP.nt=undefined; api('GET','/api/vp/notices?all=true').then(r=>{ VP.nt=r; onData(); }).catch(e=>{ VP.nt={error:errText(e)}; onData(); }); } return VP.nt; }
+function ntLoad(){ if(VP.nt===null){ VP.nt=undefined; VP.ntAt=Date.now(); api('GET','/api/vp/notices?all=true').then(r=>{ VP.nt=r; onData(); }).catch(e=>{ VP.nt={error:errText(e)}; onData(); }); } return VP.nt; }
 const ntFind = id => (Array.isArray(VP.nt)?VP.nt:[]).find(n=>n.id===id);
 const ntTo = n => { const d=String(n.deptIds||'').split(',').filter(Boolean); return d.length? d.map(vpDeptName).filter(Boolean).join(', ') : 'Toàn công ty'; };
 VIEWS['thong-bao']=()=>{

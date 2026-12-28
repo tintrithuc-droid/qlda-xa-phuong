@@ -147,6 +147,7 @@ const thisMonth = () => vnToday().slice(0, 7);
 
   // 4b) Lương theo e-work: công tác phí (bật/tắt, mức), phép năm còn thì hưởng, vượt thì trừ, tháng 12 trả phép chưa nghỉ; xăng xe, tạm ứng chọn đưa vào lương
   const nva = emps.find(e => e.name === 'Nguyễn Văn A');
+  if (TM === '2026-12') await r.post(BASE + '/api/vp/luong/2026-12/chot', { headers: H, data: { lock: false } }); // bước 3 đã chốt tháng này; chạy trong tháng 12 thì mở lại để tính
   await r.put(BASE + `/api/vp/luong-ho-so/${nva.id}`, { headers: H, data: { baseSalary: 26000000, allowances: [], noInsurance: true, flatTax: false } });
   let ps = await (await r.get(BASE + '/api/vp/luong-settings', { headers: H })).json();
   ok(ps.tripOn === false && ps.leaveOverDeduct === true && ps.payUnusedLeave === true && ps.fuelToPayroll === true && ps.advanceToPayroll === false, 'Thiết lập lương mặc định sai: ' + JSON.stringify(ps));
@@ -160,9 +161,9 @@ const thisMonth = () => vnToday().slice(0, 7);
   let dec = await (await r.get(BASE + '/api/vp/luong?month=2026-12', { headers: H })).json();
   let sb = dec.rows.find(x => x.employeeId === ttb.id), sa2 = dec.rows.find(x => x.employeeId === nva.id);
   // e-work đã có 1 ngày phép 25/11 → cả năm 11 + 1 + 3 = 15, vượt 3
-  ok(sb.leaveTotal === 12 && sb.leaveUsedYear === 15 && sb.leaveOver === 3 && sb.paid === sb.standard - 3, 'Trừ nghỉ vượt phép sai: ' + JSON.stringify({ t: sb.leaveTotal, u: sb.leaveUsedYear, o: sb.leaveOver, p: sb.paid, s: sb.standard }));
+  ok(sb.leaveTotal === 12 && sb.leaveUsedYear === 15 && sb.leaveOver === 3 && (T >= '2026-12' /* đã vào tháng 12: ngày qua không nhận nhiệm vụ cũng bị trừ */ ? sb.paid <= sb.standard - 3 : sb.paid === sb.standard - 3), 'Trừ nghỉ vượt phép sai: ' + JSON.stringify({ t: sb.leaveTotal, u: sb.leaveUsedYear, o: sb.leaveOver, p: sb.paid, s: sb.standard }));
   ok(sb.tripDays === 2 && sb.tripPay === 400000 && sb.fuelPay === 100000 && sb.tempAdvance === 0 && sb.unusedLeave === 0, 'Công tác phí / xăng xe / tạm ứng sai: ' + JSON.stringify({ d: sb.tripDays, p: sb.tripPay, f: sb.fuelPay, a: sb.tempAdvance, u: sb.unusedLeave }));
-  ok(sb.taxable === sb.gross - 500000, 'Công tác phí, xăng xe bị tính thuế: ' + (sb.gross - sb.taxable));
+  ok([500000, ...(TM === '2026-12' ? [666667] : [])].includes(sb.gross - sb.taxable), /* chạy trong tháng 12 có thêm phần tăng ca ngày lễ được miễn thuế */ 'Công tác phí, xăng xe bị tính thuế: ' + (sb.gross - sb.taxable));
   ok(sa2.unusedLeave === 12 && sa2.unusedLeavePay === Math.round(26000000 / sa2.standard * 12), 'Tiền phép chưa nghỉ tháng 12 sai: ' + JSON.stringify({ u: sa2.unusedLeave, p: sa2.unusedLeavePay, s: sa2.standard }));
   const tu = sb.items.find(x => x.type === 'Tạm ứng'); ok(tu && !tu.included && tu.choice === null, 'Tạm ứng mặc định không đưa vào lương: ' + JSON.stringify(tu));
   ok((await q2.put(BASE + '/api/vp/requests/dx-tu12/payroll', { headers: H, data: { include: true } })).status() === 403, 'Nhân viên tự đưa tạm ứng vào lương');

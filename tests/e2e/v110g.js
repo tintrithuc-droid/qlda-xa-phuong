@@ -45,7 +45,7 @@ const py = (code, file) => { const r = spawnSync('python3', ['-c', code, file], 
   fx.users.forEach(u => { if (u.Id === 'u4') { u.Status = true; u.IsLock = false; } });
   fx.luutru.QuanLyCongViecs = []; // việc e-work kiểm thử riêng ở v110f
   fx.luutru.ChuyenLuongs = [{ Id: 'cl1', UserId: 'u2', SoTien: 1, NoiDung: 'TRI THUC THANH TOAN LUONG T09.2026', Thang: 9, Nam: 2026 }, { Id: 'cl2', UserId: 'u2', SoTien: 1, NoiDung: 'TRI THUC THANH TOAN LUONG T10.2026', Thang: 10, Nam: 2026 }];
-  (fx.luutru.BangLuongs || []).forEach(x => { x.LuongThucNhan = 8765000; x.NgayCongChuan = 24; x.NgayCongThucTe = 23; x.BHXH_NLD = 720000; }); // 1.10.26: nạp phiếu lương đã trả
+  (fx.luutru.BangLuongs || []).forEach(x => { if (x.Thang) { x.Thang = +PM.slice(5); x.Nam = +PM.slice(0, 4); } x.LuongThucNhan = 8765000; x.NgayCongChuan = 24; x.NgayCongThucTe = 23; x.BHXH_NLD = 720000; }); // 1.10.26: nạp phiếu lương đã trả
   const FX = path.join(tmp, 'ew.json'); fs.writeFileSync(FX, JSON.stringify(fx));
   const c = cli(['--nhap-ework', FX, '--tai-khoan-ra', path.join(tmp, 'tk.csv')], { QLDA_MAT_KHAU_CHUNG: 'TriThuc2026' });
   ok(c.code === 0 && c.out.includes('TRI THUC THANH TOAN LUONG T{thang}.{nam}'), 'Nạp e-work / nội dung chuyển khoản lỗi: ' + c.out);

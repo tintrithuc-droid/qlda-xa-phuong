@@ -185,7 +185,7 @@ function ssSet(k,v){ try{ v==null? sessionStorage.removeItem(k) : sessionStorage
 class ApiError extends Error{ constructor(status,message,data){ super(message); this.status=status; this.data=data||null; } }
 async function api(method, url, body, opts={}){
   const init={method, headers:{'X-QLDA':'1'}, credentials:'same-origin'}, t0=Date.now();
-  const clr=method!=='GET' && !/^\/api\/(auth\/|push\/|data\/logs)/.test(url) && $('#ov').hidden; /* Bản 1.10.52: lưu từ trang xong thì các ô đã sửa không còn là nhập dở */
+  const wr=method!=='GET' && !/^\/api\/(auth\/|push\/|data\/logs)/.test(url), clr=wr && $('#ov').hidden; /* Bản 1.10.52: lưu từ trang xong thì các ô đã sửa không còn là nhập dở */
   if(body instanceof FormData) init.body=body;
   else if(body!==undefined){ init.headers['Content-Type']='application/json'; init.body=JSON.stringify(body); }
   let r; try{ r=await fetch(url, init); }catch(e){ throw new ApiError(0,'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.'); }
@@ -193,6 +193,7 @@ async function api(method, url, body, opts={}){
   const data=(r.headers.get('content-type')||'').includes('json') ? await r.json().catch(()=>null) : null;
   if(!r.ok) throw new ApiError(r.status, (data&&data.message)||('Lỗi máy chủ ('+r.status+').'), data);
   if(clr) uiSaved(t0);
+  if(wr){ if(typeof vpTick==='function') vpTick(true); setTimeout(onData,30); } /* ghi xong là vẽ lại ngay: trước đây nhiều biểu mẫu lưu rồi mà danh sách đứng yên tới lần tự đồng bộ kế tiếp (30 giây) */
   return data;
 }
 const Store = {
@@ -218,7 +219,7 @@ const Store = {
     this.meta={ownerId:d.ownerId||'', wfCheck:Array.isArray(d.wfCheck)?d.wfCheck:[], wf:d.wf||null, orgId:d.orgId||''};
     const me=S.user && this.data.users.find(u=>u.id===S.user.id); if(me) S.user={...S.user,...me};
     if(S.user) UI.load(S.user);
-    onData();
+    onData(); if(typeof vpTick==='function') vpTick();
     if(S.user && !S.user.mustChangePassword && !S._gw && typeof guideWelcome==='function'){ S._gw=1; setTimeout(guideWelcome, 800); }
   },
   clear(){ COLS.forEach(c=>{ this.data[c]=[]; }); if(typeof vpReset==='function') vpReset(); },

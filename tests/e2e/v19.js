@@ -72,7 +72,7 @@ function totp(secret) {
   const ap = await (await m.get(BASE + '/api/vp/requests?scope=approve', { headers: H })).json();
   ok(ap.some(x => x.id === 'dx-t1'), 'Trưởng phòng không thấy đề xuất chờ duyệt: ' + JSON.stringify(ap.map(x => x.code)));
   const dc = await m.post(BASE + '/api/vp/requests/dx-t1/decide', { headers: H, data: { action: 'approve' } }); ok(dc.ok(), 'Duyệt lỗi ' + dc.status());
-  const tsM = await (await m.get(BASE + '/api/vp/timesheet?month=2026-11', { headers: H })).json();
+  const tsM = await (await m.get(BASE + '/api/vp/timesheet?month=' + new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7) /* tăng ca tính vào tháng duyệt */, { headers: H })).json();
   ok(tsM.rows.some(x => x.name === 'Trần Thị B' && Number(x.overtime) === 2.5), 'Bảng công trưởng phòng thiếu tăng ca: ' + JSON.stringify(tsM.rows));
   // Chép chấm công sang e-work
   const k = await (await r.post(BASE + '/api/vp/sync-key?from=2026-11-01', { headers: H })).json();
@@ -85,7 +85,7 @@ function totp(secret) {
   const mob = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, geolocation: { latitude: 10.2, longitude: 105.9 }, permissions: ['geolocation'] });
   const pm = await mob.newPage(); pm.on('pageerror', e => errs.push('MOB ' + e.message));
   await pm.goto(BASE + '/'); await pm.fill('#lg_user', 'ttb'); await pm.fill('#lg_pw', 'Nhanvien2026'); await pm.click('#login button[type=submit]'); await pm.waitForSelector('#app');
-  await pm.waitForSelector('[data-act="vp-check"], [data-act="vp-quick"]', { state: 'attached', timeout: 10000 }); await pm.screenshot({ path: `${SHOTS}/v19-mobile.png` });
+  await pm.goto(BASE + '/#van-phong'); await pm.waitForSelector('[data-act="vp-check"], [data-act="vp-quick"]', { state: 'attached', timeout: 10000 }); await pm.screenshot({ path: `${SHOTS}/v19-mobile.png` });
   ok(!(await pm.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'Tràn ngang trên điện thoại');
   await b.close();
   if (errs.length) { console.log('LỖI:\n' + errs.join('\n')); process.exit(1); } else console.log('v19: ĐẠT');

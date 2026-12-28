@@ -20,12 +20,12 @@ const hsFmtSize = n => typeof fmtSize==='function' ? fmtSize(n) : (n>1048576? (n
 function hsId(){ return S.sel.hs || (VP.st&&VP.st.me&&VP.st.me.id); }
 async function hsLoad(id, force){
   if(!id || HS.loading[id] || (HS.data[id] && !force)) return;
-  HS.loading[id]=true;
-  try{ HS.data[id]=await api('GET','/api/vp/ho-so/'+encodeURIComponent(id)); }
+  HS.loading[id]=true; const at=Date.now();
+  try{ const d=await api('GET','/api/vp/ho-so/'+encodeURIComponent(id)); d._at=at; HS.data[id]=d; }
   catch(e){ HS.data[id]={err:errText(e)}; }
-  HS.loading[id]=false; if(S.route==='ho-so') render();
+  HS.loading[id]=false; if(S.route==='ho-so') onData();
 }
-async function hsSumLoad(force){ if(HS.sum && !force) return; try{ HS.sum=await api('GET','/api/vp/ho-so/tong-hop'); }catch{ HS.sum={}; } if(S.route==='nhan-su') render(); }
+async function hsSumLoad(force){ if(HS.sum && !force) return; try{ HS.sum=await api('GET','/api/vp/ho-so/tong-hop'); }catch{ HS.sum={}; } if(S.route==='nhan-su') onData(); }
 
 /* Mở hồ sơ: từ danh sách nhân sự (bấm dòng hoặc nút "Xem hồ sơ") hoặc "Hồ sơ của tôi" */
 ACT['vp-prof']=id=>{ S.sel.hs=id; S.tab.hs=S.tab.hs||'chung'; HS.data[id]=null; goRoute('ho-so'); };
@@ -133,7 +133,7 @@ ACT['hs-fdel']=async fid=>{ const eid=hsId(); const f=((HS.data[eid]||{}).record
 
 /* Bản 1.10.12: tệp đính kèm lịch họp, thông báo, đề xuất (chủ yếu chuyển từ e-work cũ) */
 const VPT = { cnt:{} };
-async function vptCount(col){ if(VPT.cnt[col]) return VPT.cnt[col]; VPT.cnt[col]={}; try{ VPT.cnt[col]=await api('GET','/api/vp/tep/'+col+'/dem'); }catch{} if(['de-xuat'].includes(S.route)) render(); return VPT.cnt[col]; }
+async function vptCount(col){ if(VPT.cnt[col]) return VPT.cnt[col]; VPT.cnt[col]={}; try{ VPT.cnt[col]=await api('GET','/api/vp/tep/'+col+'/dem'); }catch{} if(['de-xuat'].includes(S.route)) onData(); return VPT.cnt[col]; }
 function vptFilesHtml(l){ return l.length? `<ul class="hs-files">${l.map(f=>hsFileRow(f,false)).join('')}</ul>` : ''; }
 /* Chèn khối "Tệp đính kèm" vào hộp thoại đang mở (lịch họp, thông báo) */
 async function vptInject(col, id, sel){ let l=[]; try{ l=await api('GET',`/api/vp/tep/${col}/${encodeURIComponent(id)}`); }catch{ return; }

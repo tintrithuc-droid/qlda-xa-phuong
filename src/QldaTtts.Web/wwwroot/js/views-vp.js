@@ -1,12 +1,12 @@
 /* ===== Bản 1.9: phân hệ Văn phòng: điểm danh, đề xuất, bảng công, nhân sự (dữ liệu qua /api/vp, không nạp chung với dữ liệu dự án) ===== */
 const VP = {st:null, emps:[], depts:[], loading:false, att:{}, ts:{}, reqs:{}, set:null, err:''};
 async function vpLoad(force){
-  if(VP.loading || (VP.st && !force)) return; VP.loading=true;
+  if(VP.loading){ if(force) VP.again=true; return; } if(VP.st && !force) return; VP.loading=true; VP.stAt=Date.now();
   try{
     const [st, emps, depts] = await Promise.all([api('GET','/api/vp/state'), api('GET','/api/vp/employees'), api('GET','/api/vp/departments')]);
     VP.st=st; VP.emps=emps||[]; VP.depts=depts||[]; VP.err='';
   }catch(e){ VP.err=errText(e); }
-  VP.loading=false; onData();
+  VP.loading=false; if(VP.again){ VP.again=false; vpLoad(true); } onData();
 }
 function vpReset(){ VP.tk=null; VP.td={}; VP.st=null; VP.att={}; VP.ts={}; VP.reqs={}; VP.set=null; VP.ew={}; VP.mt={}; VP.nt=null; VP.ib=null; }
 const vpEmp = id => VP.emps.find(e=>e.id===id);
@@ -28,10 +28,25 @@ const vpPlaceOpts = () => vpPlaces().map(p=>[p, p==='Trong công ty'&&vpSimple()
 const vpWait = () => VP.err? emptyBox('Không tải được dữ liệu văn phòng: '+esc(VP.err)+` <button class="btn sm" data-act="vp-reload">Thử lại</button>`) : `<div class="empty">Đang tải…</div>`;
 ACT['vp-reload']=()=>{ vpReset(); vpLoad(true); };
 /* tải một lần dữ liệu theo khóa (tháng, phạm vi), xong thì vẽ lại */
+/* Bản 1.10.52: đang có dữ liệu thì hiện ngay, đồng thời tải lại ngầm khi vừa có lần ghi nào đó hoặc đã quá 1 phút. Trước đây tải một lần rồi giữ mãi:
+   đổi thiết lập, duyệt đề xuất, chốt KPI xong thì Bảng công, KPI, Lương, Sổ quỹ đã mở vẫn hiện số cũ đến khi tải lại trang. */
+const VP_TTL=60000, _vpAt=new WeakMap(); let vpWrote=0;
 function vpFetch(bag, key, url){
-  if(bag[key]!==undefined) return bag[key];
-  bag[key]=null; api('GET',url).then(r=>{ bag[key]=r; onData(); }).catch(e=>{ bag[key]={error:errText(e)}; onData(); });
-  return null;
+  let at=_vpAt.get(bag); if(!at) _vpAt.set(bag, at={}); const v=bag[key], now=Date.now();
+  if(v===undefined){
+    bag[key]=null; at[key]=now; api('GET',url).then(r=>{ bag[key]=r; onData(); }).catch(e=>{ bag[key]={error:errText(e)}; onData(); });
+    return null;
+  }
+  if(v!==null && ((at[key]||0)<=vpWrote || now-(at[key]||0)>VP_TTL)){ const t=at[key]=now;
+    api('GET',url).then(r=>{ if(at[key]===t && bag[key]!==undefined){ bag[key]=r; onData(); } }).catch(()=>{}); }
+  return v;
+}
+/* sau mỗi lần ghi và mỗi lần tự đồng bộ: làm mới trạng thái chung, thông báo, hồ sơ đang xem nếu đã cũ */
+function vpTick(wrote){
+  if(wrote) vpWrote=Date.now(); if(!VP.st) return; const now=Date.now(), old=t=>(t||0)<=vpWrote || now-(t||0)>VP_TTL;
+  if(old(VP.stAt)) vpLoad(true);
+  if(Array.isArray(VP.nt) && old(VP.ntAt)){ VP.ntAt=now; api('GET','/api/vp/notices?all=true').then(r=>{ if(VP.nt){ VP.nt=r; onData(); } }).catch(()=>{}); }
+  if(S.route==='ho-so' && typeof hsId==='function'){ const d=HS.data[hsId()]; if(d && !d.err && old(d._at)) hsLoad(hsId(), true); }
 }
 
 /* Quyền xem các màn hình: điểm danh của tôi cho mọi tài khoản; bảng công, duyệt đề xuất cho người có quyền hoặc trưởng phòng */

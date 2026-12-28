@@ -362,13 +362,13 @@ function nhCompose(pre={}){
   const go=d=>{ const ppl=d.people||[]; if(!ppl.length){ toast('Bạn chưa nhắc được ai (chỉ trưởng phòng, Ban giám đốc, người giao việc gửi nhắc).','err'); return; }
     const to=[].concat(pre.to||[]).filter(u=>ppl.some(p=>p.id===u));
     const now=new Date(Date.now()+7*3600e3); const def=new Date(now.getTime()+3600e3).toISOString().slice(0,16);
-    openForm({title:'Gửi nhắc việc', narrow:true, submit:'Gửi', value:{to, text:pre.text||'', when:'ngay', at:def},
+    openForm({title:'Gửi nhắc việc', narrow:true, submit:'Gửi', value:{to, text:pre.text||'', when:'ngay', day:def.slice(0,10), at:def.slice(11)},
       fields:[{key:'to',label:'Người nhận',type:'checks',req:true,full:true,options:()=>ppl.map(p=>[p.id, p.name+(p.dept?' · '+p.dept:'')+(p.head?' (phụ trách dự án)':'')])},
         {key:'text',label:'Nội dung nhắc',type:'textarea',req:true,full:true,ph:'Ví dụ: Anh/chị cập nhật số hợp đồng và ngày ký gói TV04 trong hôm nay.'},
         {key:'when',label:'Thời gian gửi',type:'select',options:[['ngay','Gửi ngay'],['hen','Hẹn giờ gửi']]},
-        {key:'at',label:'Gửi lúc (nếu hẹn giờ)',ph:'yyyy-mm-ddThh:mm',hint:'Ví dụ '+def.replace('T',' ')+'. Nên hẹn đầu giờ làm việc (08:00) hoặc đầu giờ chiều (13:30).'}],
+        {key:'day',label:'Ngày gửi (nếu hẹn giờ)',type:'date'},{key:'at',label:'Giờ gửi (nếu hẹn giờ)',type:'time',hint:'Nên hẹn đầu giờ làm việc (08:00) hoặc đầu giờ chiều (13:30).'}],
       onSave:async v=>{ const to=[].concat(v.to||[]); if(!to.length) throw new Error('Chọn người nhận.');
-        let at=null; if(v.when==='hen'){ at=String(v.at||'').trim().replace(' ','T'); if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at)) throw new Error('Giờ hẹn ghi dạng 2026-12-01 08:00.'); }
+        let at=null; if(v.when==='hen'){ if(!v.day||!v.at) throw new Error('Chọn ngày và giờ gửi.'); at=v.day+'T'+String(v.at).slice(0,5); }
         const r=await api('POST','/api/nhac',{to, text:v.text, url:pre.url||null, sendAt:at}); nhReset(); setTimeout(()=>{ toast(r.scheduled?`Đã hẹn gửi ${r.count} người`:`Đã gửi nhắc ${r.count} người`); render(); },50); return r; }}); };
   const d=VP.nh[TODAY]; if(d&&!d.error) go(d); else api('GET','/api/nhac').then(r=>{ VP.nh[TODAY]=r; go(r); }).catch(e=>toast(errText(e),'err'));
 }

@@ -482,7 +482,7 @@ ACT.backup=()=>{ const a=document.createElement('a'); a.href='/api/backup'; a.do
 ACT['backup-full']=()=>{ const a=document.createElement('a'); a.href='/api/backup/full'; a.download=''; document.body.appendChild(a); a.click(); a.remove(); toast('Đang đóng gói dữ liệu và tệp đính kèm, có thể mất vài phút nếu kho tệp lớn…'); };
 /* Dữ liệu quản trị tải riêng khi mở thẻ (kho tệp, sao lưu tự động) */
 const ADM={};
-function admLoad(key, url){ if(ADM[key]===undefined){ ADM[key]=null; api('GET',url).then(r=>{ ADM[key]=r; render(); }).catch(ex=>{ ADM[key]={error:errText(ex)}; render(); }); } return ADM[key]; }
+function admLoad(key, url){ if(ADM[key]===undefined){ ADM[key]=null; api('GET',url).then(r=>{ ADM[key]=r; onData(); }).catch(ex=>{ ADM[key]={error:errText(ex)}; onData(); }); } return ADM[key]; }
 function admReload(key){ delete ADM[key]; render(); }
 function autoBackupView(){
   const b=admLoad('auto','/api/backup/auto'); if(!b) return '<p class="muted small">Đang tải…</p>'; if(b.error) return `<div class="alert bad">${esc(b.error)}</div>`;

@@ -3,13 +3,57 @@ const S = {user:null, route:'tong-quan', pid:'', dirty:false, sel:{}, tab:{}, f:
 const ACT = {'att-pdf':(k)=>pdfView(k)};
 const VIEWS = {};
 let _raf=0;
-function onData(){
-  if(!$('#ov').hidden){ S.dirty=true; return; }
-  const a=document.activeElement;
-  if(a && $('#content') && $('#content').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && !a.dataset.f){ S.dirty=true; return; }
-  cancelAnimationFrame(_raf); _raf=requestAnimationFrame(render);
+/* Bản 1.10.52: vẽ lại trang an toàn khi người dùng đang thao tác.
+   Dữ liệu tự đồng bộ (30 giây một lần, sau mỗi lần lưu, khi tải xong phần phụ) gọi onData(). Trước đây trang vẽ lại ngay trong lúc nhấn chuột nên
+   cú bấm rơi mất, và ô đang nhập dở quay về giá trị cũ. Nay: đang nhấn chuột, đang gõ, đang mở danh sách thì chờ (S.dirty); vẽ lại thì giữ phần nhập dở. */
+const uiState={ptr:0, downOv:false};
+const isField=el=>!!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+const inContent=el=>{ const c=$('#content'); return !!(el&&c&&c.contains(el)); };
+function uiBusy(){
+  if(!$('#ov').hidden) return true;
+  if(uiState.ptr && Date.now()-uiState.ptr<10000) return true;
+  if(_combo && !_combo.lst.hidden && document.body.contains(_combo.lst._inp)) return true;
+  if(document.querySelector('#app details.xmenu[open]')) return true;
+  const a=document.activeElement; if(!inContent(a) || !isField(a) || a.classList.contains('combo-in')) return false;
+  if(/^(button|submit|reset)$/.test(a.type)) return false;
+  if(a.tagName==='SELECT' || /^(checkbox|radio|file|range|color)$/.test(a.type)) return !a._done; // chọn xong rồi thì vẽ được, đang mở danh sách thì chờ
+  return !a.dataset.f;
 }
-document.addEventListener('focusout', ()=>{ setTimeout(()=>{ if(S.dirty && $('#ov').hidden){ const a=document.activeElement; if(!(a && $('#content') && $('#content').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName))){ S.dirty=false; render(); } } },0); });
+function onData(){
+  if(uiBusy()){ S.dirty=true; return; }
+  cancelAnimationFrame(_raf); _raf=requestAnimationFrame(()=>{ if(uiBusy()){ S.dirty=true; return; } S.dirty=false; renderKeep(); });
+}
+const uiFlush=()=>{ if(S.dirty && !uiBusy()){ S.dirty=false; renderKeep(); } };
+document.addEventListener('pointerdown', e=>{ uiState.ptr=Date.now(); uiState.downOv=e.target.id==='ov'; const f=e.target.closest&&e.target.closest('select,input'); if(f) f._done=0; }, true);
+/* nhả chuột xong mới tới click: chờ click chạy xong rồi mới vẽ lại */
+for(const ev of ['pointerup','pointercancel']) document.addEventListener(ev, ()=>{ setTimeout(()=>{ uiState.ptr=0; setTimeout(uiFlush,0); }, 60); }, true);
+document.addEventListener('focusout', ()=>setTimeout(uiFlush,0));
+setInterval(uiFlush, 500);
+/* Đánh dấu ô người dùng đã sửa mà chưa lưu; lưu từ trang thành công (hàm api) thì bỏ dấu */
+for(const ev of ['input','change']) document.addEventListener(ev, e=>{ const el=e.target; if(!isField(el)) return; if(ev==='change') el._done=1; if(inContent(el)) el._ed=Date.now(); }, true);
+function uiSaved(t0){ $$('#content input,#content select,#content textarea').forEach(el=>{ if(el._ed && el._ed<=t0) el._ed=0; }); }
+const isTick=el=>/^(checkbox|radio)$/.test(el.type);
+function fieldKey(el){ if(el.id) return '#'+el.id; if(el.name) return 'n:'+el.name+(isTick(el)?'='+el.value:''); const a=el.dataset.act||el.dataset.actChange; return a? 'a:'+a+'|'+(el.dataset.id||'') : null; }
+/* Vẽ lại do dữ liệu đổi (không phải do người dùng bấm): giữ ô nhập dở, chỗ đang chọn, phần đang mở, vị trí cuộn ngang của bảng */
+function renderKeep(){
+  const c=$('#content'); if(!c || !S.user){ render(); return; }
+  const ae=document.activeElement, focus=inContent(ae)&&isField(ae)&&!ae.classList.contains('combo-in')? fieldKey(ae) : null;
+  const keep={route:S.route, tab:JSON.stringify(S.tab), html:c._html, ed:[], det:$$('details',c).map(d=>[($('summary',d)||{}).textContent||'', d.open]), sc:$$('.tw',c).map(x=>x.scrollLeft)};
+  $$('input,select,textarea',c).forEach(el=>{ if(!el._ed || el.dataset.f) return; const k=fieldKey(el); if(k) keep.ed.push({k, el, v:el.value, ck:el.checked, t:el._ed}); });
+  S._keep=keep; try{ render(); }finally{ S._keep=null; }
+  if(focus){ const el=$$('input,select,textarea',$('#content')).find(x=>fieldKey(x)===focus); if(el && document.activeElement!==el && !el._cb){ el.focus({preventScroll:true}); el._done=1; } }
+}
+function keepApply(c, keep){
+  const by=new Map(); $$('input,select,textarea',c).forEach(el=>{ const k=fieldKey(el); if(k && !by.has(k)) by.set(k,el); });
+  const box=el=>el.closest('[id$="_box"],[id$="Box"]');
+  keep.ed.forEach(x=>{ const el=by.get(x.k); if(!el || el.type!==x.el.type || el.disabled) return;
+    if(el.type==='file'){ if(x.el.files.length) el.replaceWith(x.el); return; }
+    if(isTick(el)) el.checked=x.ck;
+    else if(el.tagName==='SELECT'){ if(![...el.options].some(o=>o.value===x.v)) el.innerHTML=x.el.innerHTML; el.value=x.v; } /* danh sách phụ thuộc ô khác (loại ngày -> nội dung) */
+    else el.value=x.v;
+    el._ed=x.t; const b0=box(x.el), b1=box(el); if(b0&&b1&&b0.id===b1.id){ b1.hidden=b0.hidden; b1.style.display=b0.style.display; } });
+  $$('details',c).forEach(d=>{ const t=($('summary',d)||{}).textContent||'', i=keep.det.findIndex(x=>x&&x[0]===t); if(i>=0){ d.open=keep.det[i][1]; keep.det[i]=null; } });
+}
 
 function render(){
   const root=$('#root');
@@ -33,7 +77,11 @@ function render(){
   const prevF = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.f : null;
   const caret = prevF ? document.activeElement.selectionStart : null;
   const c=$('#content'); const y=window.scrollY;
-  c.innerHTML = VIEWS[r]();
+  const keep=S._keep&&S._keep.route===r&&S._keep.tab===JSON.stringify(S.tab)&&S._lastRoute===r? S._keep : null, html=VIEWS[r]();
+  /* dữ liệu về mà màn hình không khác gì thì để yên: không nháy, không mất chỗ đang bôi đen, đang cuộn */
+  if(keep && keep.html===html && !S.after.length && !$('button:disabled',c)){ renderTabbar(); return; }
+  c.innerHTML = html; c._html=html;
+  if(keep) keepApply(c, keep);
   if(S._lastRoute===r) window.scrollTo(0,y); else window.scrollTo(0,0);
   S._lastRoute=r;
   S.after.forEach(f=>{ try{ f(); }catch(e){ console.error(e); } });
@@ -41,6 +89,7 @@ function render(){
   renderTabbar();
   introAdd(c, r);
   fitTables(c); comboWire(c); comboWire($('#top'));
+  if(keep) $$('.tw',c).forEach((x,i)=>{ if(keep.sc[i]) x.scrollLeft=keep.sc[i]; });
 }
 /* Bản 1.8.8: mỗi màn hình nghiệp vụ có một dòng giới thiệu: dùng để làm gì, việc liên quan làm ở đâu */
 const lnk=(r,l)=>`<a href="#${r}">${l}</a>`;
@@ -122,14 +171,21 @@ function renderTabbar(){
 window.addEventListener('hashchange', ()=>{ $('#side')?.classList.remove('open'); render(); });
 
 /* Sự kiện chung */
+const actRun={};
 document.addEventListener('click', e=>{
   if(e.target.closest('[data-close]')){ closeModal(); return; }
-  if(e.target.id==='ov'){ closeModal(); return; }
+  /* chỉ đóng khi nhấn và nhả đều ở nền (bôi đen chữ trong ô rồi nhả ra ngoài không làm mất biểu mẫu); biểu mẫu nhập dở thì không đóng */
+  if(e.target.id==='ov'){ if(uiState.downOv && !formDirty()) closeModal(); return; }
   const side=$('#side'); if(side && side.classList.contains('open') && !e.target.closest('#side') && !e.target.closest('[data-act="menu"]')) side.classList.remove('open');
   const t=e.target.closest('[data-act]'); if(!t) return;
-  const fn=ACT[t.dataset.act]; if(fn){ e.preventDefault(); Promise.resolve(fn(t.dataset.id, t, e)).catch(ex=>{ console.error(ex); toast(errText(ex),'err'); }); }
+  const fn=ACT[t.dataset.act]; if(!fn) return; e.preventDefault();
+  /* bấm đúp: lần bấm trước của chính nút này chưa xong thì bỏ qua, không gửi hai lần */
+  const key=t.dataset.act+'|'+(t.dataset.id||''), now=Date.now(); if(t.tagName==='BUTTON' && actRun[key] && now-actRun[key]<15000) return;
+  actRun[key]=now; const done=()=>{ if(actRun[key]===now) delete actRun[key]; };
+  let p; try{ p=fn(t.dataset.id, t, e); }catch(ex){ p=Promise.reject(ex); }
+  Promise.resolve(p).then(done, ex=>{ done(); console.error(ex); toast(errText(ex),'err'); });
 });
-document.addEventListener('keydown', e=>{ if(e.key==='Escape' && !$('#ov').hidden) closeModal(); });
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && !$('#ov').hidden && !formDirty()) closeModal(); });
 let _ft=0;
 function onFilter(e){
   const el=e.target; const k=el.dataset && el.dataset.f; if(!k) return;

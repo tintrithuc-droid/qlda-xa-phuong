@@ -1,12 +1,12 @@
 /* ===== Bản 1.9: phân hệ Văn phòng: điểm danh, đề xuất, bảng công, nhân sự (dữ liệu qua /api/vp, không nạp chung với dữ liệu dự án) ===== */
 const VP = {st:null, emps:[], depts:[], loading:false, att:{}, ts:{}, reqs:{}, set:null, err:''};
 async function vpLoad(force){
-  if(VP.loading || (VP.st && !force)) return; VP.loading=true;
+  if(VP.loading){ if(force) VP.again=true; return; } if(VP.st && !force) return; VP.loading=true; VP.stAt=Date.now();
   try{
     const [st, emps, depts] = await Promise.all([api('GET','/api/vp/state'), api('GET','/api/vp/employees'), api('GET','/api/vp/departments')]);
     VP.st=st; VP.emps=emps||[]; VP.depts=depts||[]; VP.err='';
   }catch(e){ VP.err=errText(e); }
-  VP.loading=false; onData();
+  VP.loading=false; if(VP.again){ VP.again=false; vpLoad(true); } onData();
 }
 function vpReset(){ VP.tk=null; VP.td={}; VP.st=null; VP.att={}; VP.ts={}; VP.reqs={}; VP.set=null; VP.ew={}; VP.mt={}; VP.nt=null; VP.ib=null; }
 const vpEmp = id => VP.emps.find(e=>e.id===id);
@@ -28,20 +28,35 @@ const vpPlaceOpts = () => vpPlaces().map(p=>[p, p==='Trong công ty'&&vpSimple()
 const vpWait = () => VP.err? emptyBox('Không tải được dữ liệu văn phòng: '+esc(VP.err)+` <button class="btn sm" data-act="vp-reload">Thử lại</button>`) : `<div class="empty">Đang tải…</div>`;
 ACT['vp-reload']=()=>{ vpReset(); vpLoad(true); };
 /* tải một lần dữ liệu theo khóa (tháng, phạm vi), xong thì vẽ lại */
+/* Bản 1.10.52: đang có dữ liệu thì hiện ngay, đồng thời tải lại ngầm khi vừa có lần ghi nào đó hoặc đã quá 1 phút. Trước đây tải một lần rồi giữ mãi:
+   đổi thiết lập, duyệt đề xuất, chốt KPI xong thì Bảng công, KPI, Lương, Sổ quỹ đã mở vẫn hiện số cũ đến khi tải lại trang. */
+const VP_TTL=60000, _vpAt=new WeakMap(); let vpWrote=0;
 function vpFetch(bag, key, url){
-  if(bag[key]!==undefined) return bag[key];
-  bag[key]=null; api('GET',url).then(r=>{ bag[key]=r; onData(); }).catch(e=>{ bag[key]={error:errText(e)}; onData(); });
-  return null;
+  let at=_vpAt.get(bag); if(!at) _vpAt.set(bag, at={}); const v=bag[key], now=Date.now();
+  if(v===undefined){
+    bag[key]=null; at[key]=now; api('GET',url).then(r=>{ bag[key]=r; onData(); }).catch(e=>{ bag[key]={error:errText(e)}; onData(); });
+    return null;
+  }
+  if(v!==null && ((at[key]||0)<=vpWrote || now-(at[key]||0)>VP_TTL)){ const t=at[key]=now;
+    api('GET',url).then(r=>{ if(at[key]===t && bag[key]!==undefined){ bag[key]=r; onData(); } }).catch(()=>{}); }
+  return v;
+}
+/* sau mỗi lần ghi và mỗi lần tự đồng bộ: làm mới trạng thái chung, thông báo, hồ sơ đang xem nếu đã cũ */
+function vpTick(wrote){
+  if(wrote) vpWrote=Date.now(); if(!VP.st) return; const now=Date.now(), old=t=>(t||0)<=vpWrote || now-(t||0)>VP_TTL;
+  if(old(VP.stAt)) vpLoad(true);
+  if(Array.isArray(VP.nt) && old(VP.ntAt)){ VP.ntAt=now; api('GET','/api/vp/notices?all=true').then(r=>{ if(VP.nt){ VP.nt=r; onData(); } }).catch(()=>{}); }
+  if(S.route==='ho-so' && typeof hsId==='function'){ const d=HS.data[hsId()]; if(d && !d.err && old(d._at)) hsLoad(hsId(), true); }
 }
 
 /* Quyền xem các màn hình: điểm danh của tôi cho mọi tài khoản; bảng công, duyệt đề xuất cho người có quyền hoặc trưởng phòng */
 const VP_ROUTES = ['van-phong','de-xuat','diem-danh','nhan-su'];
 EXTRA_ROUTES.push('van-phong');
 
-/* ---------------------------------------------------------------- Điểm danh của tôi */
+/* ---------------------------------------------------------------- Điểm danh của tôi (đơn vị dùng "Nhận nhiệm vụ": vpSimplePage ở views-dash.js) */
 VIEWS['van-phong']=()=>{
   if(!VP.st){ vpLoad(); return `<div class="head"><div class="grow"><h1>${esc(vpW())}</h1></div></div>`+vpWait(); }
-  const st=VP.st, me=st.me, a=st.attendance, W=vpW(), w=W.toLowerCase(), simple=vpSimple();
+  const st=VP.st, me=st.me, a=st.attendance, W=vpW(), w=W.toLowerCase();
   const m=vpMonth(); const mine=me? vpFetch(VP.att, 'me|'+m, `/api/vp/attendance?month=${m}&employeeId=${encodeURIComponent(me.id)}`) : [];
   const reqs=vpFetch(VP.reqs, 'mine', '/api/vp/requests?scope=mine');
   const now=new Date(); const hhmm=pad(now.getHours())+':'+pad(now.getMinutes());
@@ -49,16 +64,6 @@ VIEWS['van-phong']=()=>{
   if(!me) box=`<div class="alert">Tài khoản của bạn chưa gắn với hồ sơ nhân sự nên chưa ${w} được. Liên hệ người quản lý nhân sự để được gắn.</div>`;
   else if(!me.attendance) box=`<div class="alert info">Hồ sơ của bạn được thiết lập không cần ${w}.</div>`;
   else if(st.day && st.day.canCheck===false) box=vpGreet(st)+`<div class="vp-clock sm"><div class="vp-time" id="vp_clock">${hhmm}</div><div class="muted">${vpDow()}, ${fmtDate(st.today)}</div></div><button class="btn vp-big vp-wide" data-act="vp-req-new"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Lập phiếu xác nhận tăng ca</button>`;
-  else if(simple) box=vpGreet(st)+`<div class="vp-clock"><div class="vp-time" id="vp_clock">${hhmm}</div><div class="muted">${['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'][now.getDay()]}, ${fmtDate(st.today)}</div></div>
-    ${a&&a.inAt? `<div class="alert ok vp-done"><b>Đã ${esc(w)} lúc ${vpHM(a.inAt)}</b> ${vpPlacePill(a.inPlace)}${a.lateMinutes>0?' '+pill('Muộn '+vpMins(a.lateMinutes),'bad'):''}${a.note?`<div class="small">${esc(a.note)}</div>`:''}${a.taskNames?`<div class="small" style="margin-top:4px"><b>Việc hôm nay:</b><ul style="margin:2px 0 0 18px;padding:0">${a.taskNames.split('\n').map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`:''}</div>
-    ${st.settings.dailyTasks===false?'':`<div class="fld" style="margin-top:8px"><label for="vp_result">Kết quả hôm nay (không bắt buộc)</label><textarea id="vp_result" rows="2" maxlength="1000" style="width:100%" placeholder="Ví dụ: xong chức năng báo cáo, gửi khách hàng duyệt">${esc(S.f.vpres!=null?S.f.vpres:(a.result||''))}</textarea></div>
-    <div class="toolbar"><button class="btn sm" data-act="vp-result">${a.result?'Cập nhật kết quả':'Lưu kết quả'}</button>${a.resultAt?`<span class="small muted">Đã lưu lúc ${vpHM(a.resultAt)}</span>`:''}</div>`}`
-    : `<div class="vp-mode" role="radiogroup" aria-label="Hôm nay làm việc ở đâu">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác'],['khac','Khác']].map(([k,l])=>{ const g=vpGate(k); return g? `<label class="place-lock" title="${esc(g.msg||'')}"><input type="radio" name="vp_mode" value="${k}" disabled> ${l}<span class="place-why">Cần đề xuất đã duyệt</span></label>` : `<label><input type="radio" name="vp_mode" value="${k}" ${(S.f.vpmode||'office')===k?'checked':''}> ${l}</label>`; }).join('')}</div>
-    <div class="fld" id="vp_note_box" style="margin:8px 0;${(S.f.vpmode||'office')==='khac'?'':'display:none'}"><label for="vp_note">Nội dung công việc hôm nay</label><textarea id="vp_note" rows="2" maxlength="500" style="width:100%" placeholder="Ví dụ: họp với khách hàng tại trụ sở khách hàng">${esc(S.f.vpnote||'')}</textarea></div>
-    ${st.settings.dailyTasks===false?'':vpTaskPick()}
-    <div class="vp-btns"><button class="btn primary vp-big" data-act="vp-check" data-id="in">${esc(W)}</button></div>`}
-    ${vpPushHTML()}
-    ${a&&a.inAt?'':`<p class="small muted" style="margin:8px 0 0">${esc(W)} trước ${esc(st.settings.checkIn)}.</p>`}`;
   else box=vpGreet(st)+`<div class="vp-clock"><div class="vp-time" id="vp_clock">${hhmm}</div><div class="muted">${['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'][now.getDay()]}, ${fmtDate(st.today)}</div></div>
     <div class="vp-state">
       <div><span class="eyebrow">Giờ vào</span><b>${a&&a.inAt? vpHM(a.inAt) : '—'}</b>${a&&a.inAt? vpPlacePill(a.inPlace)+(a.lateMinutes>0?' '+pill('Muộn '+vpMins(a.lateMinutes),'bad'):''):''}${a&&a.site?`<div class="small muted">${esc(a.site)}</div>`:''}</div>
@@ -82,8 +87,8 @@ VIEWS['van-phong']=()=>{
     ${mine===null? '<div class="empty">Đang tải…</div>' : table([
       {h:'Ngày', f:x=>`${['CN','T2','T3','T4','T5','T6','T7'][new Date(x.date).getDay()]} ${fmtDate(x.date)}`},
       {h:'Giờ vào', f:x=>vpHM(x.inAt)+(x.lateMinutes>0?` <span class="small" style="color:var(--red)">+${x.lateMinutes}′</span>`:'')},
-      ...(simple?[]:[{h:'Giờ ra', f:x=>vpHM(x.outAt)+(x.earlyMinutes>0?` <span class="small" style="color:var(--amber)">−${x.earlyMinutes}′</span>`:'')}]),
-      {h:simple?'Nơi làm việc':'Nơi điểm danh', f:x=>vpPlacePill(x.inPlace)+(x.site?`<div class="small muted">${esc(x.site)}</div>`:'')},
+      {h:'Giờ ra', f:x=>vpHM(x.outAt)+(x.earlyMinutes>0?` <span class="small" style="color:var(--amber)">−${x.earlyMinutes}′</span>`:'')},
+      {h:'Nơi điểm danh', f:x=>vpPlacePill(x.inPlace)+(x.site?`<div class="small muted">${esc(x.site)}</div>`:'')},
       {h:'Ghi chú', f:x=>esc(x.note||'')+(x.source==='e-work'?' <span class="pill">Từ e-work</span>':'')}], rows, {empty:'Chưa có '+esc(w)+' trong tháng.', pk:'vpme'})}</div>`;
 };
 /* Bản 1.10.4: lời chúc theo lịch làm việc, nhắc xác nhận lương trong hạn */
@@ -116,8 +121,12 @@ function vpReqMini(reqs){
 }
 document.addEventListener('change', e=>{ if(e.target.name!=='vp_mode') return; S.f.vpmode=e.target.value; const b=document.getElementById('vp_note_box'); if(b) b.style.display=e.target.value==='khac'?'':'none'; });
 /* Bản 1.10.16: chọn việc được giao làm hôm nay (không bắt buộc) */
-function vpTaskPick(){
-  if(VP.tk===undefined||VP.tk===null){ if(VP.tk!==null){ VP.tk=null; api('GET','/api/vp/my-tasks').then(r=>{ VP.tk=r||[]; onData(); }).catch(()=>{ VP.tk=[]; onData(); }); } return '<div class="small muted" style="margin:6px 0">Đang tải việc được giao…</div>'; }
+/* đang gõ nội dung thì trang chưa vẽ lại: danh sách việc tải xong tự điền vào khung của nó */
+function vpTaskPick(){ return `<div id="vp_tasks">${vpTaskHtml()}</div>`; }
+function vpTaskHtml(){
+  if(!VP.tk){
+    if(!VP.tkLoad){ VP.tkLoad=true; api('GET','/api/vp/my-tasks').then(r=>{ VP.tk=r||[]; }).catch(()=>{ VP.tk=[]; }).then(()=>{ VP.tkLoad=false; const b=$('#vp_tasks'); if(b) b.innerHTML=vpTaskHtml(); }); }
+    return '<div class="small muted" style="margin:6px 0">Đang tải việc được giao…</div>'; }
   if(!VP.tk.length) return `<p class="small muted" style="margin:6px 0">Bạn chưa có việc đang mở được giao trong mục <a href="#cong-viec">Công việc</a>.</p>`;
   return `<div class="vp-tasks" style="margin:8px 0"><div class="eyebrow" style="margin-bottom:4px">Việc làm hôm nay (chọn một hoặc nhiều)</div>${VP.tk.slice(0,15).map(t=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:4px 0"><input type="checkbox" name="vp_task" value="${esc(t.id)}" ${(S.f.vptasks||[]).includes(t.id)?'checked':''}><span>${esc(t.name)}${t.projectName?` <span class="small muted">· ${esc(t.projectName)}</span>`:''}${t.overdue?' '+pill('Quá hạn','bad'):''}</span></label>`).join('')}${VP.tk.length>15?`<div class="small muted">Còn ${VP.tk.length-15} việc khác trong mục <a href="#cong-viec">Công việc</a>.</div>`:''}</div>`;
 }
@@ -135,7 +144,7 @@ ACT['vp-check']=async(kind,el)=>{
     try{
       const taskIds=[...document.querySelectorAll('input[name="vp_task"]:checked')].map(x=>x.value);
       const a=await api('POST','/api/vp/check',{kind:'in', mode, note: note||null, taskIds});
-      VP.st.attendance=a; delete VP.att['me|'+vpMonth()]; S.f.vpnote=''; S.f.vptasks=[];
+      VP.st.attendance=a; delete VP.att['me|'+vpMonth()]; dbReset(); S.f.vpnote=''; S.f.vptasks=[]; S.f.vpopen=false;
       toast(`Đã ${vpW().toLowerCase()} lúc ${vpHM(a.inAt)}`+(a.lateMinutes>0?` · muộn ${a.lateMinutes} phút`:''));
       render();
     }catch(e){ toast(errText(e),'err'); el.disabled=false; el.textContent=lb0; }
@@ -147,7 +156,7 @@ ACT['vp-check']=async(kind,el)=>{
   el.textContent='Đang ghi…';
   try{
     const a=await api('POST','/api/vp/check',{kind, lat:pos?pos.latitude:null, lng:pos?pos.longitude:null, accuracy:pos?pos.accuracy:null, mode});
-    VP.st.attendance=a; delete VP.att['me|'+vpMonth()];
+    VP.st.attendance=a; delete VP.att['me|'+vpMonth()]; dbReset();
     toast(`${kind==='in'?'Đã điểm danh vào':'Đã điểm danh ra'} lúc ${vpHM(kind==='in'?a.inAt:a.outAt)} · ${(kind==='in'?a.inPlace:a.outPlace)||''}`, (kind==='in'?a.inPlace:a.outPlace)==='Ngoài công ty'?'err':undefined);
     if(!pos && mode==='office') setTimeout(()=>toast('Không lấy được vị trí: hãy cho phép trình duyệt dùng định vị để lần sau xác nhận đúng nơi làm việc.','err'),2600);
     render();
@@ -442,15 +451,24 @@ function vpDaysFrom(s){ const p=(x,w)=>{ const m=String(x).match(/^(\d{4}-\d{2}-
   return [...(s.holidays||[]).map(x=>p(x,false)),...(s.workdays||[]).map(x=>p(x,true))].filter(Boolean).sort((a,b)=>a.date.localeCompare(b.date)); }
 function vpDaysTo(days){ const f=d=>d.date+({'off-s':':s','off-c':':c','work-s':':s'}[d.kind]||'')+(d.name?' '+d.name:'');
   return {holidays:days.filter(d=>d.kind.startsWith('off')).map(f), workdays:days.filter(d=>d.kind.startsWith('work')).map(f)}; }
-function vpDaysHTML(s){
+/* Bản 1.10.52: khung năm + danh sách ngày vẽ riêng (vpDaysDraw), đổi năm không vẽ lại cả trang nên không mất phần đang nhập ở các ô khác */
+function vpDaysList(s){
   if(VP.daysOf!==s){ VP.daysOf=s; VP.days=vpDaysFrom(s); VP.dayYear=VP.dayYear||String(new Date().getFullYear()); }
   const y=VP.dayYear, years=[...new Set([new Date().getFullYear()-1,new Date().getFullYear(),new Date().getFullYear()+1,...VP.days.map(d=>+d.date.slice(0,4))])].sort();
-  VP.legal=VP.legal||{}; if(!VP.legal[y]){ VP.legal[y]='…'; api('GET','/api/vp/holidays/legal?year='+y).then(l=>{ VP.legal[y]=l; onData(); }).catch(()=>{ VP.legal[y]=[]; }); }
+  VP.legal=VP.legal||{}; if(!VP.legal[y]){ VP.legal[y]='…'; api('GET','/api/vp/holidays/legal?year='+y).then(l=>{ VP.legal[y]=l; vpDaysDraw(); }).catch(()=>{ VP.legal[y]=[]; vpDaysDraw(); }); }
   const legal=Array.isArray(VP.legal[y])?VP.legal[y]:[], mine=VP.days.filter(d=>d.date.startsWith(y)), has=new Set(mine.map(d=>d.date));
   const dow=d=>['CN','T2','T3','T4','T5','T6','T7'][new Date(d+'T00:00:00Z').getUTCDay()];
   const kindName=k=>(VP_DAY_KINDS.find(x=>x[0]===k)||[,k])[1];
   const sat=mine.filter(d=>d.kind==='off'&&(dow(d.date)==='CN'||(dow(d.date)==='T7'&&VP_WEEKEND.test(d.name.trim()))));
   const rows=[...(s.autoLegal!==false?legal.filter(l=>!has.has(l.date)).map(l=>({date:l.date,kind:'off',name:l.name,legal:true})):[]),...mine.filter(d=>!sat.includes(d))].sort((a,b)=>a.date.localeCompare(b.date));
+  return `<div class="toolbar" style="margin-top:10px"><label for="vs_dayYear" class="small">Năm</label><select id="vs_dayYear">${years.map(v=>`<option ${String(v)===y?'selected':''}>${v}</option>`).join('')}</select>
+      <span class="small muted">${VP.legal[y]==='…'?'Đang tải ngày lễ…':''}</span></div>
+    ${rows.length?`<table class="tbl"><thead><tr><th>Ngày</th><th>Loại</th><th>Nội dung</th><th></th></tr></thead><tbody>${rows.map(d=>`<tr><td>${dow(d.date)}, ${fmtDate(d.date)}</td><td>${esc(kindName(d.kind))}</td><td>${esc(d.name)} ${d.legal?pill('Theo luật','ok'):''}</td>
+      <td>${d.legal?'':`<button class="btn sm" data-act="vp-day-del" data-id="${esc(d.date+'|'+d.kind)}" aria-label="Xóa">Xóa</button>`}</td></tr>`).join('')}</tbody></table>`:'<p class="small muted">Chưa có ngày nào trong năm này.</p>'}
+    ${sat.length?`<p class="small muted">Có thêm ${sat.length} ngày Chủ nhật, thứ Bảy nghỉ luân phiên chép từ e-work. Phần mềm đã tự tính các ngày này theo mục Thứ Bảy, không cần giữ. <button class="btn sm" data-act="vp-day-sat-clear" data-id="${esc(y)}">Bỏ các ngày này</button></p>`:''}`;
+}
+function vpDaysDraw(){ const box=$('#vs_days'); if(!box||!VP.set) return; const f=document.activeElement&&document.activeElement.id==='vs_dayYear'; box.innerHTML=vpDaysList(VP.set); fitTables(box); if(f) $('#vs_dayYear').focus({preventScroll:true}); }
+function vpDaysHTML(s){
   const kinds=opts(VP_DAY_KINDS,'off'), texts=opts([...vpDayText('off'),['__khac','Khác (ghi rõ)']]);
   return `<h3 style="margin:0 0 4px">Ngày nghỉ lễ, tết theo luật</h3>
     <label class="small"><input type="checkbox" id="vs_autoLegal" ${s.autoLegal!==false?'checked':''}> Tự áp dụng các ngày nghỉ lễ, tết theo Bộ luật Lao động 2019 (Điều 112) và Ngày Văn hóa Việt Nam 24/11, kèm ngày nghỉ bù khi lễ trùng ngày nghỉ hằng tuần. Không cần nhập, sang năm mới tự có.</label>
@@ -461,24 +479,22 @@ function vpDaysHTML(s){
       <div class="fld"><label for="vd_text">Nội dung</label><select id="vd_text">${texts}</select></div>
       <div class="fld" id="vd_otherBox" hidden><label for="vd_other">Ghi rõ nội dung</label><input id="vd_other" maxlength="120"></div></div>
     <div class="toolbar"><button class="btn sm primary" data-act="vp-day-add">Thêm và lưu</button></div>
-    <div class="toolbar" style="margin-top:10px"><label for="vs_dayYear" class="small">Năm</label><select id="vs_dayYear" data-act-change="vp-day-year">${years.map(v=>`<option ${String(v)===y?'selected':''}>${v}</option>`).join('')}</select>
-      <span class="small muted">${VP.legal[y]==='…'?'Đang tải ngày lễ…':''}</span></div>
-    ${rows.length?`<table class="tbl"><thead><tr><th>Ngày</th><th>Loại</th><th>Nội dung</th><th></th></tr></thead><tbody>${rows.map(d=>`<tr><td>${dow(d.date)}, ${fmtDate(d.date)}</td><td>${esc(kindName(d.kind))}</td><td>${esc(d.name)} ${d.legal?pill('Theo luật','ok'):''}</td>
-      <td>${d.legal?'':`<button class="btn sm" data-act="vp-day-del" data-id="${esc(d.date+'|'+d.kind)}" aria-label="Xóa">Xóa</button>`}</td></tr>`).join('')}</tbody></table>`:'<p class="small muted">Chưa có ngày nào trong năm này.</p>'}
-    ${sat.length?`<p class="small muted">Có thêm ${sat.length} ngày Chủ nhật, thứ Bảy nghỉ luân phiên chép từ e-work. Phần mềm đã tự tính các ngày này theo mục Thứ Bảy, không cần giữ. <button class="btn sm" data-act="vp-day-sat-clear" data-id="${esc(y)}">Bỏ các ngày này</button></p>`:''}`;
+    <div id="vs_days">${vpDaysList(s)}</div>`;
 }
 document.addEventListener('change', e=>{ const t=e.target;
   if(t.id==='vd_kind'){ $('#vd_text').innerHTML=opts([...vpDayText(t.value),['__khac','Khác (ghi rõ)']]); $('#vd_otherBox').hidden=true; }
   else if(t.id==='vd_text'){ $('#vd_otherBox').hidden=t.value!=='__khac'; if(t.value==='__khac') $('#vd_other').focus(); }
-  else if(t.id==='vs_dayYear'){ VP.dayYear=t.value; onData(); } });
+  else if(t.id==='vs_dayYear'){ VP.dayYear=t.value; vpDaysDraw(); } });
+/* Lưu danh sách ngày mới; lưu không được thì trả lại danh sách cũ, không để màn hình khác máy chủ */
+async function vpDaysSave(days, year){ const old=VP.days; VP.days=days; let done=false; try{ done=await ACT['vp-set-save'](); }finally{ if(done){ if(year) VP.dayYear=year; } else VP.days=old; } }
 ACT['vp-day-add']=async()=>{
   const date=$('#vd_date').value, kind=$('#vd_kind').value, name=($('#vd_text').value==='__khac'?$('#vd_other').value:$('#vd_text').value).trim();
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ toast('Chọn ngày.','err'); return; } if(!name){ toast('Ghi rõ nội dung.','err'); return; }
-  const isWork=kind.startsWith('work'); VP.days=VP.days.filter(d=>!(d.date===date && d.kind.startsWith('work')===isWork)); VP.days.push({date,kind,name});
-  VP.days.sort((a,b)=>a.date.localeCompare(b.date)); VP.dayYear=date.slice(0,4); await ACT['vp-set-save']();
+  const isWork=kind.startsWith('work'); const days=[...VP.days.filter(d=>!(d.date===date && d.kind.startsWith('work')===isWork)), {date,kind,name}].sort((a,b)=>a.date.localeCompare(b.date));
+  await vpDaysSave(days, date.slice(0,4));
 };
-ACT['vp-day-del']=async id=>{ const [date,kind]=id.split('|'); VP.days=VP.days.filter(d=>!(d.date===date&&d.kind===kind)); await ACT['vp-set-save'](); };
-ACT['vp-day-sat-clear']=async y=>{ VP.days=VP.days.filter(d=>!(d.date.startsWith(y)&&d.kind==='off'&&(new Date(d.date+'T00:00:00Z').getUTCDay()===0||(new Date(d.date+'T00:00:00Z').getUTCDay()===6&&VP_WEEKEND.test(d.name.trim()))))); await ACT['vp-set-save'](); };
+ACT['vp-day-del']=async id=>{ const [date,kind]=id.split('|'); await vpDaysSave(VP.days.filter(d=>!(d.date===date&&d.kind===kind))); };
+ACT['vp-day-sat-clear']=async y=>{ await vpDaysSave(VP.days.filter(d=>!(d.date.startsWith(y)&&d.kind==='off'&&(new Date(d.date+'T00:00:00Z').getUTCDay()===0||(new Date(d.date+'T00:00:00Z').getUTCDay()===6&&VP_WEEKEND.test(d.name.trim())))))); };
 ACT['vp-set-save']=async()=>{
   const s={...VP.set}; ['checkIn','checkOut','morningStart','morningEnd','afternoonStart','afternoonEnd','saturday','saturdayAnchor'].forEach(k=>s[k]=$('#vs_'+k).value.trim());
   for(const k of ['checkIn','checkOut','morningStart','morningEnd','afternoonStart','afternoonEnd']) if(!/^\d{2}:\d{2}$/.test(s[k])){ toast('Giờ ghi dạng 08:00 (hai chữ số).','err'); return; }
@@ -489,7 +505,7 @@ ACT['vp-set-save']=async()=>{
   s.ips=$('#vs_ips').value.split(/[\n,;]/).map(x=>x.trim()).filter(Boolean);
   Object.assign(s, vpDaysTo(VP.days||vpDaysFrom(s))); s.autoLegal=$('#vs_autoLegal')?$('#vs_autoLegal').checked:true; s.greetWork=$('#vs_greetWork').value.trim(); s.greetOff=$('#vs_greetOff').value.trim();
   delete s.syncKeyHash;
-  await api('PUT','/api/vp/settings', s); VP.set=null; VP.ts={}; VP.legal={}; vpLoad(true); toast('Đã lưu thiết lập');
+  await api('PUT','/api/vp/settings', s); VP.set=null; VP.ts={}; VP.legal={}; vpLoad(true); toast('Đã lưu thiết lập'); return true;
 };
 ACT['vp-ew-import']=async(id,el)=>{
   const f=($('#vs_ew').files||[])[0]; if(!f){ toast('Chọn tệp ework_xuat.json','err'); return; }
@@ -522,7 +538,7 @@ VIEWS['nhan-su']=()=>{
   const ed=VP.st.perms.hrEdit; const t=S.tab.ns==='pb'?'pb':'ns';
   let body;
   if(t==='ns'){
-    const dep=S.f.nsd||'', stt=S.f.nss||'Đang làm việc', q=S.f.nsq||'';
+    const dep=S.f.nsd||'', stt=S.f.nss??'Đang làm việc', q=S.f.nsq||'';
     const rows=VP.emps.filter(e=>(!dep||e.departmentId===dep)&&(!stt||e.status===stt)&&has(e,q)).sort((a,b)=>vpDeptName(a.departmentId).localeCompare(vpDeptName(b.departmentId),'vi')||String(a.name).localeCompare(String(b.name),'vi'));
     const acc=id=>{ const u=D('users').find(x=>x.id===id); return u? esc(u.username) : '<span class="muted">Chưa có</span>'; };
     body=`<div class="toolbar" style="margin:10px 0"><select data-f="nsd" aria-label="Phòng ban">${opts(VP.depts.map(d=>[d.id,d.name]), dep, 'Tất cả phòng ban')}</select><select data-f="nss" aria-label="Trạng thái">${opts(['Đang làm việc','Thử việc','Tạm nghỉ','Nghỉ việc'], stt, 'Mọi trạng thái')}</select><input type="search" data-f="nsq" value="${esc(q)}" placeholder="Tìm họ tên, điện thoại…" aria-label="Tìm nhân sự">${ed?`<button class="btn primary" data-act="vp-emp" data-id="">+ Thêm nhân sự</button>`:''}</div>`

@@ -280,10 +280,10 @@ function totp(secret) {
   exp('Lãnh đạo duyệt đợt', (await act(ld, 'vbatches', 'vb18', 'approve')).status(), 200);
   exp('Đợt sản phẩm đã duyệt', (await data(kt)).vbatches.find(x => x.id === 'vb18').status, 'Đã duyệt');
   // Giao diện: menu theo giai đoạn, danh mục đơn vị, nghiệm thu sản phẩm
-  const pc18 = await page(kt, 'goi-thau'); await go(pc18, 'cb-goi-thau', { kq: 'Q1' });
+  const pc18 = await page(kt, 'goi-thau'); await go(pc18, 'cb-goi-thau', { kq: 'thử nghiệm' });
   check(/Chuẩn bị đầu tư/.test(await pc18.textContent('#nav')) && /Thực hiện đầu tư/.test(await pc18.textContent('#nav')), 'Menu chưa chia theo giai đoạn');
-  let tx18 = await pc18.textContent('#content'); check(tx18.includes('CBQ1') && !tx18.includes('DTQ1'), 'Mục Chuẩn bị đầu tư › Gói thầu chưa đúng giai đoạn');
-  await go(pc18, 'goi-thau', { kq: 'Q1' }); tx18 = await pc18.textContent('#content'); check(tx18.includes('DTQ1') && !tx18.includes('CBQ1'), 'Mục Thực hiện đầu tư › Gói thầu chưa đúng giai đoạn');
+  let tx18 = await pc18.textContent('#content'); check(tx18.includes('kỹ thuật thử') && !tx18.includes('Thi công thử nghiệm'), 'Mục Chuẩn bị đầu tư › Gói thầu chưa đúng giai đoạn');
+  await go(pc18, 'goi-thau', { kq: 'thử nghiệm' }); tx18 = await pc18.textContent('#content'); check(tx18.includes('Thi công thử nghiệm') && !tx18.includes('kỹ thuật thử'), 'Mục Thực hiện đầu tư › Gói thầu chưa đúng giai đoạn');
   check(tx18.includes('Giám sát: Công ty Tư vấn Giám sát Thử Nghiệm'), 'Danh sách gói thầu chưa hiện đơn vị giám sát');
   await pc18.evaluate(() => ACT['open-pkg']('k18dt')); await wait(500);
   check(/Nhà thầu và đơn vị giám sát/.test(await pc18.textContent('#content')), 'Chi tiết gói thầu chưa có thẻ nhà thầu, giám sát');

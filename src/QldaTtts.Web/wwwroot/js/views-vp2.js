@@ -383,11 +383,15 @@ ACT['kpi-set']=async()=>{ const k=await api('GET','/api/vp/kpi-settings');
       VP.kpi={}; return {id:'kpi'}; }}); };
 function kpiTable(){ const m=kpiMonth(), d=VP.kpi[m]; if(!d||!d.rows) return null; const dep=S.f.kpid||'';
   return {m, k:d.settings, rows:d.rows.filter(r=>!dep||r.departmentId===dep).slice().sort((a,b)=>vpDeptName(a.departmentId).localeCompare(vpDeptName(b.departmentId),'vi')||b.total-a.total)}; }
-ACT['kpi-xlsx']=()=>{ const t=kpiTable(); if(!t) return;
-  const rows=t.rows.map((r,i)=>[i+1, r.name, vpDeptName(r.departmentId), r.work??'', r.project??'', r.attendance??'', r.rating?r.rating*20:'', r.total, r.grade||'', r.rankLabel||'', (r.bonus||0)+(r.rankBonus||0), r.ratingNote||'']);
-  exportXlsx(`KPI_${t.m}.xlsx`, [{name:'KPI '+t.m, title:`BẢNG TỔNG HỢP KẾT QUẢ ĐÁNH GIÁ KPI THÁNG ${t.m.slice(5)}/${t.m.slice(0,4)}`, sub:`Trọng số: công việc ${t.k.wWork}%, kết quả dự án ${t.k.wProject}%, chuyên cần ${t.k.wAttendance}%, đánh giá quản lý ${t.k.wManager}%`,
-    head:['STT','Họ tên','Phòng ban','Công việc','Kết quả dự án','Chuyên cần','Đánh giá quản lý','Tổng điểm','Xếp loại','Hạng trong phòng','Thưởng (đồng)','Nhận xét'], rows, money:[10]}]); };
-ACT['kpi-pdf']=()=>{ const t=kpiTable(); if(!t) return;
+/* Bản 1.10.52: bản xuất dùng đúng các phần điểm và trọng số đang áp dụng của tháng (trước đây luôn ghi bốn trọng số cũ dù tháng tính theo sản phẩm) */
+function kpiCols(k, m){ return k.auto&&k.resultFrom&&m>=k.resultFrom? [['Sản phẩm',k.rWork,r=>r.work],['Tương tác',k.rInteract,r=>r.interact],['Chuyên cần',k.rAttendance,r=>r.attendance]]
+  : [['Công việc',k.wWork,r=>r.work],...(k.auto||!k.wProject?[]:[['Kết quả dự án',k.wProject,r=>r.project]]),['Chuyên cần',k.wAttendance,r=>r.attendance],...(k.auto||!k.wManager?[]:[['Đánh giá quản lý',k.wManager,r=>r.rating?r.rating*20:null]])]; }
+const kpiSub=c=>'Trọng số: '+c.map(([l,w])=>l.toLowerCase()+' '+w+'%').join(', ');
+ACT['kpi-xlsx']=()=>{ const t=kpiTable(); if(!t) return; const kc=kpiCols(t.k,t.m);
+  const rows=t.rows.map((r,i)=>[i+1, r.name, vpDeptName(r.departmentId), ...kc.map(c=>c[2](r)??''), r.total, r.grade||'', r.rankLabel||'', (r.bonus||0)+(r.rankBonus||0), r.ratingNote||'']);
+  exportXlsx(`KPI_${t.m}.xlsx`, [{name:'KPI '+t.m, title:`BẢNG TỔNG HỢP KẾT QUẢ ĐÁNH GIÁ KPI THÁNG ${t.m.slice(5)}/${t.m.slice(0,4)}`, sub:kpiSub(kc),
+    head:['STT','Họ tên','Phòng ban',...kc.map(c=>c[0]),'Tổng điểm','Xếp loại','Hạng trong phòng','Thưởng (đồng)','Nhận xét'], rows, money:[6+kc.length]}]); };
+ACT['kpi-pdf']=()=>{ const t=kpiTable(); if(!t) return; const kc=kpiCols(t.k,t.m);
   const f=v=>v==null||v===''?'':fmtN(v,1);
   const html=`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>KPI ${t.m}</title><style>
   @page{size:A4 landscape; margin:12mm} body{font:12.5px/1.4 "Times New Roman",Times,serif; color:#000; margin:0}
@@ -396,9 +400,9 @@ ACT['kpi-pdf']=()=>{ const t=kpiTable(); if(!t) return;
   table{width:100%; border-collapse:collapse} th,td{border:1px solid #000; padding:3px 5px; vertical-align:top} th{background:#eee} td.r{text-align:right} td.c{text-align:center}
   thead{display:table-header-group} tr{page-break-inside:avoid} .sign{display:grid; grid-template-columns:1fr 1fr 1fr; text-align:center; margin-top:16px; page-break-inside:avoid} .sign i{display:block} .sp{height:64px}
   </style></head><body>${printHead()}<h1>BẢNG TỔNG HỢP KẾT QUẢ ĐÁNH GIÁ KPI THÁNG ${t.m.slice(5)}/${t.m.slice(0,4)}</h1>
-  <div class="sub">Trọng số: công việc ${t.k.wWork}%, kết quả dự án ${t.k.wProject}%, chuyên cần ${t.k.wAttendance}%, đánh giá quản lý ${t.k.wManager}%</div>
-  <table><thead><tr><th>STT</th><th>Họ tên</th><th>Phòng ban</th><th>Công việc</th><th>Kết quả dự án</th><th>Chuyên cần</th><th>Đánh giá quản lý</th><th>Tổng điểm</th><th>Xếp loại</th><th>Thưởng (đồng)</th></tr></thead>
-  <tbody>${t.rows.map((r,i)=>`<tr><td class="c">${i+1}</td><td>${esc(r.name)}</td><td>${esc(vpDeptName(r.departmentId))}</td><td class="r">${f(r.work)}</td><td class="r">${f(r.project)}</td><td class="r">${f(r.attendance)}</td><td class="r">${r.rating?f(r.rating*20):''}</td><td class="r"><b>${f(r.total)}</b></td><td class="c"><b>${esc(r.grade||'')}</b></td><td class="r">${(r.bonus||0)+(r.rankBonus||0)?fmtVND((r.bonus||0)+(r.rankBonus||0)):''}${r.rankLabel?'<br><i>'+esc(r.rankLabel)+'</i>':''}</td></tr>`).join('')}</tbody></table>
+  <div class="sub">${esc(kpiSub(kc))}</div>
+  <table><thead><tr><th>STT</th><th>Họ tên</th><th>Phòng ban</th>${kc.map(c=>`<th>${c[0]}</th>`).join('')}<th>Tổng điểm</th><th>Xếp loại</th><th>Thưởng (đồng)</th></tr></thead>
+  <tbody>${t.rows.map((r,i)=>`<tr><td class="c">${i+1}</td><td>${esc(r.name)}</td><td>${esc(vpDeptName(r.departmentId))}</td>${kc.map(c=>`<td class="r">${f(c[2](r))}</td>`).join('')}<td class="r"><b>${f(r.total)}</b></td><td class="c"><b>${esc(r.grade||'')}</b></td><td class="r">${(r.bonus||0)+(r.rankBonus||0)?fmtVND((r.bonus||0)+(r.rankBonus||0)):''}${r.rankLabel?'<br><i>'+esc(r.rankLabel)+'</i>':''}</td></tr>`).join('')}</tbody></table>
   <div class="sign"><div><b>NGƯỜI LẬP</b><i>(Ký, ghi rõ họ tên)</i><div class="sp"></div>${esc(S.user&&S.user.name||'')}</div><div><b>KẾ TOÁN</b><i>(Ký, ghi rõ họ tên)</i><div class="sp"></div></div>
   <div><i>${printDate()}</i><b>${esc(BR.signReport)}</b><i>(Ký, ghi rõ họ tên, đóng dấu)</i><div class="sp"></div></div></div></body></html>`;
   const fr=document.createElement('iframe'); fr.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0'; fr.title='In KPI';

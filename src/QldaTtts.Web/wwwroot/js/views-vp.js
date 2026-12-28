@@ -442,15 +442,24 @@ function vpDaysFrom(s){ const p=(x,w)=>{ const m=String(x).match(/^(\d{4}-\d{2}-
   return [...(s.holidays||[]).map(x=>p(x,false)),...(s.workdays||[]).map(x=>p(x,true))].filter(Boolean).sort((a,b)=>a.date.localeCompare(b.date)); }
 function vpDaysTo(days){ const f=d=>d.date+({'off-s':':s','off-c':':c','work-s':':s'}[d.kind]||'')+(d.name?' '+d.name:'');
   return {holidays:days.filter(d=>d.kind.startsWith('off')).map(f), workdays:days.filter(d=>d.kind.startsWith('work')).map(f)}; }
-function vpDaysHTML(s){
+/* Bản 1.10.52: khung năm + danh sách ngày vẽ riêng (vpDaysDraw), đổi năm không vẽ lại cả trang nên không mất phần đang nhập ở các ô khác */
+function vpDaysList(s){
   if(VP.daysOf!==s){ VP.daysOf=s; VP.days=vpDaysFrom(s); VP.dayYear=VP.dayYear||String(new Date().getFullYear()); }
   const y=VP.dayYear, years=[...new Set([new Date().getFullYear()-1,new Date().getFullYear(),new Date().getFullYear()+1,...VP.days.map(d=>+d.date.slice(0,4))])].sort();
-  VP.legal=VP.legal||{}; if(!VP.legal[y]){ VP.legal[y]='…'; api('GET','/api/vp/holidays/legal?year='+y).then(l=>{ VP.legal[y]=l; onData(); }).catch(()=>{ VP.legal[y]=[]; }); }
+  VP.legal=VP.legal||{}; if(!VP.legal[y]){ VP.legal[y]='…'; api('GET','/api/vp/holidays/legal?year='+y).then(l=>{ VP.legal[y]=l; vpDaysDraw(); }).catch(()=>{ VP.legal[y]=[]; vpDaysDraw(); }); }
   const legal=Array.isArray(VP.legal[y])?VP.legal[y]:[], mine=VP.days.filter(d=>d.date.startsWith(y)), has=new Set(mine.map(d=>d.date));
   const dow=d=>['CN','T2','T3','T4','T5','T6','T7'][new Date(d+'T00:00:00Z').getUTCDay()];
   const kindName=k=>(VP_DAY_KINDS.find(x=>x[0]===k)||[,k])[1];
   const sat=mine.filter(d=>d.kind==='off'&&(dow(d.date)==='CN'||(dow(d.date)==='T7'&&VP_WEEKEND.test(d.name.trim()))));
   const rows=[...(s.autoLegal!==false?legal.filter(l=>!has.has(l.date)).map(l=>({date:l.date,kind:'off',name:l.name,legal:true})):[]),...mine.filter(d=>!sat.includes(d))].sort((a,b)=>a.date.localeCompare(b.date));
+  return `<div class="toolbar" style="margin-top:10px"><label for="vs_dayYear" class="small">Năm</label><select id="vs_dayYear">${years.map(v=>`<option ${String(v)===y?'selected':''}>${v}</option>`).join('')}</select>
+      <span class="small muted">${VP.legal[y]==='…'?'Đang tải ngày lễ…':''}</span></div>
+    ${rows.length?`<table class="tbl"><thead><tr><th>Ngày</th><th>Loại</th><th>Nội dung</th><th></th></tr></thead><tbody>${rows.map(d=>`<tr><td>${dow(d.date)}, ${fmtDate(d.date)}</td><td>${esc(kindName(d.kind))}</td><td>${esc(d.name)} ${d.legal?pill('Theo luật','ok'):''}</td>
+      <td>${d.legal?'':`<button class="btn sm" data-act="vp-day-del" data-id="${esc(d.date+'|'+d.kind)}" aria-label="Xóa">Xóa</button>`}</td></tr>`).join('')}</tbody></table>`:'<p class="small muted">Chưa có ngày nào trong năm này.</p>'}
+    ${sat.length?`<p class="small muted">Có thêm ${sat.length} ngày Chủ nhật, thứ Bảy nghỉ luân phiên chép từ e-work. Phần mềm đã tự tính các ngày này theo mục Thứ Bảy, không cần giữ. <button class="btn sm" data-act="vp-day-sat-clear" data-id="${esc(y)}">Bỏ các ngày này</button></p>`:''}`;
+}
+function vpDaysDraw(){ const box=$('#vs_days'); if(!box||!VP.set) return; const f=document.activeElement&&document.activeElement.id==='vs_dayYear'; box.innerHTML=vpDaysList(VP.set); fitTables(box); if(f) $('#vs_dayYear').focus({preventScroll:true}); }
+function vpDaysHTML(s){
   const kinds=opts(VP_DAY_KINDS,'off'), texts=opts([...vpDayText('off'),['__khac','Khác (ghi rõ)']]);
   return `<h3 style="margin:0 0 4px">Ngày nghỉ lễ, tết theo luật</h3>
     <label class="small"><input type="checkbox" id="vs_autoLegal" ${s.autoLegal!==false?'checked':''}> Tự áp dụng các ngày nghỉ lễ, tết theo Bộ luật Lao động 2019 (Điều 112) và Ngày Văn hóa Việt Nam 24/11, kèm ngày nghỉ bù khi lễ trùng ngày nghỉ hằng tuần. Không cần nhập, sang năm mới tự có.</label>
@@ -461,24 +470,22 @@ function vpDaysHTML(s){
       <div class="fld"><label for="vd_text">Nội dung</label><select id="vd_text">${texts}</select></div>
       <div class="fld" id="vd_otherBox" hidden><label for="vd_other">Ghi rõ nội dung</label><input id="vd_other" maxlength="120"></div></div>
     <div class="toolbar"><button class="btn sm primary" data-act="vp-day-add">Thêm và lưu</button></div>
-    <div class="toolbar" style="margin-top:10px"><label for="vs_dayYear" class="small">Năm</label><select id="vs_dayYear" data-act-change="vp-day-year">${years.map(v=>`<option ${String(v)===y?'selected':''}>${v}</option>`).join('')}</select>
-      <span class="small muted">${VP.legal[y]==='…'?'Đang tải ngày lễ…':''}</span></div>
-    ${rows.length?`<table class="tbl"><thead><tr><th>Ngày</th><th>Loại</th><th>Nội dung</th><th></th></tr></thead><tbody>${rows.map(d=>`<tr><td>${dow(d.date)}, ${fmtDate(d.date)}</td><td>${esc(kindName(d.kind))}</td><td>${esc(d.name)} ${d.legal?pill('Theo luật','ok'):''}</td>
-      <td>${d.legal?'':`<button class="btn sm" data-act="vp-day-del" data-id="${esc(d.date+'|'+d.kind)}" aria-label="Xóa">Xóa</button>`}</td></tr>`).join('')}</tbody></table>`:'<p class="small muted">Chưa có ngày nào trong năm này.</p>'}
-    ${sat.length?`<p class="small muted">Có thêm ${sat.length} ngày Chủ nhật, thứ Bảy nghỉ luân phiên chép từ e-work. Phần mềm đã tự tính các ngày này theo mục Thứ Bảy, không cần giữ. <button class="btn sm" data-act="vp-day-sat-clear" data-id="${esc(y)}">Bỏ các ngày này</button></p>`:''}`;
+    <div id="vs_days">${vpDaysList(s)}</div>`;
 }
 document.addEventListener('change', e=>{ const t=e.target;
   if(t.id==='vd_kind'){ $('#vd_text').innerHTML=opts([...vpDayText(t.value),['__khac','Khác (ghi rõ)']]); $('#vd_otherBox').hidden=true; }
   else if(t.id==='vd_text'){ $('#vd_otherBox').hidden=t.value!=='__khac'; if(t.value==='__khac') $('#vd_other').focus(); }
-  else if(t.id==='vs_dayYear'){ VP.dayYear=t.value; onData(); } });
+  else if(t.id==='vs_dayYear'){ VP.dayYear=t.value; vpDaysDraw(); } });
+/* Lưu danh sách ngày mới; lưu không được thì trả lại danh sách cũ, không để màn hình khác máy chủ */
+async function vpDaysSave(days, year){ const old=VP.days; VP.days=days; let done=false; try{ done=await ACT['vp-set-save'](); }finally{ if(done){ if(year) VP.dayYear=year; } else VP.days=old; } }
 ACT['vp-day-add']=async()=>{
   const date=$('#vd_date').value, kind=$('#vd_kind').value, name=($('#vd_text').value==='__khac'?$('#vd_other').value:$('#vd_text').value).trim();
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){ toast('Chọn ngày.','err'); return; } if(!name){ toast('Ghi rõ nội dung.','err'); return; }
-  const isWork=kind.startsWith('work'); VP.days=VP.days.filter(d=>!(d.date===date && d.kind.startsWith('work')===isWork)); VP.days.push({date,kind,name});
-  VP.days.sort((a,b)=>a.date.localeCompare(b.date)); VP.dayYear=date.slice(0,4); await ACT['vp-set-save']();
+  const isWork=kind.startsWith('work'); const days=[...VP.days.filter(d=>!(d.date===date && d.kind.startsWith('work')===isWork)), {date,kind,name}].sort((a,b)=>a.date.localeCompare(b.date));
+  await vpDaysSave(days, date.slice(0,4));
 };
-ACT['vp-day-del']=async id=>{ const [date,kind]=id.split('|'); VP.days=VP.days.filter(d=>!(d.date===date&&d.kind===kind)); await ACT['vp-set-save'](); };
-ACT['vp-day-sat-clear']=async y=>{ VP.days=VP.days.filter(d=>!(d.date.startsWith(y)&&d.kind==='off'&&(new Date(d.date+'T00:00:00Z').getUTCDay()===0||(new Date(d.date+'T00:00:00Z').getUTCDay()===6&&VP_WEEKEND.test(d.name.trim()))))); await ACT['vp-set-save'](); };
+ACT['vp-day-del']=async id=>{ const [date,kind]=id.split('|'); await vpDaysSave(VP.days.filter(d=>!(d.date===date&&d.kind===kind))); };
+ACT['vp-day-sat-clear']=async y=>{ await vpDaysSave(VP.days.filter(d=>!(d.date.startsWith(y)&&d.kind==='off'&&(new Date(d.date+'T00:00:00Z').getUTCDay()===0||(new Date(d.date+'T00:00:00Z').getUTCDay()===6&&VP_WEEKEND.test(d.name.trim())))))); };
 ACT['vp-set-save']=async()=>{
   const s={...VP.set}; ['checkIn','checkOut','morningStart','morningEnd','afternoonStart','afternoonEnd','saturday','saturdayAnchor'].forEach(k=>s[k]=$('#vs_'+k).value.trim());
   for(const k of ['checkIn','checkOut','morningStart','morningEnd','afternoonStart','afternoonEnd']) if(!/^\d{2}:\d{2}$/.test(s[k])){ toast('Giờ ghi dạng 08:00 (hai chữ số).','err'); return; }
@@ -489,7 +496,7 @@ ACT['vp-set-save']=async()=>{
   s.ips=$('#vs_ips').value.split(/[\n,;]/).map(x=>x.trim()).filter(Boolean);
   Object.assign(s, vpDaysTo(VP.days||vpDaysFrom(s))); s.autoLegal=$('#vs_autoLegal')?$('#vs_autoLegal').checked:true; s.greetWork=$('#vs_greetWork').value.trim(); s.greetOff=$('#vs_greetOff').value.trim();
   delete s.syncKeyHash;
-  await api('PUT','/api/vp/settings', s); VP.set=null; VP.ts={}; VP.legal={}; vpLoad(true); toast('Đã lưu thiết lập');
+  await api('PUT','/api/vp/settings', s); VP.set=null; VP.ts={}; VP.legal={}; vpLoad(true); toast('Đã lưu thiết lập'); return true;
 };
 ACT['vp-ew-import']=async(id,el)=>{
   const f=($('#vs_ew').files||[])[0]; if(!f){ toast('Chọn tệp ework_xuat.json','err'); return; }

@@ -75,7 +75,7 @@ VIEWS['van-phong']=()=>{
     <div class="card"><h2 style="margin-top:0">Tháng ${m.slice(5)}/${m.slice(0,4)}</h2>
       <div class="grid g3 kpis"><div class="kpi"><div class="eyebrow">Ngày có ${esc(w)}</div><div class="v">${rows.length}</div></div>
       <div class="kpi ${late.length?'warn':''}"><div class="eyebrow">Đi muộn</div><div class="v">${late.length}</div><div class="s">${vpMins(late.reduce((s,x)=>s+x.lateMinutes,0))}</div></div>
-      <div class="kpi"><div class="eyebrow">Phép năm ${st.leave.year} còn</div><div class="v">${fmtN(st.leave.left,1)}</div><div class="s">đã nghỉ ${fmtN(st.leave.used,1)}/${fmtN(st.leave.total)} ngày</div></div></div>
+      <div class="kpi"><div class="eyebrow">Phép năm ${st.leave.year} còn</div><div class="v">${fmtN(st.leave.left,1)}</div><div class="s">${st.leave.from?`có phép từ ${fmtDate(st.leave.from)} (đủ 6 tháng)`:`đã nghỉ ${fmtN(st.leave.used,1)}/${fmtN(st.leave.total)} ngày`}</div></div></div>
       ${vpKpiLine()}
       ${vpReqMini(reqs)}</div></div>
   <div class="card" style="margin-top:12px"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Lịch sử ${esc(w)}</h2>${monthSel('vpm', m)}</div>
@@ -234,7 +234,7 @@ ACT['vp-req-form']=async (type, el, ev, rec)=>{
   F.push({key:'reason',label:'Lý do',type:'textarea',req:fs.includes('reason'),full:true});
   const nOld=(typeof VPT!=='undefined'&&VPT.cnt['vp-de-xuat']||{})[r.id]||0;
   F.push({key:'_files',label: fuel?'Đính kèm bảng tổng hợp, hóa đơn (nếu có)':'Đính kèm tệp (nếu có)',type:'files',multiple:true,accept:ATT_ACCEPT,hint:(nOld?`Đã có ${nOld} tệp; tệp chọn thêm sẽ được đính thêm. `:'')+'Tối đa 10 tệp: Excel, PDF, ảnh, Word.'});
-  if(type==='Nghỉ phép') F.unshift({key:'_i',type:'html',html:`<div class="fld full small muted">Phép năm ${VP.st.leave.year} còn <b>${fmtN(VP.st.leave.left,1)}</b> ngày.</div>`});
+  if(type==='Nghỉ phép') F.unshift({key:'_i',type:'html',html:`<div class="fld full small muted">${VP.st.leave.from?`Chưa đủ 6 tháng kể từ ngày nhận việc nên chưa có phép năm (có từ <b>${fmtDate(VP.st.leave.from)}</b>). Ngày nghỉ sẽ tính nghỉ không lương.`:`Phép năm ${VP.st.leave.year} còn <b>${fmtN(VP.st.leave.left,1)}</b> ngày.`}</div>`});
   if(type==='Nghỉ việc riêng có lương') F.unshift({key:'_i',type:'html',html:`<div class="fld full small muted">Theo Điều 115 Bộ luật Lao động: bản thân kết hôn 3 ngày; con đẻ, con nuôi kết hôn 1 ngày; cha, mẹ (cả bên vợ/chồng), vợ hoặc chồng, con chết 3 ngày. Hưởng nguyên lương, không trừ phép năm.</div>`});
   if(type==='Nghỉ ốm, thai sản (BHXH)') F.unshift({key:'_i',type:'html',html:`<div class="fld full small muted">Những ngày này cơ quan BHXH trả trợ cấp theo hồ sơ, công ty không trả lương; không trừ phép năm, không tính vắng không lý do.</div>`});
   openForm({title:(r.id?'Sửa đề xuất: ':'Đề xuất ')+vpTypeLabel(type).toLowerCase(), fields:F, value:{...r, fd:fd||undefined, ft:ft||undefined, td, tt:tt||undefined}, submit: r.status==='Từ chối'?'Gửi lại':r.id?'Lưu':'Gửi đề xuất',

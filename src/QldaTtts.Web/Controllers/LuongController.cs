@@ -53,6 +53,8 @@ public class PaySettings
     public bool PayUnusedLeave { get; set; } = true;
     /// <summary>Bản 1.10.48: làm chưa đủ số tháng này (tính đến 31/12) thì không trả tiền phép chưa nghỉ; 0 = không giới hạn.</summary>
     public int UnusedLeaveMinMonths { get; set; }
+    /// <summary>Bản 1.10.50: căn cứ đơn giá ngày phép chưa nghỉ: "luong" (lương chính ÷ công chuẩn, mặc định), "luong-phu-cap" (lương chính + phụ cấp), "thuc-linh" (lương thực lĩnh của tháng trước khi cộng tiền phép).</summary>
+    public string UnusedLeaveBasis { get; set; } = "luong";
     /// <summary>Bản 1.10.49: gửi, duyệt đề xuất chi tiền (thanh toán, tạm ứng, ứng lương chi từ quỹ) phải đủ quỹ; thiếu thì đề xuất "Nhập quỹ" trước.</summary>
     public bool FundCheck { get; set; }
     /// <summary>Mặc định đưa đề xuất xăng xe (cộng, không tính thuế) và tạm ứng (trừ) đã duyệt vào lương; từng đề xuất có thể chọn khác.</summary>
@@ -150,7 +152,7 @@ public class LuongController : ApiControllerBase
         public int Dependents { get; set; } public decimal Taxable { get; set; } public decimal Assessable { get; set; } public decimal Pit { get; set; }
         // Bản 1.10.4: phép năm, công tác phí, xăng xe, tạm ứng
         public decimal LeaveDays { get; set; } public decimal LeaveOver { get; set; } public decimal LeaveTotal { get; set; } public decimal LeaveUsedYear { get; set; }
-        public decimal UnusedLeave { get; set; } public decimal UnusedLeavePay { get; set; }
+        public decimal UnusedLeave { get; set; } public decimal UnusedLeavePay { get; set; } public decimal UnusedLeaveDaily { get; set; }
         public decimal UnpaidDays { get; set; } public decimal PrivateLeave { get; set; }
         public decimal TripDays { get; set; } public decimal TripPay { get; set; } public decimal FuelPay { get; set; } public decimal TempAdvance { get; set; }
         public List<PayItem> Items { get; set; } = new();
@@ -245,7 +247,7 @@ public class LuongController : ApiControllerBase
             var s = new Slip { EmployeeId = e.Id, Name = e.Name, DepartmentId = e.DepartmentId, Position = e.Position, Standard = standard, HasProfile = p is not null, Dependents = e.Dependents };
             s.Absent = e.Attendance ? st.Absent : 0;
             // Phép năm (Điều 113, 114 BLLĐ): còn phép thì hưởng lương, vượt số ngày được hưởng thì trừ như nghỉ không lương
-            s.LeaveTotal = VnTime.LeaveEntitlement(e, vs, from.Year); s.LeaveDays = st.Leave;
+            s.LeaveTotal = VnTime.LeaveEntitlement(e, vs, from.Year, from.AddMonths(1).AddDays(-1)); s.LeaveDays = st.Leave;
             var before = leaveBefore.TryGetValue(e.Id, out var lb) ? lb : 0; s.LeaveUsedYear = before + st.Leave;
             s.LeaveOver = ps.LeaveOverDeduct ? Math.Min(st.Leave, Math.Max(0, s.LeaveUsedYear - s.LeaveTotal)) : 0;
             // Nghỉ việc riêng có lương (Điều 115) hưởng lương, không trừ phép; nghỉ không lương, nghỉ ốm/thai sản (BHXH chi trả) không tính lương công ty
@@ -262,7 +264,8 @@ public class LuongController : ApiControllerBase
             if (from.Month == 12 && ps.PayUnusedLeave && p is not null)
             {
                 var tooNew = ps.UnusedLeaveMinMonths > 0 && e.StartDate is { } sj && sj.AddMonths(ps.UnusedLeaveMinMonths) > new DateOnly(from.Year, 12, 31).AddDays(1);
-                s.UnusedLeave = tooNew ? 0 : Math.Max(0, s.LeaveTotal - s.LeaveUsedYear); s.UnusedLeavePay = Math.Round(daily * s.UnusedLeave, 0);
+                s.UnusedLeave = tooNew ? 0 : Math.Max(0, s.LeaveTotal - s.LeaveUsedYear);
+                if (ps.UnusedLeaveBasis is not ("thuc-linh" or "luong-phu-cap")) s.UnusedLeavePay = Math.Round(daily * s.UnusedLeave, 0); // các căn cứ khác tính ở cuối phiếu
             }
             var tripRate = p?.TripRate ?? ps.TripRate; // 1.10.14: mức riêng từng người (như e-work), trống = mức chung
             if (ps.TripOn && tripRate > 0) { s.TripDays = st.Trip; s.TripPay = Math.Round(st.Trip * tripRate, 0); }
@@ -316,6 +319,27 @@ public class LuongController : ApiControllerBase
             s.Advance = adv.TryGetValue(e.Id, out var av) ? av : 0;
             s.Advance += s.TempAdvance;
             s.Net = s.Gross - s.Insurance - s.Pit - s.Advance - s.Deduction;
+            // Bản 1.10.50 (anh Trí 28/12/2026: "Tính theo lương thực lĩnh để hỗ trợ nhân viên"): đơn giá ngày phép chưa nghỉ theo căn cứ chọn
+            if (s.UnusedLeave > 0 && standard > 0 && ps.UnusedLeaveBasis is "thuc-linh" or "luong-phu-cap")
+            {
+                // thực lĩnh = lương tháng cố định thực nhận: lương chính + phụ cấp − bảo hiểm người lao động − thuế TNCN trên phần đó
+                // (không tính thưởng KPI, tăng ca, công tác phí, xăng xe, tạm ứng: các khoản biến động theo tháng)
+                decimal unit = s.BaseSalary + s.Allowances;
+                if (ps.UnusedLeaveBasis == "thuc-linh")
+                {
+                    var fixTaxable = Math.Max(0, s.BaseSalary + s.Allowances - al.Sum(a => Math.Min(a.Amount, a.Exempt)));
+                    var fixPit = p?.FlatTax == true ? (fixTaxable >= 2000000 ? Math.Round(fixTaxable * 0.1m, 0) : 0)
+                        : ps.Pit(Math.Max(0, fixTaxable - s.Insurance - ps.PersonalDeduction - e.Dependents * ps.DependentDeduction), month);
+                    unit = s.BaseSalary + s.Allowances - s.Insurance - fixPit;
+                }
+                s.UnusedLeaveDaily = Math.Round(Math.Max(0, unit) / standard, 0);
+                s.UnusedLeavePay = Math.Round(Math.Max(0, unit) / standard * s.UnusedLeave, 0);
+                s.Gross += s.UnusedLeavePay; s.Taxable += s.UnusedLeavePay;
+                if (p?.FlatTax == true) { s.Assessable = s.Taxable; s.Pit = s.Taxable >= 2000000 ? Math.Round(s.Taxable * 0.1m, 0) : 0; }
+                else { s.Assessable = Math.Max(0, s.Taxable - s.Insurance - ps.PersonalDeduction - e.Dependents * ps.DependentDeduction); s.Pit = ps.Pit(s.Assessable, month); }
+                s.Net = s.Gross - s.Insurance - s.Pit - s.Advance - s.Deduction;
+            }
+            else if (s.UnusedLeave > 0) s.UnusedLeaveDaily = Math.Round(daily, 0);
             s.Cost = s.Gross + s.EmployerIns;
             res.Add(s);
         }

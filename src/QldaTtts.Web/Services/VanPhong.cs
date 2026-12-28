@@ -58,6 +58,8 @@ public class VpSettings
     public bool TodayPublic { get; set; }
     /// <summary>Bản 1.10.48 (anh Trí 25/12/2026): người không chấm công không có phép năm (không cộng tiền phép chưa nghỉ), như e-work cũ.</summary>
     public bool NoLeaveWithoutAttendance { get; set; }
+    /// <summary>Bản 1.10.50 (anh Trí 28/12/2026: "6 tháng kể từ ngày nhận việc; chưa đủ 6 tháng xem như chưa tính"): làm chưa đủ số tháng này kể từ ngày vào làm thì chưa có phép năm (0 = không xét).</summary>
+    public int LeaveMinMonths { get; set; }
     /// <summary>Ngày nghỉ lễ, tết (yyyy-MM-dd), nửa ngày ghi thêm ":s" (sáng) hoặc ":c" (chiều).</summary>
     public List<string> Holidays { get; set; } = new();
     /// <summary>Bản 1.10.4: ngày đi làm bù (làm việc dù là cuối tuần hoặc ngày nghỉ), dạng yyyy-MM-dd, làm nửa ngày ghi thêm ":s"; có thể kèm ghi chú sau dấu cách.</summary>
@@ -171,9 +173,14 @@ public static class VnTime
 
     /// <summary>Bản 1.10.4: số ngày phép năm được hưởng (Điều 113, 114 Bộ luật Lao động 2019): mức chung của công ty, cứ đủ 5 năm làm việc thêm 1 ngày;
     /// năm đầu vào làm tính theo số tháng làm việc trong năm; nghỉ việc trong năm tính đến tháng nghỉ.</summary>
-    public static decimal LeaveEntitlement(Employee e, VpSettings s, int year)
+    /// <summary>Ngày đủ điều kiện có phép năm (ngày vào làm + LeaveMinMonths), null nếu không xét.</summary>
+    public static DateOnly? LeaveFrom(Employee e, VpSettings s) => s.LeaveMinMonths > 0 && e.StartDate is { } sd ? sd.AddMonths(s.LeaveMinMonths) : null;
+
+    /// <param name="asOf">Xét mốc đủ tháng tại ngày này (mặc định 31/12 của năm).</param>
+    public static decimal LeaveEntitlement(Employee e, VpSettings s, int year, DateOnly? asOf = null)
     {
         if (s.NoLeaveWithoutAttendance && !e.Attendance) return 0;
+        if (LeaveFrom(e, s) is { } lf && lf > (asOf ?? new DateOnly(year, 12, 31))) return 0; // chưa đủ tháng kể từ ngày nhận việc: chưa tính phép
         var baseDays = s.LeavePerYear;
         if (e.StartDate is { } sd)
         {

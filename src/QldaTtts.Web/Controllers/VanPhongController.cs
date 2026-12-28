@@ -63,6 +63,7 @@ public class VanPhongController : ApiControllerBase
         if (me is not null)
             used = (await Db.Requests.AsNoTracking().Where(r => r.EmployeeId == me.Id && r.Type == "Nghỉ phép" && r.Status == "Đã duyệt" && r.FromAt != null).ToListAsync())
                 .Where(r => VnTime.ToVn(r.FromAt!.Value).Year == year).Sum(r => r.Days ?? 0);
+        var leaveTotal = me is null ? s.LeavePerYear : VnTime.LeaveEntitlement(me, s, year, today); // 1.10.50: chưa đủ 6 tháng từ ngày nhận việc thì chưa có phép
         var pending = await PendingForMe();
         var di = VnTime.Day(today, s);
         // Bản 1.10.16: phiếu online/công tác/nghỉ của hôm nay (màn hình ẩn nút khi online cả ngày, báo đang công tác)
@@ -90,7 +91,7 @@ public class VanPhongController : ApiControllerBase
             me = me is null ? null : Public(me), today = today.ToString("yyyy-MM-dd"), now = VnTime.Now.ToString("yyyy-MM-ddTHH:mm:ss"), attendance = att,
             settings = new { s.TodayPublic, s.PlaceNeedsRequest, s.CheckIn, s.CheckOut, s.InOnly, s.DailyTasks, s.Word, s.RemindAt, s.OutsideTripOnly, s.MorningStart, s.MorningEnd, s.AfternoonStart, s.AfternoonEnd, s.HoursPerDay, s.LeavePerYear, s.Saturday, s.SaturdayAnchor, s.AllowOutside,
                 places = s.Places.Select(p => new { p.Name, p.Lat, p.Lng, p.Radius }), holidays = s.EffectiveHolidays(new[] { year - 1, year, year + 1 }), s.Workdays, s.AutoLegal, ipCount = s.Ips.Count, syncOn = s.SyncKeyHash != null, s.SyncFrom },
-            leave = new { year, total = me is null ? s.LeavePerYear : VnTime.LeaveEntitlement(me, s, year), used, left = (me is null ? s.LeavePerYear : VnTime.LeaveEntitlement(me, s, year)) - used },
+            leave = new { year, total = leaveTotal, used, left = leaveTotal - used, from = me is null ? null : VnTime.LeaveFrom(me, s) is { } lf && lf > today ? lf : (DateOnly?)null },
             perms = new { hr = Uc.Can("nhan-su"), hrEdit = Uc.Can("nhan-su", true), att = Uc.Can("diem-danh"), attEdit = Uc.Can("diem-danh", true),
                 req = Uc.Can("de-xuat"), approve = CanApproveAll || depts.Count > 0, admin = Uc.IsAdmin, managed = depts },
             canFund = CanApproveAll || Uc.Can("luong", true) || await Db.Funds.AnyAsync(f => !f.Closed && (f.KeeperUserId == Uc.User.Id || (f.DepartmentId != null && (depts.Contains(f.DepartmentId) || (me != null && f.DepartmentId == me.DepartmentId))))),

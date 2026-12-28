@@ -16,6 +16,8 @@ const hsUrl = f => '/api/files/'+encodeURIComponent(f.fileId);
 const hsIsImg = f => /^image\//.test(f.type||'') || /\.(jpe?g|png|gif|webp|bmp)$/i.test(f.name||'');
 const hsFmtSize = n => typeof fmtSize==='function' ? fmtSize(n) : (n>1048576? (n/1048576).toFixed(1)+' MB' : Math.max(1,Math.round(n/1024))+' KB');
 
+/* Bản 1.10.52: hồ sơ đang xem; mở thẳng "Hồ sơ của tôi" hoặc tải lại trang thì chưa chọn ai, là hồ sơ của chính mình (trước đây thêm, sửa, xóa, gỡ tệp ở đó đều không có tác dụng) */
+function hsId(){ return S.sel.hs || (VP.st&&VP.st.me&&VP.st.me.id); }
 async function hsLoad(id, force){
   if(!id || HS.loading[id] || (HS.data[id] && !force)) return;
   HS.loading[id]=true;
@@ -31,7 +33,7 @@ ACT['hs-me']=()=>{ closeModal(); const me=VP.st&&VP.st.me; if(!me){ toast('Tài 
 
 VIEWS['ho-so']=()=>{
   if(!VP.st){ vpLoad(); return `<div class="head"><div class="grow"><h1>Hồ sơ nhân sự</h1></div></div>`+vpWait(); }
-  const id=S.sel.hs || (VP.st.me&&VP.st.me.id);
+  const id=hsId();
   if(!id) return `<div class="head"><div class="grow"><h1>Hồ sơ của tôi</h1></div></div><div class="alert">Tài khoản của bạn chưa gắn với hồ sơ nhân sự. Liên hệ bộ phận nhân sự để được gắn.</div>`;
   const d=HS.data[id]; if(!d){ hsLoad(id); return `<div class="head"><div class="grow"><h1>Hồ sơ nhân sự</h1></div></div>`+vpWait(); }
   if(d.err) return `<div class="head"><div class="grow"><h1>Hồ sơ nhân sự</h1></div></div><div class="alert bad">${esc(d.err)}</div>`;
@@ -107,12 +109,12 @@ async function hsUpload(eid, rid, fileList){
   catch(e){ toast(errText(e),'err'); }
 }
 /* Nút "Đính kèm tệp" và kéo thả tệp vào thẻ mục */
-document.addEventListener('change', e=>{ const inp=e.target.closest&&e.target.closest('input[data-hsup]'); if(!inp) return; hsUpload(S.sel.hs, inp.dataset.hsup, inp.files); inp.value=''; });
+document.addEventListener('change', e=>{ const inp=e.target.closest&&e.target.closest('input[data-hsup]'); if(!inp) return; hsUpload(hsId(), inp.dataset.hsup, inp.files); inp.value=''; });
 document.addEventListener('dragover', e=>{ const c=e.target.closest&&e.target.closest('.hs-item'); if(c && c.querySelector('input[data-hsup]')){ e.preventDefault(); c.classList.add('over'); } });
 document.addEventListener('dragleave', e=>{ const c=e.target.closest&&e.target.closest('.hs-item'); if(c) c.classList.remove('over'); });
-document.addEventListener('drop', e=>{ const c=e.target.closest&&e.target.closest('.hs-item'); const inp=c&&c.querySelector('input[data-hsup]'); if(!inp) return; e.preventDefault(); c.classList.remove('over'); hsUpload(S.sel.hs, inp.dataset.hsup, e.dataTransfer.files); });
+document.addEventListener('drop', e=>{ const c=e.target.closest&&e.target.closest('.hs-item'); const inp=c&&c.querySelector('input[data-hsup]'); if(!inp) return; e.preventDefault(); c.classList.remove('over'); hsUpload(hsId(), inp.dataset.hsup, e.dataTransfer.files); });
 
-ACT['hs-rec']=key=>{ const [kind,rid]=key.split('|'); const eid=S.sel.hs; const d=HS.data[eid]||{}; const r=(d.records||[]).find(x=>x.id===rid)||{kind}; const x=hsKind(kind);
+ACT['hs-rec']=key=>{ const [kind,rid]=key.split('|'); const eid=hsId(); const d=HS.data[eid]||{}; const r=(d.records||[]).find(x=>x.id===rid)||{kind}; const x=hsKind(kind);
   const F=[{key:'title',label:x.t,req:true,full:true,ph:x.hint?x.hint.split('. ')[0].replace(/^Ví dụ: /,''):''},{key:'org',label:x.o},{key:'number',label:x.n},{key:'fromDate',label:x.d,type:'date'},{key:'toDate',label:'Đến ngày (nếu có)',type:'date'},
     ...(x.money?[{key:'amount',label:'Số tiền (đồng)',type:'money'}]:[]),{key:'note',label:'Ghi chú',type:'textarea',keepLines:true},
     ...(rid?[]:[{key:'file',label:'Tệp đính kèm: ảnh chụp, bản scan PDF (chọn được nhiều tệp)',type:'files',multiple:true,accept:ATT_ACCEPT}])];
@@ -122,10 +124,10 @@ ACT['hs-rec']=key=>{ const [kind,rid]=key.split('|'); const eid=S.sel.hs; const 
       if(v.file&&v.file.length){ const fd=new FormData(); for(const f of v.file) fd.append('files', f, f.name); await api('POST',`/api/vp/ho-so/${encodeURIComponent(eid)}/muc/${encodeURIComponent(nid)}/tep`, fd); }
       S.tab.hs=kind; HS.sum=null; setTimeout(()=>hsLoad(eid, true),30); return true; }});
 };
-ACT['hs-del']=async rid=>{ const eid=S.sel.hs; const r=((HS.data[eid]||{}).records||[]).find(x=>x.id===rid); if(!r) return;
+ACT['hs-del']=async rid=>{ const eid=hsId(); const r=((HS.data[eid]||{}).records||[]).find(x=>x.id===rid); if(!r) return;
   if(!await confirmBox(`Xóa mục <b>${esc(r.title)}</b>${r.files.length?` cùng ${r.files.length} tệp đính kèm (tệp vào thùng rác 30 ngày)`:''}?`)) return;
   try{ await api('DELETE',`/api/vp/ho-so/${encodeURIComponent(eid)}/muc/${encodeURIComponent(rid)}`); toast('Đã xóa'); HS.sum=null; hsLoad(eid, true); }catch(e){ toast(errText(e),'err'); } };
-ACT['hs-fdel']=async fid=>{ const eid=S.sel.hs; const f=((HS.data[eid]||{}).records||[]).flatMap(r=>r.files).find(x=>x.id===fid); if(!f) return;
+ACT['hs-fdel']=async fid=>{ const eid=hsId(); const f=((HS.data[eid]||{}).records||[]).flatMap(r=>r.files).find(x=>x.id===fid); if(!f) return;
   if(!await confirmBox(`Gỡ tệp <b>${esc(f.name)}</b> khỏi hồ sơ? (Quản trị khôi phục được trong 30 ngày.)`,'Gỡ tệp')) return;
   try{ await api('DELETE',`/api/vp/ho-so/${encodeURIComponent(eid)}/tep/${encodeURIComponent(fid)}`); toast('Đã gỡ tệp'); HS.sum=null; hsLoad(eid, true); }catch(e){ toast(errText(e),'err'); } };
 

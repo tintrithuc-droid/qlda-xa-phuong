@@ -225,7 +225,7 @@ VIEWS['trang-chu']=()=>{
       const cal=`<div class="card db-card db-vpcal"><div class="hm-ch"><h2>Tháng ${TODAY.slice(5,7)}: ${d.streak} ngày đúng giờ liên tiếp</h2><span class="db-leg"><span class="ok">Đúng giờ</span><span class="late">Muộn</span><span class="miss">Không nhận</span><span class="leave">Nghỉ có phiếu</span></span></div>${dbCal(d.cal)}</div>`;
       const i=html.indexOf('<div class="card" style="margin-top:12px"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Lịch sử '); html= i>=0? html.slice(0,i)+cal+html.slice(i) : html+cal;
     }
-    return `<div class="${vpNeedIn()&&S.f.vpmode!=='khac'?'db-need':''}">${html}</div>`;
+    return `<div class="${vpNeedIn()&&!S.f.vpopen?'db-need':''}">${html}</div>`;
   };
 }
 

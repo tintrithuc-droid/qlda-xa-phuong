@@ -529,7 +529,7 @@ VIEWS['nhan-su']=()=>{
   const ed=VP.st.perms.hrEdit; const t=S.tab.ns==='pb'?'pb':'ns';
   let body;
   if(t==='ns'){
-    const dep=S.f.nsd||'', stt=S.f.nss||'Đang làm việc', q=S.f.nsq||'';
+    const dep=S.f.nsd||'', stt=S.f.nss??'Đang làm việc', q=S.f.nsq||'';
     const rows=VP.emps.filter(e=>(!dep||e.departmentId===dep)&&(!stt||e.status===stt)&&has(e,q)).sort((a,b)=>vpDeptName(a.departmentId).localeCompare(vpDeptName(b.departmentId),'vi')||String(a.name).localeCompare(String(b.name),'vi'));
     const acc=id=>{ const u=D('users').find(x=>x.id===id); return u? esc(u.username) : '<span class="muted">Chưa có</span>'; };
     body=`<div class="toolbar" style="margin:10px 0"><select data-f="nsd" aria-label="Phòng ban">${opts(VP.depts.map(d=>[d.id,d.name]), dep, 'Tất cả phòng ban')}</select><select data-f="nss" aria-label="Trạng thái">${opts(['Đang làm việc','Thử việc','Tạm nghỉ','Nghỉ việc'], stt, 'Mọi trạng thái')}</select><input type="search" data-f="nsq" value="${esc(q)}" placeholder="Tìm họ tên, điện thoại…" aria-label="Tìm nhân sự">${ed?`<button class="btn primary" data-act="vp-emp" data-id="">+ Thêm nhân sự</button>`:''}</div>`

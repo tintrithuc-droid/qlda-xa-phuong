@@ -85,7 +85,7 @@ function totp(secret) {
   const mob = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, geolocation: { latitude: 10.2, longitude: 105.9 }, permissions: ['geolocation'] });
   const pm = await mob.newPage(); pm.on('pageerror', e => errs.push('MOB ' + e.message));
   await pm.goto(BASE + '/'); await pm.fill('#lg_user', 'ttb'); await pm.fill('#lg_pw', 'Nhanvien2026'); await pm.click('#login button[type=submit]'); await pm.waitForSelector('#app');
-  await pm.waitForSelector('[data-act="vp-check"]', { timeout: 10000 }); await pm.screenshot({ path: `${SHOTS}/v19-mobile.png` });
+  await pm.waitForSelector('[data-act="vp-check"], [data-act="vp-quick"]', { state: 'attached', timeout: 10000 }); await pm.screenshot({ path: `${SHOTS}/v19-mobile.png` });
   ok(!(await pm.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)), 'Tràn ngang trên điện thoại');
   await b.close();
   if (errs.length) { console.log('LỖI:\n' + errs.join('\n')); process.exit(1); } else console.log('v19: ĐẠT');

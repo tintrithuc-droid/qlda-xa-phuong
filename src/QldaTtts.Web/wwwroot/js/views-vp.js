@@ -53,10 +53,10 @@ function vpTick(wrote){
 const VP_ROUTES = ['van-phong','de-xuat','diem-danh','nhan-su'];
 EXTRA_ROUTES.push('van-phong');
 
-/* ---------------------------------------------------------------- Điểm danh của tôi */
+/* ---------------------------------------------------------------- Điểm danh của tôi (đơn vị dùng "Nhận nhiệm vụ": vpSimplePage ở views-dash.js) */
 VIEWS['van-phong']=()=>{
   if(!VP.st){ vpLoad(); return `<div class="head"><div class="grow"><h1>${esc(vpW())}</h1></div></div>`+vpWait(); }
-  const st=VP.st, me=st.me, a=st.attendance, W=vpW(), w=W.toLowerCase(), simple=vpSimple();
+  const st=VP.st, me=st.me, a=st.attendance, W=vpW(), w=W.toLowerCase();
   const m=vpMonth(); const mine=me? vpFetch(VP.att, 'me|'+m, `/api/vp/attendance?month=${m}&employeeId=${encodeURIComponent(me.id)}`) : [];
   const reqs=vpFetch(VP.reqs, 'mine', '/api/vp/requests?scope=mine');
   const now=new Date(); const hhmm=pad(now.getHours())+':'+pad(now.getMinutes());
@@ -64,16 +64,6 @@ VIEWS['van-phong']=()=>{
   if(!me) box=`<div class="alert">Tài khoản của bạn chưa gắn với hồ sơ nhân sự nên chưa ${w} được. Liên hệ người quản lý nhân sự để được gắn.</div>`;
   else if(!me.attendance) box=`<div class="alert info">Hồ sơ của bạn được thiết lập không cần ${w}.</div>`;
   else if(st.day && st.day.canCheck===false) box=vpGreet(st)+`<div class="vp-clock sm"><div class="vp-time" id="vp_clock">${hhmm}</div><div class="muted">${vpDow()}, ${fmtDate(st.today)}</div></div><button class="btn vp-big vp-wide" data-act="vp-req-new"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> Lập phiếu xác nhận tăng ca</button>`;
-  else if(simple) box=vpGreet(st)+`<div class="vp-clock"><div class="vp-time" id="vp_clock">${hhmm}</div><div class="muted">${['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'][now.getDay()]}, ${fmtDate(st.today)}</div></div>
-    ${a&&a.inAt? `<div class="alert ok vp-done"><b>Đã ${esc(w)} lúc ${vpHM(a.inAt)}</b> ${vpPlacePill(a.inPlace)}${a.lateMinutes>0?' '+pill('Muộn '+vpMins(a.lateMinutes),'bad'):''}${a.note?`<div class="small">${esc(a.note)}</div>`:''}${a.taskNames?`<div class="small" style="margin-top:4px"><b>Việc hôm nay:</b><ul style="margin:2px 0 0 18px;padding:0">${a.taskNames.split('\n').map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`:''}</div>
-    ${st.settings.dailyTasks===false?'':`<div class="fld" style="margin-top:8px"><label for="vp_result">Kết quả hôm nay (không bắt buộc)</label><textarea id="vp_result" rows="2" maxlength="1000" style="width:100%" placeholder="Ví dụ: xong chức năng báo cáo, gửi khách hàng duyệt">${esc(S.f.vpres!=null?S.f.vpres:(a.result||''))}</textarea></div>
-    <div class="toolbar"><button class="btn sm" data-act="vp-result">${a.result?'Cập nhật kết quả':'Lưu kết quả'}</button>${a.resultAt?`<span class="small muted">Đã lưu lúc ${vpHM(a.resultAt)}</span>`:''}</div>`}`
-    : `<div class="vp-mode" role="radiogroup" aria-label="Hôm nay làm việc ở đâu">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác'],['khac','Khác']].map(([k,l])=>{ const g=vpGate(k); return g? `<label class="place-lock" title="${esc(g.msg||'')}"><input type="radio" name="vp_mode" value="${k}" disabled> ${l}<span class="place-why">Cần đề xuất đã duyệt</span></label>` : `<label><input type="radio" name="vp_mode" value="${k}" ${(S.f.vpmode||'office')===k?'checked':''}> ${l}</label>`; }).join('')}</div>
-    <div class="fld" id="vp_note_box" style="margin:8px 0;${(S.f.vpmode||'office')==='khac'?'':'display:none'}"><label for="vp_note">Nội dung công việc hôm nay</label><textarea id="vp_note" rows="2" maxlength="500" style="width:100%" placeholder="Ví dụ: họp với khách hàng tại trụ sở khách hàng">${esc(S.f.vpnote||'')}</textarea></div>
-    ${st.settings.dailyTasks===false?'':vpTaskPick()}
-    <div class="vp-btns"><button class="btn primary vp-big" data-act="vp-check" data-id="in">${esc(W)}</button></div>`}
-    ${vpPushHTML()}
-    ${a&&a.inAt?'':`<p class="small muted" style="margin:8px 0 0">${esc(W)} trước ${esc(st.settings.checkIn)}.</p>`}`;
   else box=vpGreet(st)+`<div class="vp-clock"><div class="vp-time" id="vp_clock">${hhmm}</div><div class="muted">${['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'][now.getDay()]}, ${fmtDate(st.today)}</div></div>
     <div class="vp-state">
       <div><span class="eyebrow">Giờ vào</span><b>${a&&a.inAt? vpHM(a.inAt) : '—'}</b>${a&&a.inAt? vpPlacePill(a.inPlace)+(a.lateMinutes>0?' '+pill('Muộn '+vpMins(a.lateMinutes),'bad'):''):''}${a&&a.site?`<div class="small muted">${esc(a.site)}</div>`:''}</div>
@@ -97,8 +87,8 @@ VIEWS['van-phong']=()=>{
     ${mine===null? '<div class="empty">Đang tải…</div>' : table([
       {h:'Ngày', f:x=>`${['CN','T2','T3','T4','T5','T6','T7'][new Date(x.date).getDay()]} ${fmtDate(x.date)}`},
       {h:'Giờ vào', f:x=>vpHM(x.inAt)+(x.lateMinutes>0?` <span class="small" style="color:var(--red)">+${x.lateMinutes}′</span>`:'')},
-      ...(simple?[]:[{h:'Giờ ra', f:x=>vpHM(x.outAt)+(x.earlyMinutes>0?` <span class="small" style="color:var(--amber)">−${x.earlyMinutes}′</span>`:'')}]),
-      {h:simple?'Nơi làm việc':'Nơi điểm danh', f:x=>vpPlacePill(x.inPlace)+(x.site?`<div class="small muted">${esc(x.site)}</div>`:'')},
+      {h:'Giờ ra', f:x=>vpHM(x.outAt)+(x.earlyMinutes>0?` <span class="small" style="color:var(--amber)">−${x.earlyMinutes}′</span>`:'')},
+      {h:'Nơi điểm danh', f:x=>vpPlacePill(x.inPlace)+(x.site?`<div class="small muted">${esc(x.site)}</div>`:'')},
       {h:'Ghi chú', f:x=>esc(x.note||'')+(x.source==='e-work'?' <span class="pill">Từ e-work</span>':'')}], rows, {empty:'Chưa có '+esc(w)+' trong tháng.', pk:'vpme'})}</div>`;
 };
 /* Bản 1.10.4: lời chúc theo lịch làm việc, nhắc xác nhận lương trong hạn */
@@ -150,7 +140,7 @@ ACT['vp-check']=async(kind,el)=>{
     try{
       const taskIds=[...document.querySelectorAll('input[name="vp_task"]:checked')].map(x=>x.value);
       const a=await api('POST','/api/vp/check',{kind:'in', mode, note: note||null, taskIds});
-      VP.st.attendance=a; delete VP.att['me|'+vpMonth()]; S.f.vpnote=''; S.f.vptasks=[];
+      VP.st.attendance=a; delete VP.att['me|'+vpMonth()]; dbReset(); S.f.vpnote=''; S.f.vptasks=[]; S.f.vpopen=false;
       toast(`Đã ${vpW().toLowerCase()} lúc ${vpHM(a.inAt)}`+(a.lateMinutes>0?` · muộn ${a.lateMinutes} phút`:''));
       render();
     }catch(e){ toast(errText(e),'err'); el.disabled=false; el.textContent=lb0; }
@@ -162,7 +152,7 @@ ACT['vp-check']=async(kind,el)=>{
   el.textContent='Đang ghi…';
   try{
     const a=await api('POST','/api/vp/check',{kind, lat:pos?pos.latitude:null, lng:pos?pos.longitude:null, accuracy:pos?pos.accuracy:null, mode});
-    VP.st.attendance=a; delete VP.att['me|'+vpMonth()];
+    VP.st.attendance=a; delete VP.att['me|'+vpMonth()]; dbReset();
     toast(`${kind==='in'?'Đã điểm danh vào':'Đã điểm danh ra'} lúc ${vpHM(kind==='in'?a.inAt:a.outAt)} · ${(kind==='in'?a.inPlace:a.outPlace)||''}`, (kind==='in'?a.inPlace:a.outPlace)==='Ngoài công ty'?'err':undefined);
     if(!pos && mode==='office') setTimeout(()=>toast('Không lấy được vị trí: hãy cho phép trình duyệt dùng định vị để lần sau xác nhận đúng nơi làm việc.','err'),2600);
     render();

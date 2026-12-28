@@ -1101,9 +1101,24 @@ details.kpi-how>summary{cursor:pointer; color:var(--accent,inherit)}
 .db-nc.bad{background:var(--red-soft);border-color:transparent} .db-nc.bad b{color:var(--red)}
 .db-nc.warn{background:var(--amber-soft);border-color:transparent} .db-nc.warn b{color:var(--amber)}
 .db-nc.ok{background:var(--green-soft);border-color:transparent;color:var(--green)} .db-nc.ok b{color:var(--green)}
-/* Nhận nhiệm vụ: chưa nhận thì chỉ giữ khung một chạm */
-.db-need .vp-top{grid-template-columns:1fr}
-.db-need .vp-top>.card:first-child{display:none}
+/* Nhận nhiệm vụ: một dòng hôm nay, một thẻ tháng */
+.vp-now{display:flex;gap:10px;align-items:flex-start;padding:14px 16px}
+.vp-now>svg{flex:none;color:var(--muted)}
+.vp-now.ok{background:var(--green-soft);border-color:transparent}
+.vp-now.ok>svg{color:var(--green)}
+.vp-now.off>svg{color:var(--accent)}
+.vp-now-t{min-width:0;flex:1;font-size:15px;line-height:1.5}
+.vp-now-t ul{margin:4px 0 0 18px;padding:0;font-size:14px}
+.vp-res{margin-top:12px}
+.vp-res textarea{width:100%;margin:4px 0 8px}
+.vp-page>.card,.vp-page>.alert{margin:12px 0 0!important}
+.vp-sum{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--muted)}
+.vp-mh{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.vp-sum b{color:var(--ink);font-size:18px}
+.vp-sum .late b{color:var(--amber)} .vp-sum .miss b{color:var(--red)}
+.vp-page .db-vpcal>.db-leg{margin-top:10px}
+.vp-hist{margin-top:12px}
+.vp-hist summary{cursor:pointer;color:var(--accent);font-weight:600}
 .db-vpcal{margin-top:12px}
 /* KPI: thang xếp loại */
 .db-ladder{margin-top:12px}

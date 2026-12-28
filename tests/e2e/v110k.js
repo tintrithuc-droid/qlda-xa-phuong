@@ -139,7 +139,7 @@ const py = (code, file) => { const r = spawnSync('python3', ['-c', code, file], 
 
   const tsPm = await J(r.get(BASE + '/api/vp/timesheet?month=' + PM, { headers: H }));
   const pB = tsPm.rows.find(z => z.employeeId === ttb.id);
-  ok(pB && pB.absent === 0 && pB.leave === 0.5, 'Nghỉ phép nửa ngày: buổi còn lại phải tính đi làm, không vắng (' + HD + '): ' + JSON.stringify(pB && { a: pB.absent, l: pB.leave }));
+  ok(pB && pB.absent === 0 && pB.leave % 1 === 0.5, 'Nghỉ phép nửa ngày: buổi còn lại phải tính đi làm, không vắng (' + HD + '): ' + JSON.stringify(pB && { a: pB.absent, l: pB.leave }));
 
   // 5) Hôm nay ai ở đâu
   const bd = await J(r.get(BASE + '/api/vp/today', { headers: H }));

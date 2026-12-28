@@ -34,7 +34,7 @@ function totp(secret) {
   const rows = () => p.$$eval('#vs_dayYear', () => [...document.querySelectorAll('#content table.tbl tbody tr')].map(t => t.innerText.replace(/\s+/g, ' ')));
   const saved = async sel => { const w = p.waitForResponse(x => x.url().endsWith('/api/vp/settings') && x.request().method() === 'PUT', { timeout: 3000 }).catch(() => null); await sel(); const x = await w; await p.waitForTimeout(700); return !!(x && x.ok()); };
   // Bấm chuột như người dùng: nhấn, giữ 80 ms, nhả tại đúng chỗ
-  const press = async sel => { const el = p.locator(sel).first(); await el.scrollIntoViewIfNeeded(); const q = await el.boundingBox(); await p.mouse.move(q.x + q.width / 2, q.y + q.height / 2); await p.mouse.down(); await p.waitForTimeout(80); await p.mouse.up(); };
+  const press = async sel => { const el = p.locator(sel).first(); await el.scrollIntoViewIfNeeded().catch(() => el.scrollIntoViewIfNeeded()); /* trang có thể vừa vẽ lại */ const q = await el.boundingBox(); await p.mouse.move(q.x + q.width / 2, q.y + q.height / 2); await p.mouse.down(); await p.waitForTimeout(80); await p.mouse.up(); };
   const pick = async (id, v) => { await p.focus(id); await p.selectOption(id, v); };
 
   // 1) Chọn năm: danh sách đổi ngay khi ô chọn vẫn đang được chọn

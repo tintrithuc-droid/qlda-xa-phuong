@@ -393,7 +393,7 @@ function vpQuickIn(){
     <div class="vp-qbtns" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác'],['khac','Khác…']].map(([k,l],i)=>vpPlaceBtn(k,l,'btn vp-big')||`<button class="btn ${i===0?'primary':''} vp-big" data-act="vp-quick" data-id="${k}">${esc(l)}</button>`).join('')}</div></div>`;
 }
 ACT['vp-quick']=async(mode,el)=>{
-  if(mode==='khac'){ S.f.vpmode='khac'; render(); setTimeout(()=>{ const r=document.querySelector('input[name="vp_mode"][value="khac"]'); if(r) r.checked=true; const b=$('#vp_note_box'); if(b) b.style.display=''; const n=$('#vp_note'); if(n){ n.scrollIntoView({behavior:'smooth',block:'center'}); n.focus(); } },50); return; }
+  if(mode==='khac'){ S.f.vpmode='khac'; S.f.vpopen=true; render(); setTimeout(()=>{ const r=document.querySelector('input[name="vp_mode"][value="khac"]'); if(r) r.checked=true; const b=$('#vp_note_box'); if(b) b.style.display=''; const n=$('#vp_note'); if(n){ n.scrollIntoView({behavior:'smooth',block:'center'}); n.focus(); } },50); return; }
   const btns=[...document.querySelectorAll('[data-act="vp-quick"]')]; btns.forEach(b=>b.disabled=true); if(el) el.textContent='Đang ghi…';
   try{ const a=await api('POST','/api/vp/check',{kind:'in', mode, note:null, taskIds:[]});
     VP.st.attendance=a; delete VP.att['me|'+vpMonth()]; dbReset(); if(typeof nhReset==='function') nhReset();

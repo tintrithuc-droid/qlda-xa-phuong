@@ -233,10 +233,11 @@ function vpTodayCard(){
       <div class="toolbar"><button class="btn sm" data-act="vp-result">${a.result?'Cập nhật':'Lưu'}</button>${a.resultAt?`<span class="small muted">Đã lưu lúc ${vpHM(a.resultAt)}</span>`:''}</div></div>`}`;
   }
   if(d.canCheck===false) return line('off','party',`<b>${esc(d.greeting||'Hôm nay là ngày nghỉ')}</b>`);
-  if(S.f.vpmode!=='khac') return vpQuickIn();
-  /* chọn "Khác…": một khung duy nhất để ghi nội dung */
-  return `<div class="card"><div class="vp-mode" role="radiogroup" aria-label="Hôm nay làm việc ở đâu">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác'],['khac','Khác']].map(([k,l])=>{ const g=vpGate(k); return g? `<label class="place-lock" title="${esc(g.msg||'')}"><input type="radio" name="vp_mode" value="${k}" disabled> ${l}<span class="place-why">Cần đề xuất đã duyệt</span></label>` : `<label><input type="radio" name="vp_mode" value="${k}" ${k==='khac'?'checked':''}> ${l}</label>`; }).join('')}</div>
-    <div class="fld" id="vp_note_box" style="margin:8px 0"><label for="vp_note">Nội dung công việc hôm nay</label><textarea id="vp_note" rows="2" maxlength="500" style="width:100%" placeholder="Ví dụ: họp với khách hàng tại trụ sở khách hàng">${esc(S.f.vpnote||'')}</textarea></div>
+  if(!S.f.vpopen) return vpQuickIn();
+  /* bấm "Khác…": một khung duy nhất để ghi nội dung; đổi nơi làm trong khung thì khung vẫn mở (vpopen tách khỏi vpmode) */
+  const md=S.f.vpmode||'khac';
+  return `<div class="card"><div class="vp-mode" role="radiogroup" aria-label="Hôm nay làm việc ở đâu">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác'],['khac','Khác']].map(([k,l])=>{ const g=vpGate(k); return g? `<label class="place-lock" title="${esc(g.msg||'')}"><input type="radio" name="vp_mode" value="${k}" disabled> ${l}<span class="place-why">Cần đề xuất đã duyệt</span></label>` : `<label><input type="radio" name="vp_mode" value="${k}" ${md===k?'checked':''}> ${l}</label>`; }).join('')}</div>
+    <div class="fld" id="vp_note_box" style="margin:8px 0;${md==='khac'?'':'display:none'}"><label for="vp_note">Nội dung công việc hôm nay</label><textarea id="vp_note" rows="2" maxlength="500" style="width:100%" placeholder="Ví dụ: họp với khách hàng tại trụ sở khách hàng">${esc(S.f.vpnote||'')}</textarea></div>
     ${st.settings.dailyTasks===false?'':vpTaskPick()}
     <div class="vp-btns"><button class="btn primary vp-big" data-act="vp-check" data-id="in">${esc(vpW())}</button></div></div>`;
 }

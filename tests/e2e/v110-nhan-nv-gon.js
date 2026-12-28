@@ -56,6 +56,12 @@ const vnDay = (n = 0) => new Date(Date.now() + 7 * 3600e3 + n * 864e5).toISOStri
   const shot = async n => { if (SHOT) { await pg.waitForTimeout(400); await pg.screenshot({ path: path.join(SHOT, n + '.png') }); } };
   await shot('chua-nhan');
   ok((await pg.$$('.vp-page .vp-btns, .vp-page .vp-mode')).length === 0, 'Chưa nhận: chỉ một bộ nút');
+  // Khung "Khác…": đổi nơi làm rồi trang tự vẽ lại thì khung vẫn mở, giữ nơi đã chọn và chữ đang ghi
+  await pg.click('[data-act="vp-quick"][data-id="khac"]'); await pg.waitForSelector('#vp_note'); await pg.waitForTimeout(200);
+  await pg.fill('#vp_note', 'Đang ghi dở'); await pg.check('input[name=vp_mode][value=office]'); await pg.evaluate(() => render());
+  ok(await pg.isVisible('.vp-mode') && await pg.isChecked('input[name=vp_mode][value=office]').catch(() => false), 'Đổi nơi làm rồi vẽ lại: khung "Khác" bị đóng');
+  ok(!(await pg.isVisible('#vp_note')) && await pg.inputValue('#vp_note').catch(() => '') === 'Đang ghi dở', 'Vẽ lại làm mất chữ đang ghi');
+  await pg.reload(); await pg.waitForSelector('#vp_quick', { timeout: 20000 });
   await pg.click('[data-act="vp-quick"][data-id="office"]'); await pg.waitForSelector('.vp-done', { timeout: 10000 });
   await pg.waitForFunction(d => { const e = document.querySelector('.db-cd.now'); return e && /ok|late/.test(e.className); }, day, { timeout: 10000 }).catch(() => ok(false, 'Nhận xong lịch không cập nhật ô hôm nay'));
   await shot('da-nhan');

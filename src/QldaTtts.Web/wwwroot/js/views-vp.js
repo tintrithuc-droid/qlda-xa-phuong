@@ -125,7 +125,7 @@ ACT['vp-check']=async(kind,el)=>{
     try{
       const taskIds=[...document.querySelectorAll('input[name="vp_task"]:checked')].map(x=>x.value);
       const a=await api('POST','/api/vp/check',{kind:'in', mode, note: note||null, taskIds});
-      VP.st.attendance=a; delete VP.att['me|'+vpMonth()]; dbReset(); S.f.vpnote=''; S.f.vptasks=[];
+      VP.st.attendance=a; delete VP.att['me|'+vpMonth()]; dbReset(); S.f.vpnote=''; S.f.vptasks=[]; S.f.vpopen=false;
       toast(`Đã ${vpW().toLowerCase()} lúc ${vpHM(a.inAt)}`+(a.lateMinutes>0?` · muộn ${a.lateMinutes} phút`:''));
       render();
     }catch(e){ toast(errText(e),'err'); el.disabled=false; el.textContent=lb0; }

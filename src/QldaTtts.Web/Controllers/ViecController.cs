@@ -426,6 +426,7 @@ public class ViecController : ApiControllerBase
         await RollUp(t.ParentId);
         Uc.Log(st == Done ? "Báo hoàn thành công việc" : "Cập nhật trạng thái công việc", "Công việc", $"{t.Name}: {st}", "tasks", t.Id);
         await Db.SaveChangesAsync();
+        await DongViec.Handover(Db, "viec:" + t.Id, Uc.User!.Id);
         return Ok(new { ok = true });
     }
     private bool parentHasOpenChildren(string id) => Db.Tasks.Any(x => x.ParentId == id && x.Status != Done && x.Status != Cancelled);
@@ -463,6 +464,7 @@ public class ViecController : ApiControllerBase
         if (b.Reopen) await RollUp(t.ParentId);
         Uc.Log(b.Reopen ? "Mở lại công việc" : "Nghiệm thu công việc", "Công việc", t.Name, "tasks", t.Id);
         await Db.SaveChangesAsync();
+        await DongViec.Handover(Db, "viec:" + t.Id, Uc.User!.Id);
         return Ok(new { ok = true });
     }
 
@@ -586,6 +588,7 @@ public class ViecController : ApiControllerBase
         else AddLog(t, "xin-gia-han", b.Reason.Trim(), newDue: nd, state: "Chờ duyệt");
         Touch(t); Uc.Log("Xin gia hạn công việc", "Công việc", $"{t.Name} → {nd:dd/MM/yyyy}", "tasks", t.Id);
         await Db.SaveChangesAsync();
+        await DongViec.Handover(Db, "viec:" + t.Id, Uc.User!.Id);
         return Ok(new { ok = true });
     }
 

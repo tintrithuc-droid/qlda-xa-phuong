@@ -57,6 +57,8 @@ public class BrandingController : ApiControllerBase
         ("field", "xd", 10),
         // Bản 1.10: phân hệ không dùng (ẩn khỏi menu, phân quyền), mã phân hệ cách nhau dấu phẩy; dữ liệu giữ nguyên
         ("hideMods", "", 400),
+        // Bản 1.10.51: trang mở đầu: hom-nay (bảng Hôm nay, menu đủ mục), khoi (Trang chủ 6 khối, menu gọn; chỉ phong cách Công nghệ)
+        ("home", "hom-nay", 10),
     };
 
     /// <summary>Tông màu được phép (trùng danh sách trong hộp thoại Giao diện) và màu nền thanh tiêu đề trình duyệt tương ứng.</summary>
@@ -85,6 +87,7 @@ public class BrandingController : ApiControllerBase
         if ((string)r["field"]! != "cntt") r["field"] = "xd";
         if ((string)r["style"]! != "tech") r["style"] = "gov";
         if (!SideBgs.Contains((string)r["sideBg"]!)) r["sideBg"] = "peach";
+        if ((string)r["home"]! != "khoi") r["home"] = "hom-nay";
         if (!LoginTpls.Contains((string)r["loginTpl"]!)) r["loginTpl"] = "split";
         return r;
     }

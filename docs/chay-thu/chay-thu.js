@@ -51,7 +51,7 @@ async function makeDoc(b, file, title, lines) {
   const r = p.request; const J = async x => (await x).json();
   const br = await J(r.get(BASE + '/api/branding'));
   await r.put(BASE + '/api/branding', { headers: H, data: { ...br, appName: 'e-work Tri Thức', orgShort: 'Công ty Tri Thức', orgName: 'Công ty Cổ phần Tin học Tri Thức', unitName: 'Công ty Cổ phần Tin học Tri Thức',
-    bannerTitle: 'e-work Tri Thức', style: 'tech', color: 'teal', field: 'cntt', printNation: '0', hideMods: 'von,gpmb,mo-hinh,nhat-ky,khoi-luong,quyet-toan' } });
+    bannerTitle: 'e-work Tri Thức', style: 'tech', color: 'trithuc', sideBg: 'white', field: 'cntt', printNation: '0', hideMods: 'von,gpmb,mo-hinh,nhat-ky,khoi-luong,quyet-toan' } });
 
   // ---- dữ liệu kiểu e-work + thư mục tệp kiểu site e-work (Uploads/...)
   const fx = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/ework_luutru.json'), 'utf8').replace(/^﻿/, ''));
@@ -88,7 +88,7 @@ async function makeDoc(b, file, title, lines) {
 
   // Bản 1.10.16: chạy lại bước nâng cấp một lần như lúc cài trên máy thật (đơn vị đã có dữ liệu e-work -> bật "Nhận nhiệm vụ", KPI tự động)
   if (process.env.CHAY_THU_RESTART) {
-    spawnSync('psql', ['-h', '127.0.0.1', '-U', 'qlda', '-d', DB, '-c', `delete from "Settings" where "Key" in ('upgrade:1.10.16-nhan-nhiem-vu','upgrade:1.10.17-cong-viec-mot-nguon','upgrade:1.10.17-chu-dang-nhap')`], { env: { ...process.env, PGPASSWORD: 'qlda' }, encoding: 'utf8' });
+    spawnSync('psql', ['-h', '127.0.0.1', '-U', 'qlda', '-d', DB, '-c', `delete from "Settings" where "Key" in ('upgrade:1.10.16-nhan-nhiem-vu','upgrade:1.10.17-cong-viec-mot-nguon','upgrade:1.10.17-chu-dang-nhap','upgrade:1.10.51-trang-chu-6-khoi')`], { env: { ...process.env, PGPASSWORD: 'qlda' }, encoding: 'utf8' });
     const rs = spawnSync('bash', [process.env.CHAY_THU_RESTART, DB], { encoding: 'utf8', timeout: 180000 }); console.log('Khởi động lại: ' + (rs.stdout || '').trim().split('\n').pop());
     const vs = await J(r.get(BASE + '/api/vp/settings', { headers: H })); const ks = await J(r.get(BASE + '/api/vp/kpi-settings', { headers: H }));
     report.upgrade = { inOnly: vs.inOnly, word: vs.word, leaveBonus: vs.leaveSeniorityBonus, kpi: [ks.auto, ks.wWork, ks.wAttendance, ks.rankCompany, ks.rankTop, ks.public] };
@@ -118,18 +118,20 @@ async function makeDoc(b, file, title, lines) {
   for (const e of emps) await r.put(BASE + `/api/vp/kpi/${PM}/${e.id}`, { headers: H, data: { workScore: 85, projectScore: 80, rating: 4 } });
 
   // ---- đi từng màn hình của từng vai trò
-  for (const [role, cx] of Object.entries(roles)) {
+  await Promise.all(Object.entries(roles).map(async ([role, cx]) => { // 5 vai trò chạy cùng lúc cho nhanh
     const rr = report.roles[role] = { label: label[role], screens: [] };
     const pg = await cx.newPage(); const apiErr = [], pageErr = [];
     pg.on('pageerror', e => pageErr.push(e.message));
     pg.on('response', res => { if (res.url().includes('/api/') && res.status() >= 400) apiErr.push(res.status() + ' ' + res.url().replace(BASE, '')); });
     await pg.goto(BASE + '/#van-phong'); await pg.waitForSelector('#app', { timeout: 30000 }); await pg.waitForTimeout(1500);
-    const links = await pg.$$eval('#nav a[href^="#"]', as => as.map(a => ({ href: a.getAttribute('href').slice(1), text: a.textContent.trim(), act: a.dataset.act || '' })).filter(a => a.href && !a.act || a.act === 'hs-me'));
+// bản 1.10.51: menu gọn thì đi qua Trang chủ, 6 trang khối và mọi mục nằm trong khối
+    const links = await pg.evaluate(() => typeof khOn === 'function' && khOn()) ? await pg.evaluate(() => [['trang-chu', 'Trang chủ'], ...KH.flatMap(b => [['k-' + b.k, 'Khối ' + b.l], ...khItems(b.k).map(x => [x, khLabel(x)])]), ...KH_TOOLS.filter(khShow).filter(x => x !== 'giao-dien').map(x => [x, khLabel(x)])].map(([href, text]) => ({ href, text, act: href === 'ho-so' ? 'hs-me' : '' })))
+      : await pg.$$eval('#nav a[href^="#"]', as => as.map(a => ({ href: a.getAttribute('href').slice(1), text: a.textContent.trim(), act: a.dataset.act || '' })).filter(a => a.href && !a.act || a.act === 'hs-me'));
     rr.menu = links.map(l => l.text);
     let i = 0;
     for (const l of links) {
       const a0 = apiErr.length, p0 = pageErr.length;
-      if (l.act === 'hs-me') { await pg.click('#nav a[data-act="hs-me"]'); } else { await pg.evaluate(h => { location.hash = h; }, l.href); }
+      if (l.act === 'hs-me') { await pg.evaluate(() => ACT['hs-me']()); } else { await pg.evaluate(h => { location.hash = h; }, l.href); }
       await pg.waitForTimeout(1600);
       const name = `${role}-${String(++i).padStart(2, '0')}-${l.href}`;
       await pg.screenshot({ path: path.join(OUT, name + '.png'), fullPage: false });
@@ -138,13 +140,13 @@ async function makeDoc(b, file, title, lines) {
       rr.screens.push({ menu: l.text, route: l.href, shot: name + '.png', ...info, apiErrors: apiErr.slice(a0), pageErrors: pageErr.slice(p0) });
     }
     await pg.close();
-  }
+  }));
 
   // ---- Bản 1.10.16: nhận nhiệm vụ (nhân viên chưa bấm), hôm nay ai ở đâu, tổng hợp tháng, KPI công khai
   const snap0 = (pg, n) => pg.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true });
   { const kt = roles['ke-toan']; const pg = await kt.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
-    try { await pg.goto(BASE + '/#van-phong'); await pg.waitForSelector('.vp-mode', { timeout: 20000 }); await pg.waitForTimeout(1200); await snap0(pg, 'nnv-01-ke-toan-truoc-khi-nhan');
-      await pg.check('input[name=vp_mode][value=online]'); await pg.click('[data-act="vp-check"][data-id="in"]'); await pg.waitForSelector('.vp-done', { timeout: 10000 }); await pg.waitForTimeout(600); await snap0(pg, 'nnv-02-ke-toan-da-nhan');
+    try { await pg.goto(BASE + '/#van-phong'); await pg.waitForSelector('[data-act="vp-quick"][data-id=online]', { timeout: 20000 }); await pg.waitForTimeout(1200); await snap0(pg, 'nnv-01-ke-toan-truoc-khi-nhan');
+      await pg.click('[data-act="vp-quick"][data-id=online]'); await pg.waitForSelector('.vp-done', { timeout: 10000 }); await pg.waitForTimeout(600); await snap0(pg, 'nnv-02-ke-toan-da-nhan');
     } catch (e) { errs.push('Lỗi luồng: ' + e.message); } report.flows.push({ name: 'Kế toán: nhận nhiệm vụ làm việc online', errs }); await pg.close(); }
   for (const [role, n] of [['giam-doc', 'nnv-03-gd-hom-nay'], ['truong-phong', 'nnv-04-tp-hom-nay']]) {
     const pg = await roles[role].newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
@@ -179,7 +181,7 @@ async function makeDoc(b, file, title, lines) {
   });
   await flow(nv, 'Nhân viên: Hồ sơ của tôi, tự thêm bằng cấp', async pg => {
     await pg.goto(BASE + '/#van-phong'); await pg.waitForSelector('#app'); await pg.waitForTimeout(1500);
-    await pg.click('#nav a[data-act="hs-me"]'); await pg.waitForTimeout(1500); await snap(pg, 'hs-10-ho-so-cua-toi');
+    await pg.evaluate(() => ACT['hs-me']()); await pg.waitForTimeout(1500); await snap(pg, 'hs-10-ho-so-cua-toi');
     await pg.click('.hs-tabs button[data-id="bang-cap"]'); await pg.waitForTimeout(600); await snap(pg, 'hs-11-nv-bang-cap');
     if (await pg.locator('button[data-act="hs-rec"][data-id="bang-cap|"]').count() !== 1) throw new Error('Nhân viên không thấy nút thêm bằng cấp');
   });

@@ -714,6 +714,13 @@ public class VanPhongController : ApiControllerBase
             if (tk is null || me.UserId is null || (tk.AssigneeUserId != me.UserId && !KpiController.CollabIds(tk).Contains(me.UserId))) return Error(400, "Chọn công việc mình làm chính hoặc phối hợp.");
             taskId = tk.Id;
         }
+        // Bản 1.10.51: đề xuất chi tiền gắn với dự án
+        string? projectId = null;
+        if (!string.IsNullOrEmpty(r.ProjectId) && QuyController.MoneyTypes.Contains(r.Type) && r.Type != "Ứng lương")
+        {
+            if (!ValidId(r.ProjectId) || !Uc.InScope(r.ProjectId) || !await Db.Projects.AnyAsync(p => p.Id == r.ProjectId)) return Error(400, "Chọn dự án bạn được xem.");
+            projectId = r.ProjectId;
+        }
         var x = await Db.Requests.FindAsync(id);
         if (x is null)
         {
@@ -728,12 +735,13 @@ public class VanPhongController : ApiControllerBase
         var room = r.Type == "Nhập quỹ" || QuyController.NeedsFund(r, PaySettings.Load(Db)) ? await QuyController.RoomFor(Db, me.Id, id) : null;
         if (room is { Applies: true } && r.Type != "Nhập quỹ" && r.Amount > room.Available) return Error(400, QuyController.ShortMsg(room, r.Amount!.Value, false));
         if (r.Type == "Nhập quỹ" && PaySettings.Load(Db).FundCheck && room is not { Applies: true }) return Error(400, "Chưa có quỹ để nhập: nhờ Giám đốc hoặc Kế toán lập quỹ ở Sổ quỹ.");
-        x.Type = r.Type; x.Title = r.Title; x.FromAt = r.FromAt; x.ToAt = r.ToAt; x.Days = r.Days; x.Hours = r.Hours; x.Amount = r.Amount; x.Place = r.Place; x.Reason = r.Reason; x.TaskId = taskId;
+        x.Type = r.Type; x.Title = r.Title; x.FromAt = r.FromAt; x.ToAt = r.ToAt; x.Days = r.Days; x.Hours = r.Hours; x.Amount = r.Amount; x.Place = r.Place; x.Reason = r.Reason; x.TaskId = taskId; x.ProjectId = projectId;
         if (r.Type == "Nhập quỹ") x.FundId = room?.FundId;
         if (x.Status == "Từ chối") { x.Reason = r.Reason; x.ApproverUserId = null; x.ApproverName = null; x.DecidedAt = null; x.DecisionNote = string.IsNullOrEmpty(x.DecisionNote) ? null : "Lần trước không duyệt: " + x.DecisionNote; }
         x.Status = "Chờ duyệt"; x.UpdatedAt = DateTime.UtcNow; x.UpdatedBy = Uc.User.Username;
         Uc.Log("Gửi đề xuất", "Đề xuất", $"{x.Code} {x.Type}", "requests", x.Id);
         await Db.SaveChangesAsync();
+        await DongViec.Handover(Db, "dx:" + x.Id, Uc.User.Id);
         return Ok(x);
     }
 
@@ -797,6 +805,7 @@ public class VanPhongController : ApiControllerBase
         if (x.Status == "Đã duyệt" && d.Action == "approve") { await Db.SaveChangesAsync(); await ApplyToAttendance(x); }
         Uc.Log(x.Status == "Đã duyệt" ? "Duyệt đề xuất" : x.Status == "Từ chối" ? "Không duyệt đề xuất" : "Hủy đề xuất", "Đề xuất", $"{x.Code} {x.Type}", "requests", x.Id);
         await Db.SaveChangesAsync();
+        await DongViec.Handover(Db, "dx:" + x.Id, Uc.User.Id);
         return Ok(x);
     }
 

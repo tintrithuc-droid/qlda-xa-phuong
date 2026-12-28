@@ -155,6 +155,26 @@ public static class Upgrades
         }
 
         // Bản 1.10.46 (anh Trí 25/12/2026): nhận nhiệm vụ ngoài công ty phải có đề xuất đã duyệt; xăng xe đã trả qua lương
+        // Bản 1.10.51 (anh Trí 28/12/2026 chọn "Làm đủ như mẫu"): Trang chủ 6 khối, menu gọn; chỉ đơn vị đã chuyển từ e-work, làm một lần
+        {
+            const string key = "upgrade:1.10.51-trang-chu-6-khoi";
+            if (!db.Settings.Any(x => x.Key == key))
+            {
+                var br = db.Settings.FirstOrDefault(x => x.Key == QldaTtts.Web.Controllers.BrandingController.Key);
+                if (br?.Value is { } v && db.Employees.Any(e => e.EworkId != null))
+                {
+                    try
+                    {
+                        if (System.Text.Json.Nodes.JsonNode.Parse(v) is System.Text.Json.Nodes.JsonObject o && o["style"]?.GetValue<string>() == "tech")
+                        { o["home"] = "khoi"; br.Value = o.ToJsonString(); br.UpdatedAt = DateTime.UtcNow; br.UpdatedBy = "he-thong"; }
+                    }
+                    catch (System.Text.Json.JsonException) { }
+                }
+                db.Settings.Add(new AppSetting { Key = key, Value = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
+                db.SaveChanges();
+            }
+        }
+
         // Bản 1.10.50 (anh Trí 28/12/2026: "6 tháng kể từ ngày nhận việc; chưa đủ 6 tháng xem như chưa tính"): chưa đủ 6 tháng thì chưa có phép năm
         {
             const string key = "upgrade:1.10.50-phep-du-6-thang-thuc-linh";

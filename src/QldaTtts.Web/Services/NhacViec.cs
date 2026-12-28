@@ -128,6 +128,7 @@ public static class NhacViec
         if (!c.EmpById.TryGetValue(r.EmployeeId, out var emp)) return c.ApproveAll.Contains(uid);
         if (emp.UserId == uid) return false;
         if (c.ApproveAll.Contains(uid)) return true;
+        if (r.Type == "Nhập quỹ") return false; // như VanPhongController.CanDecide: nhập quỹ do Giám đốc duyệt
         if (emp.DepartmentId is null) return false;
         var d = c.Depts.FirstOrDefault(x => x.Id == emp.DepartmentId); if (d is null) return false;
         if (emp.UserId != null && (emp.UserId == d.ManagerUserId || emp.UserId == d.DeputyUserId)) return false;

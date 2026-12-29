@@ -92,12 +92,13 @@ const VN = { locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' };
   ok((await pb.$$('.db-hero .db-place')).length === 4, 'Chưa nhận nhiệm vụ: Trang chủ phải có khung chọn nơi làm'); await shot(pb, 'nv-1-chua-nhan-nhiem-vu');
   await pb.click('.db-hero [data-act="vp-quick"][data-id="office"]'); await pb.waitForSelector('.db-hero', { state: 'detached', timeout: 15000 });
   await pb.waitForSelector('.khb-it'); ok(await pb.$$eval('#nav a', a => a.map(x => x.querySelector('span').textContent).join()) === 'Trang chủ,Quy trình,Ứng dụng', 'Menu phải còn 3 mục');
-  ok(await pb.$$eval('.khb-tabs button', a => a.map(x => x.textContent.replace(/[\s\d]+$/, '')).join()) === 'Chờ tôi,Quá hạn,Đang theo dõi', 'Trang chủ phải có 3 thẻ lọc');
-  ok((await pb.textContent('.khb-list')).includes('Tài liệu khảo sát hiện trạng'), 'Chờ tôi thiếu việc trễ'); await shot(pb, 'nv-2-trang-chu');
+  ok(await pb.$$eval('.khb-ph', a => a.map(x => x.getAttribute('aria-label')).join()) === 'Dự án,Văn phòng', 'Trang chủ phải tách hai phần Dự án, Văn phòng');
+  ok(await pb.$$eval('.khb-ph.duan .khb-tabs button', a => a.map(x => x.textContent.replace(/[\s\d]+$/, '')).join()) === 'Chờ tôi,Quá hạn,Đang theo dõi', 'Trang chủ phải có 3 thẻ lọc');
+  ok((await pb.textContent('.khb-ph.duan .khb-list')).includes('Tài liệu khảo sát hiện trạng'), 'Chờ tôi thiếu việc trễ'); await shot(pb, 'nv-2-trang-chu');
   await pb.evaluate(() => ACT['vp-req-form']('Thanh toán')); await pb.waitForSelector('#f_projectId'); await pb.fill('#f_title', 'In tài liệu tập huấn'); await pb.fill('#f_amount', '1500000'); await pb.fill('#f_reason', 'Tập huấn cho xã'); await pb.selectOption('#f_projectId', 'da-a'); await shot(pb, 'nv-3-de-xuat-gan-du-an', false);
   await pb.click('#ov button[type=submit]'); let nt = await note(pb); ok(/Nguyễn Văn A vừa nhận: Duyệt/.test(nt), 'Gửi đề xuất xong phải báo người vừa nhận: ' + nt);
   const dxB = (await J(qb.get(BASE + '/api/vp/requests?scope=mine', { headers: H }))).find(x => x.type === 'Thanh toán'); ok(dxB && dxB.projectId === 'da-a', 'Đề xuất phải lưu dự án');
-  await pb.click('.khb-tabs [data-id=theo]'); await pb.click(`[data-flow="dx:${dxB.id}"] .khb-t`); await pb.waitForSelector('.khb-way .now');
+  await pb.click('.khb-tabs [data-id="duan|theo"]'); await pb.click(`[data-flow="dx:${dxB.id}"] .khb-t`); await pb.waitForSelector('.khb-way .now');
   ok(/Đang chờ Nguyễn Văn A/.test(await pb.textContent('.khb-dl')) && !(await pb.$('.khb-big')) && /1\.500\.000\sđ/.test(await pb.textContent('.khb-dl dl')), 'Người gửi xem chi tiết: phải thấy đang chờ ai, không có nút Duyệt'); await shot(pb, 'nv-4-chi-tiet');
   ok(/Trang chủ/.test(await pb.textContent('.khb-back a')), 'Chi tiết mở từ Trang chủ phải quay về Trang chủ');
   await pb.goto(BASE + '/#de-xuat'); await pb.waitForSelector('.dx-card'); ok((await pb.textContent('.dx-list')).includes('Phần mềm quản lý văn bản tỉnh A'), 'Thẻ đề xuất phải hiện dự án');
@@ -110,7 +111,7 @@ const VN = { locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' };
   ok((await post(qb, 'chuyen-tiep', { id: idB, to: K.userId, text: 'x' })).status() === 403, 'Không phải người giữ thì không chuyển tiếp được');
   ok((await post(qa, 'chuyen-tiep', { id: idB, to: A.userId, text: 'x' })).status() === 400 && (await post(qa, 'chuyen-tiep', { id: idB, to: 'khong-co', text: 'x' })).status() === 400 && (await post(qa, 'chuyen-tiep', { id: idB, to: K.userId, text: ' ' })).status() === 400, 'Chuyển tiếp phải chọn người khác có thật, có nội dung');
   const pa = await open(cA, 'TP'); await pa.goto(BASE + '/#trang-chu'); await pa.waitForSelector(`[data-flow="${idB}"]`, { timeout: 20000 }); await shot(pa, 'tp-1-trang-chu');
-  await pa.goto(BASE + '/#quy-trinh'); await pa.waitForSelector(`.khb-c[data-flow="${idB}"]`);
+  await pa.goto(BASE + '/#quy-trinh'); await pa.waitForSelector('.khb-pick'); await pa.click('.khb-pick [data-id=td]'); await pa.waitForSelector(`.khb-c[data-flow="${idB}"]`);
   ok(await pa.$$eval('.khb-board header b', a => a.map(x => x.textContent).join()) === 'Đề xuất,Trưởng phòng duyệt,Giám đốc duyệt,Chi tiền,Xong' && await pa.$eval(`.khb-c[data-flow="${idB}"]`, e => e.closest('section').querySelector('header b').textContent) === 'Trưởng phòng duyệt', 'Bảng Thanh toán sai cột'); await shot(pa, 'tp-2-quy-trinh');
   await pa.click(`.khb-c[data-flow="${idB}"]`); await pa.waitForSelector('.khb-big .go'); await shot(pa, 'tp-3-chi-tiet'); ok(/Quy trình/.test(await pa.textContent('.khb-back a')), 'Chi tiết mở từ Quy trình phải quay về Quy trình');
   ok(await pa.$$eval('.khb-big .btn', a => a.map(x => x.textContent).join()) === 'Duyệt,Chuyển tiếp,Trả lại', 'Chi tiết phải có Duyệt, Chuyển tiếp, Trả lại');
@@ -139,7 +140,7 @@ const VN = { locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' };
   const pg = await open(cG, 'GD'); await pg.goto(BASE + '/#trang-chu'); await pg.waitForSelector('[data-flow="dx:dx-cho-a"]', { timeout: 20000 }); await shot(pg, 'gd-1-trang-chu');
   await pg.click('[data-flow="dx:dx-cho-a"] .btn.primary'); await save(pg); await note(pg);
   f = await F(qk, 'quy:q-cty'); ok(f && f.mine && f.t.includes('5.500.000'), 'Quỹ thiếu phải thành việc của người giữ quỹ: ' + JSON.stringify(f));
-  await pg.goto(BASE + '/#quy-trinh'); await pg.waitForSelector('.khb-c'); for (const k of ['tt', 'sp', 'np']) { await pg.click(`.khb-pick [data-id=${k}]`); await pg.waitForTimeout(200); await shot(pg, 'gd-2-quy-trinh-' + k); }
+  await pg.goto(BASE + '/#quy-trinh'); await pg.waitForSelector('.khb-c'); for (const k of ['da', 'sp', 'td', 'tt', 'np', 'nb']) { await pg.click(`.khb-pick [data-id=${k}]`); await pg.waitForTimeout(200); await shot(pg, 'gd-2-quy-trinh-' + k); }
   await J(dx(qk, 'dx-nq', { type: 'Nhập quỹ', title: 'Nhập quỹ', amount: 5500000, reason: 'Chi thuê máy chủ' })); ok(!(await F(qk, 'quy:q-cty')) && (await F(qg, 'dx:dx-nq'))?.mine, 'Đề xuất nhập quỹ xong thì việc quỹ thiếu khép lại, chuyển Giám đốc duyệt');
   ok(!(await F(qa, 'dx:dx-nq')) && (await dt(qa, 'dx:dx-nq')).st === 404, 'Trưởng phòng khác không thấy đề xuất nhập quỹ');
   ok(!(await qt(qk)).some(x => x.id === 'viec:' + tTre) && (await dt(qk, 'viec:' + tTre)).st === 404, 'Bảng Quy trình, chi tiết không được lộ việc không liên quan');
@@ -169,14 +170,14 @@ const VN = { locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' };
   await pb.goto(BASE + '/#kpi'); await pb.waitForSelector('.kh-score', { timeout: 15000 }); ok(await pb.$eval('.kh-score', e => e.offsetWidth < 260), 'Vòng điểm KPI bị kéo méo');
   await p.evaluate(() => { location.hash = 'nghiem-thu'; }); await p.waitForTimeout(400); await shot(p, 'qt-3-trang-muc', false);
   if (await p.$('.khb-q')) { await p.click('.khb-q'); ok(await p.isVisible('#kh_notes'), 'Nút ? phải mở ghi chú'); } else ok(false, 'Trang Nghiệm thu phải có nút ? chứa ghi chú');
-  await p.click('.khb-back a'); await p.waitForSelector('.khb-app, .khb-pins');
+  await p.click('.khb-back a'); await p.waitForSelector('.khb-ph.duan');
 
   // ---- 8) điện thoại, chế độ tối
   const mb = async (cx, n) => { const m = await b.newContext({ ...devices['iPhone 13'], ...VN, storageState: await cx.storageState() }); return open(m, n); };
   for (const [cx, n, rts] of [[cB, 'nv', ['trang-chu', 'ung-dung', 'ct/' + encodeURIComponent('dx:dx-tl')]], [cG, 'gd', ['trang-chu', 'quy-trinh', 'quy']]]) { const m = await mb(cx, n + ' điện thoại');
-    for (const rt of rts) { await m.goto(BASE + '/#' + rt); await m.waitForSelector({ 'trang-chu': '.khb-pins', 'quy-trinh': '.khb-c', 'ung-dung': '.khb-app' }[rt] || '.khb-back', { timeout: 20000 }); await m.waitForTimeout(900);
+    for (const rt of rts) { await m.goto(BASE + '/#' + rt); await m.waitForSelector({ 'trang-chu': '.khb-jump', 'quy-trinh': '.khb-c', 'ung-dung': '.khb-app' }[rt] || '.khb-back', { timeout: 20000 }); await m.waitForTimeout(900);
       const o = await m.evaluate(() => ({ w: document.documentElement.scrollWidth - innerWidth, t: document.querySelectorAll('#tabbar a').length })); ok(o.w <= 1 && o.t === 3, `Điện thoại ${n} ${rt} tràn ngang hoặc thiếu thanh dưới: ` + JSON.stringify(o)); await shot(m, `${n}-dt-${rt.replace(/%3A|\//g, '-')}`); } }
-  await pg.goto(BASE + '/#trang-chu'); await pg.waitForSelector('.khb-pins'); await pg.evaluate(() => { document.documentElement.dataset.mode = 'dark'; }); await shot(pg, 'gd-4-toi');
+  await pg.goto(BASE + '/#trang-chu'); await pg.waitForSelector('.khb-ph'); await pg.evaluate(() => { document.documentElement.dataset.mode = 'dark'; }); await shot(pg, 'gd-4-toi');
   await b.close();
   console.log(errs.length ? 'KHÔNG ĐẠT\n' + errs.join('\n') : 'ĐẠT v110-trang-chu-khoi'); process.exit(errs.length ? 1 : 0);
 })().catch(e => { console.error('HỎNG', e.stack.slice(0, 900), errs); process.exit(1); });

@@ -171,7 +171,8 @@ public class ApprovalsController : ApiControllerBase
         };
         Db.ApprovalLogs.Add(log);
         Uc.Log(label, def.Label, target + (note == "" ? "" : " – " + note), w.Collection, rec.Id);
-        await Db.SaveChangesAsync();
+        var snap = pid is not null && DongViec.Linked.Contains(r.Collection) && await DongViec.On(Db) ? await DongViec.Snap(Db, pid) : null;
+        await Db.SaveChangesAsync(); await DongViec.Follow(Db, Uc, rec, pid, snap);
         return Ok(new { record = (object)rec, log });
     }
 }

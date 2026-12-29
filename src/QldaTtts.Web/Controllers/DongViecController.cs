@@ -25,26 +25,31 @@ public class DongViecController : ApiControllerBase
         flows.AddRange((await DongViec.OpenPays(Db, c)).Where(f => f.Cur.Ids.Contains(Me)));
         var nudged = await Nudged();
         var rows = flows.Select(f => Row(c, f, nudged)).OrderByDescending(x => x.mine).ThenByDescending(x => x.Bad).ThenBy(x => x.day ?? DateOnly.MaxValue).ToList();
-        return Ok(new { rows, lich = await Week(c), chiDuAn = await ProjectSpend(), duAn = await ProjectWork(c), ghim = await Pins(), xong = await Closed(c, xem) });
+        return Ok(new { rows, lich = await Week(c), chiDuAn = await ProjectSpend(), duAn = await ProjectWork(c), goi = Packs(c), ghim = await Pins(), xong = await Closed(c, xem) });
     }
 
-    public record RowDto(string Id, string T, string Sub, string Due, bool Bad, DateOnly? day, bool mine, string khoi, string buoc, string giu, string tu, string Act, string ActL, bool alt, bool nhac, bool daNhac, string ct, string bang, int cot, bool xong, object steps);
+    public record RowDto(string Id, string T, string Sub, string Due, bool Bad, DateOnly? day, bool mine, string khoi, string buoc, string giu, string tu, string Act, string ActL, bool alt, bool nhac, bool daNhac, string ct, string bang, int cot, bool xong, string pid, string viSao, bool nen, object steps);
     private RowDto Row(DongViec.Ctx c, DongViec.Flow f, HashSet<string> nudged)
     {
-        var cur = f.Cur; var mine = f.Open && cur.Ids.Contains(Me);
+        var cur = f.Cur; var mine = f.Open && !f.Idle && cur.Ids.Contains(Me);
         return new(f.Id, f.N, f.Sub, f.Due, f.Bad, f.Day, mine, cur.Khoi, cur.T, cur.Who, f.From == Me ? "Bạn" : c.Name(f.From), f.Open ? f.Act : "", f.ActL,
-            f.Open && !mine && c.SeeAll(Me) && f.Act.StartsWith("duyet|") && !(f.Steps[0].Ids.Contains(Me) && !Uc.IsAdmin), f.Open && !mine && cur.Ids.Length > 0, !mine && nudged.Contains(DongViec.Nudge(f)), f.Link == "" ? f.Id : f.Link, f.Board, f.Col, !f.Open,
+            f.Open && !mine && c.SeeAll(Me) && f.Act.StartsWith("duyet|") && !(f.Steps[0].Ids.Contains(Me) && !Uc.IsAdmin), f.Open && !mine && !f.Idle && cur.Ids.Length > 0, !mine && nudged.Contains(DongViec.Nudge(f)), f.Link == "" ? f.Id : f.Link, f.Board, f.Col, !f.Open, f.Pid, f.Why, f.Idle,
             f.Steps.Select(s => new { s.T, s.Khoi, s.S, s.Auto, s.At, who = s.Ids.Contains(Me) ? "Bạn" : s.Who }).ToList());
     }
+    /// <summary>Gói thầu của dự án: ai xem được phần Dự án, trong phạm vi được giao, thì thấy gói đang ở bước nào.</summary>
+    private bool SeesPack(DongViec.Flow f) => f.Id.Length > 3 && f.Id[..3] is "gt:" or "qt:" or "pj:" && Uc.Can("du-an") && Uc.InScope(f.Pid);
+    private bool SeesB(DongViec.Ctx c, DongViec.Flow f) => f.Id.Length > 3 && f.Id[..3] is "gt:" or "qt:" or "pj:" ? SeesPack(f) || f.Cur.Ids.Contains(Me) : DongViec.SeesBoard(c, f, Me);
+    /// <summary>Bước của mọi gói thầu, dùng ở phần Dự án trên Trang chủ và trang từng dự án.</summary>
+    private object Packs(DongViec.Ctx c) => DongViec.Packs(c).Where(SeesPack).Select(f => new { f.Id, f.Pid, t = f.N, cot = f.Col, buoc = f.Open ? f.Cur.T : "Xong", giu = f.Open ? f.Cur.Ids.Contains(Me) ? "Bạn" : f.Cur.Who : "", mine = f.Open && !f.Idle && f.Cur.Ids.Contains(Me), f.Act, f.ActL, f.Due, f.Bad, can = f.Home, viSao = f.Why }).ToList();
     private async Task<HashSet<string>> Nudged() { var from = DayStart; return (await Db.Reminders.AsNoTracking().Where(r => r.FromUserId == Me && r.CreatedAt >= from).Select(r => r.Text).ToListAsync()).ToHashSet(); }
 
-    /// <summary>Bản 1.10.53 (anh Trí 29/12/2026, tham khảo Base.vn): ba bảng quy trình, mỗi cột một bước, thẻ là việc đang ở bước đó. Chỉ gồm việc người xem có liên quan; Ban giám đốc xem tất cả.</summary>
+    /// <summary>Bản 1.10.53 (anh Trí 29/12/2026, tham khảo Base.vn): các bảng quy trình của Dự án và Văn phòng, mỗi cột một bước, thẻ là việc đang ở bước đó. Chỉ gồm việc người xem có liên quan; Ban giám đốc xem tất cả.</summary>
     [HttpGet("quy-trinh")]
     public async Task<IActionResult> Boards()
     {
         await Uc.LoadAsync(); if (Uc.User is null) return NotSignedIn();
         var c = await DongViec.Load(Db, DateOnly.FromDateTime(VnTime.Now)); var nudged = await Nudged();
-        var rows = (await DongViec.Board(Db, c)).Where(f => f.Board != "" && DongViec.SeesBoard(c, f, Me)).Select(f => Row(c, f, nudged)).OrderByDescending(x => x.Bad).ThenByDescending(x => x.mine).ThenBy(x => x.day ?? DateOnly.MaxValue).ToList();
+        var rows = (await DongViec.Board(Db, c)).Where(f => f.Board != "" && SeesB(c, f)).Select(f => Row(c, f, nudged)).OrderByDescending(x => x.Bad).ThenByDescending(x => x.mine).ThenBy(x => x.day ?? DateOnly.MaxValue).ToList();
         return Ok(new { rows });
     }
 
@@ -54,7 +59,7 @@ public class DongViecController : ApiControllerBase
         await Uc.LoadAsync(); if (Uc.User is null) return NotSignedIn();
         var c = await DongViec.Load(Db, DateOnly.FromDateTime(VnTime.Now)); var f = await DongViec.One(Db, c, id ?? "");
         var yk = c.Opinions.GetValueOrDefault(id ?? "") ?? new();
-        var asked = yk.Any(y => y.To == Me || y.By == Me); var sees = f is not null && DongViec.SeesBoard(c, f, Me);
+        var asked = yk.Any(y => y.To == Me || y.By == Me); var sees = f is not null && SeesB(c, f);
         if (f is null || !(asked || sees)) return Error(404, "Không tìm thấy việc này, hoặc bạn không có quyền xem.");
         var row = Row(c, f, await Nudged()); var toMe = f.Open ? yk.LastOrDefault(y => y.To == Me && y.A is null && y.B == f.Cur.T) : null;
         return Ok(new
@@ -132,6 +137,27 @@ public class DongViecController : ApiControllerBase
         return mts.Select(m => new { m.Id, m.Kind, m.Title, m.StartAt, m.EndAt, m.Place, today = m.StartAt < a.AddDays(1), toi = me is not null && ("," + (m.AttendeeIds ?? "").Replace(" ", "") + ",").Contains("," + me.Id + ",") }).ToList();
     }
 
+    /// <summary>Lưu vết của một dự án: ai thêm, sửa, trình, duyệt, đính kèm gì, lúc nào (dự án, gói thầu, hợp đồng, tiến độ, nghiệm thu, thanh toán, quyết toán, pháp lý).</summary>
+    [HttpGet("vet")]
+    public async Task<IActionResult> Trace([FromQuery] string da, [FromQuery] int n = 8)
+    {
+        await Uc.LoadAsync(); if (Uc.User is null) return NotSignedIn(); if (!Uc.Can("du-an") || !Uc.InScope(da)) return Denied();
+        var ks = await Db.Packages.AsNoTracking().Where(k => k.ProjectId == da).Select(k => k.Id).ToListAsync();
+        var cs = await Db.Contracts.AsNoTracking().Where(c => c.ProjectId == da || (c.PackageId != null && ks.Contains(c.PackageId))).Select(c => c.Id).ToListAsync();
+        var ids = new List<string>(ks); ids.AddRange(cs); ids.Add(da);
+        ids.AddRange(await Db.Addenda.AsNoTracking().Where(x => cs.Contains(x.ContractId!)).Select(x => x.Id).ToListAsync());
+        ids.AddRange(await Db.Payments.AsNoTracking().Where(x => cs.Contains(x.ContractId!)).Select(x => x.Id).ToListAsync());
+        ids.AddRange(await Db.PayPlans.AsNoTracking().Where(x => cs.Contains(x.ContractId!)).Select(x => x.Id).ToListAsync());
+        ids.AddRange(await Db.Schedule.AsNoTracking().Where(x => x.ProjectId == da).Select(x => x.Id).ToListAsync());
+        ids.AddRange(await Db.Acceptances.AsNoTracking().Where(x => x.ProjectId == da).Select(x => x.Id).ToListAsync());
+        ids.AddRange(await Db.Settlements.AsNoTracking().Where(x => x.ProjectId == da).Select(x => x.Id).ToListAsync());
+        ids.AddRange(await Db.LegalDocuments.AsNoTracking().Where(x => x.ProjectId == da).Select(x => x.Id).ToListAsync());
+        ids.AddRange(await Db.CapitalPlans.AsNoTracking().Where(x => x.ProjectId == da).Select(x => x.Id).ToListAsync());
+        n = Math.Clamp(n, 1, 200);
+        var rows = await Db.Logs.AsNoTracking().Where(l => l.RecordId != null && ids.Contains(l.RecordId)).OrderByDescending(l => l.Ts).Take(n + 1).Select(l => new { l.Id, at = l.Ts, ai = l.Fullname ?? l.Username, viec = l.Action, muc = l.Module, nd = l.Target }).ToListAsync();
+        return Ok(new { rows = rows.Take(n), them = rows.Count > n });
+    }
+
     /// <summary>Tiền chi qua đề xuất theo từng dự án (chỉ số tổng, không nêu người).</summary>
     private async Task<object> ProjectSpend()
     {
@@ -147,7 +173,7 @@ public class DongViecController : ApiControllerBase
         var ts = (await Db.Tasks.AsNoTracking().Where(t => t.ProjectId != null && t.Status != "Đã hủy").Select(t => new { t.Id, t.ProjectId, t.Status, t.Due }).ToListAsync()).Where(t => !c.N.Containers.Contains(t.Id) && Uc.InScope(t.ProjectId!) && c.Projects.ContainsKey(t.ProjectId!));
         var wait = c.N.Open.Where(t => ViecController.PendingReview(t, today, c.N.Vs, c.N.Containers)).Select(t => t.Id).ToHashSet();
         return ts.GroupBy(t => t.ProjectId!).Select(g => new { id = g.Key, ten = c.Projects[g.Key], tong = g.Count(), xong = g.Count(t => t.Status == "Hoàn thành" && !wait.Contains(t.Id)), tre = g.Count(t => t.Status != "Hoàn thành" && t.Due < today) })
-            .Where(x => x.xong < x.tong).OrderByDescending(x => x.tre).ThenByDescending(x => x.tong).ToList();
+            .OrderByDescending(x => x.tre).ThenByDescending(x => x.tong).ToList();
     }
 
     private async Task<object> Closed(DongViec.Ctx c, string? xem)
@@ -168,6 +194,9 @@ public class DongViecController : ApiControllerBase
                     "Đã duyệt" => r.Type is "Công tác" or "Làm việc online" || VpCalc.LeaveTypes.Contains(r.Type) ? "Đã tự ghi sang bảng công" : "Đã duyệt", _ => ""
                 };
             }
+            else if (kind is "gt" or "qt" && DongViec.Packs(c).FirstOrDefault(x => x.Id == id) is { } g && SeesPack(g))
+                res[id] = !g.Open ? "Gói thầu đã xong" : $"Bước kế: {g.Cur.T}" + (g.Cur.Who == "" ? "" : g.Cur.Ids.Contains(Me) ? ", bạn giữ" : $", {g.Cur.Who} giữ");
+            else if (kind is "qt" && Uc.InScope(key)) res[id] = "Dự án đã quyết toán xong";
             else if (kind is "viec" or "xacnhan" && await Db.Tasks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == key) is { } t)
             {
                 if (!(c.SeeAll(Me) || t.AssigneeUserId == Me || t.AssignedByUserId == Me || c.N.Depts.Any(d => (d.ManagerUserId == Me || d.DeputyUserId == Me) && c.N.EmpByUser.GetValueOrDefault(t.AssigneeUserId ?? "")?.DepartmentId == d.Id))) continue;

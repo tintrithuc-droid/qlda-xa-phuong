@@ -15,6 +15,20 @@ public static class CompanyRoles
 {
     public const string Staff = "g-nv", Manager = "g-tp", Accountant = "g-ketoan", Director = "g-bgd";
 
+    /// <summary>Các phân hệ của phần Dự án mọi vai trò được nhập.</summary>
+    public static readonly string[] ProjectMods = { "du-an", "goi-thau", "tien-do", "nhat-ky", "khoi-luong", "nghiem-thu", "thanh-toan", "von", "quyet-toan", "gpmb", "mo-hinh" };
+    /// <summary>Bản 1.10.53 (anh Trí 29/12/2026: "Mở quyền mọi vai trò có thể thực hiện nhập (có lưu vết)"): bốn vai trò công ty nhập được phần Dự án, không được xóa; Ban giám đốc duyệt hồ sơ. Chỉ nâng từ xem lên cập nhật, phân hệ đang tắt thì giữ tắt.</summary>
+    public static void ProjectSteps(AppDbContext db)
+    {
+        foreach (var g in db.Groups.ToList().Where(g => !g.Admin && (g.Id is Staff or Manager or Accountant or Director || g.Id.StartsWith(Manager + "-"))))
+        {
+            var p = new Dictionary<string, string>(g.Perms); var n = 0;
+            foreach (var m in ProjectMods) if (p.GetValueOrDefault(m) == "view") { p[m] = "edit"; p[m + ":khongxoa"] = "1"; n++; }
+            if (g.Id == Director) foreach (var m in new[] { "goi-thau", "tien-do", "nghiem-thu", "thanh-toan", "khoi-luong" }) if (p.GetValueOrDefault(m) == "edit" && p.GetValueOrDefault(m + ":duyet") != "1") { p[m + ":duyet"] = "1"; n++; }
+            if (n > 0) { g.Perms = p; g.UpdatedAt = DateTime.UtcNow; g.UpdatedBy = "he-thong"; }
+        }
+    }
+
     static Dictionary<string, string> P(params string[] kv) { var d = new Dictionary<string, string>(); for (var i = 0; i + 1 < kv.Length; i += 2) d[kv[i]] = kv[i + 1]; return d; }
 
     /// <summary>Thông tin dự án mở cho mọi vai trò (chỉ xem) để nắm bắt công việc (anh Trí dặn 22/11/2026).</summary>

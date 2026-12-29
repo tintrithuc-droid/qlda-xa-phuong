@@ -155,6 +155,36 @@ public static class Upgrades
         }
 
         // Bản 1.10.46 (anh Trí 25/12/2026): nhận nhiệm vụ ngoài công ty phải có đề xuất đã duyệt; xăng xe đã trả qua lương
+        // Bản 1.10.53 (anh Trí 29/12/2026: dự án phải "đảm bảo logic, tính liên kết"): "Mở quyền mọi vai trò có thể thực hiện nhập (có lưu vết)"; làm một lần
+        {
+            const string key = "upgrade:1.10.53-quyen-du-an";
+            if (!db.Settings.Any(x => x.Key == key) && db.Employees.Any(e => e.EworkId != null)) // chưa có nhân viên e-work thì chưa đánh dấu, để đơn vị chuyển sang sau vẫn được nâng
+            {
+                CompanyRoles.ProjectSteps(db);
+                db.Settings.Add(new AppSetting { Key = key, Value = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
+                db.SaveChanges();
+            }
+        }
+        // Bản 1.10.53 (anh Trí 29/12/2026 chọn "Làm đủ như mẫu 2"): Trang chủ, Quy trình, Ứng dụng, menu 3 mục; chỉ đơn vị đã chuyển từ e-work, làm một lần
+        {
+            const string key = "upgrade:1.10.53-trang-chu-moi";
+            if (!db.Settings.Any(x => x.Key == key))
+            {
+                var br = db.Settings.FirstOrDefault(x => x.Key == QldaTtts.Web.Controllers.BrandingController.Key);
+                if (br?.Value is { } v && db.Employees.Any(e => e.EworkId != null))
+                {
+                    try
+                    {
+                        if (System.Text.Json.Nodes.JsonNode.Parse(v) is System.Text.Json.Nodes.JsonObject o && o["style"]?.GetValue<string>() == "tech")
+                        { o["home"] = "khoi"; br.Value = o.ToJsonString(); br.UpdatedAt = DateTime.UtcNow; br.UpdatedBy = "he-thong"; }
+                    }
+                    catch (System.Text.Json.JsonException) { }
+                }
+                db.Settings.Add(new AppSetting { Key = key, Value = DateTime.UtcNow.ToString("O"), UpdatedAt = DateTime.UtcNow, UpdatedBy = "he-thong" });
+                db.SaveChanges();
+            }
+        }
+
         // Bản 1.10.50 (anh Trí 28/12/2026: "6 tháng kể từ ngày nhận việc; chưa đủ 6 tháng xem như chưa tính"): chưa đủ 6 tháng thì chưa có phép năm
         {
             const string key = "upgrade:1.10.50-phep-du-6-thang-thuc-linh";

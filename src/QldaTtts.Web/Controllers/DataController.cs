@@ -172,10 +172,11 @@ public class DataController : ApiControllerBase
         if (obj is Package pkc && await CodeRules.Apply(Db, pkc, existing as Package, Uc.IsAdmin) is { } kmsg) return Error(409, kmsg);
 
         obj.UpdatedAt = DateTime.UtcNow; obj.UpdatedBy = Uc.User.Username;
-        var what = existing is null ? "" : Fields.Describe(Workflow.Changed(existing, obj));
+        var khoi = Scoped(obj) && await DongViec.On(Db); var lp = khoi && DongViec.Linked.Contains(collection) ? await ProjectOf(obj) : null; var snap = lp is null ? null : await DongViec.Snap(Db, lp);
+        var what = existing is null ? "" : khoi ? Fields.Detail(existing, obj, Workflow.Changed(existing, obj)) : Fields.Describe(Workflow.Changed(existing, obj));
         if (existing is null) Db.Add(obj); else Db.Entry(existing).CurrentValues.SetValues(obj);
         Uc.Log(existing is null ? "Thêm mới" : "Cập nhật", def.Label, Collections.LabelOf(obj) + (what == "" ? "" : " (" + what + ")"), collection, id);
-        await Db.SaveChangesAsync();
+        await Db.SaveChangesAsync(); await DongViec.Follow(Db, Uc, obj, lp, snap);
         return Ok(obj);
     }
 
@@ -210,12 +211,13 @@ public class DataController : ApiControllerBase
             var n = await Collections.CountDependents(Db, dc, fk, id);
             if (n > 0) return Error(409, $"Không xóa được: còn {n} bản ghi \"{(Collections.Find(dc)?.Label ?? "Người dùng")}\" liên quan. Hãy xử lý các bản ghi đó trước.");
         }
+        var lp = DongViec.Linked.Contains(collection) && await DongViec.On(Db) ? await ProjectOf(existing) : null; var snap = lp is null ? null : await DongViec.Snap(Db, lp);
         Db.Remove(existing);
         // Tệp đính kèm của bản ghi chuyển vào thùng rác (quản trị khôi phục/xóa hẳn trong 30 ngày)
         foreach (var a in await Db.Attachments.Where(a => a.Collection == collection && a.RecordId == id && a.DeletedAt == null).ToListAsync())
         { a.DeletedAt = DateTime.UtcNow; a.DeletedBy = Uc.User.Name + " (xóa bản ghi)"; }
         Uc.Log("Xóa", def.Label, Collections.LabelOf(existing), collection, id);
-        await Db.SaveChangesAsync();
+        await Db.SaveChangesAsync(); await DongViec.Follow(Db, Uc, existing, lp, snap, true);
         return Ok(new { deleted = true });
     }
 

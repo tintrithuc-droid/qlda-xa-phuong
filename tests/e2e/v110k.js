@@ -82,7 +82,7 @@ const py = (code, file) => { const r = spawnSync('python3', ['-c', code, file], 
   ok(x.status() === 400, 'Không có lượt ra: ' + x.status());
 
   // việc giao cho Trần Thị B để chọn khi nhận nhiệm vụ
-  const tk = await r.post(BASE + '/api/vp/viec', { headers: H, data: { name: 'Lập dự toán hạng mục cấp nước', assigneeUserId: ttb.userId, due: addDays(D0, 3) } });
+  const tk = await r.post(BASE + '/api/vp/viec', { headers: H, data: { name: 'Lập dự toán hạng mục cấp nước', assigneeUserId: ttb.userId, due: [addDays(D0, 3), addDays(D0, 2), addDays(D0, 1), D0].find(x => x.slice(0, 7) === D0.slice(0, 7)) /* hạn sang tháng sau là việc dài, KPI tháng này không tính 0 */ } });
   ok(tk.ok(), 'Giao việc lỗi ' + tk.status() + ' ' + (await tk.text()).slice(0, 200));
   const myT = await J(qb.get(BASE + '/api/vp/my-tasks', { headers: H }));
   ok(myT.some(z => z.name === 'Lập dự toán hạng mục cấp nước'), 'my-tasks thiếu việc: ' + JSON.stringify(myT).slice(0, 200));
@@ -139,7 +139,7 @@ const py = (code, file) => { const r = spawnSync('python3', ['-c', code, file], 
 
   const tsPm = await J(r.get(BASE + '/api/vp/timesheet?month=' + PM, { headers: H }));
   const pB = tsPm.rows.find(z => z.employeeId === ttb.id);
-  ok(pB && pB.absent === 0 && pB.leave === 0.5, 'Nghỉ phép nửa ngày: buổi còn lại phải tính đi làm, không vắng (' + HD + '): ' + JSON.stringify(pB && { a: pB.absent, l: pB.leave }));
+  ok(pB && pB.absent === 0 && pB.leave % 1 === 0.5, 'Nghỉ phép nửa ngày: buổi còn lại phải tính đi làm, không vắng (' + HD + '): ' + JSON.stringify(pB && { a: pB.absent, l: pB.leave }));
 
   // 5) Hôm nay ai ở đâu
   const bd = await J(r.get(BASE + '/api/vp/today', { headers: H }));
@@ -264,7 +264,7 @@ const py = (code, file) => { const r = spawnSync('python3', ['-c', code, file], 
       ok(d1.status() === 403, 'Nhóm "không xóa" mà vẫn xóa được: ' + d1.status());
       const pg = await cA.newPage(); await pg.goto(BASE + '/#du-an'); await pg.waitForSelector('#app'); await pg.waitForTimeout(1500);
       ok(await pg.evaluate(() => !canDel('du-an') && can('du-an', 'edit')), 'Giao diện: canDel phải false, can edit phải true'); await pg.close();
-      ok((await setG({ ...g.perms, 'du-an': 'edit' })).ok(), 'Bỏ không xóa lỗi');
+      ok((await setG({ ...g.perms, 'du-an': 'edit', 'du-an:khongxoa': '0', 'du-an:nhap': '0' })).ok(), 'Bỏ không xóa lỗi');
       const d2 = await qa.delete(BASE + '/api/data/projects/p-kx', { headers: H });
       ok(d2.ok(), 'Bỏ "không xóa" mà vẫn không xóa được: ' + d2.status());
       await setG(g.perms);

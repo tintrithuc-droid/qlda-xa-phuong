@@ -87,7 +87,7 @@ public class UserContext
     public bool InScope(string? projectId) => Scope is null || (projectId is not null && Scope.Contains(projectId));
 
     /// <summary>Hướng dẫn sử dụng dành cho nhóm của người dùng (quản trị cập nhật được thì xem tất cả).</summary>
-    public bool SeesGuide(Guide g) => Can("quan-tri", true) || g.Groups.Count == 0 || (User?.GroupId is { } gid && g.Groups.Contains(gid));
+    public bool SeesGuide(Guide g) => Can("quan-tri", true) || g.Groups.Count == 0 || (User?.GroupId is { } gid && (g.Groups.Contains(gid) || gid.StartsWith("g-tp-") && g.Groups.Contains("g-tp"))); // nhóm con của Trưởng phòng dùng chung hướng dẫn
 
     public string Ip => _http.HttpContext?.Connection.RemoteIpAddress?.ToString() ?? "";
 

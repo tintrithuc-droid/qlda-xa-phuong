@@ -27,4 +27,18 @@ public static class Fields
         if (named.Count > 6 || all.Count > named.Count) s += ", …";
         return s;
     }
+
+    /// <summary>Bản 1.10.53 (anh Trí 29/12/2026: "có lưu vết"): ghi cả giá trị trước và sau của từng mục đã sửa.</summary>
+    public static string Detail(QldaTtts.Web.Data.EntityBase a, QldaTtts.Web.Data.EntityBase b, IEnumerable<string> props)
+    {
+        var vi = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
+        string V(object? v) => v switch { null or "" => "trống", DateOnly d => d.ToString("dd/MM/yyyy"), decimal m => m.ToString("#,0.##", vi), double x => x.ToString("#,0.##", vi), bool t => t ? "có" : "không", string s => s.Length > 60 ? s[..59] + "…" : s, int i => i.ToString(vi), _ => "" };
+        var res = new List<string>(); var all = props.ToList();
+        foreach (var p in all)
+        {
+            if (Names.GetValueOrDefault(p) is not { } n || a.GetType().GetProperty(p) is not { } pi) continue;
+            string x = p.EndsWith("Id") || p.EndsWith("Ids") ? "" : V(pi.GetValue(a)), y = x == "" ? "" : V(pi.GetValue(b)); res.Add(x == "" || y == "" ? n : $"{n}: {x} → {y}");
+        }
+        return res.Count == 0 ? Describe(all) : string.Join("; ", res.Distinct());
+    }
 }

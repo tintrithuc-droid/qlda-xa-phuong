@@ -470,7 +470,7 @@ function groupForm(g){
   openForm({title:g?'Phân quyền nhóm: '+g.name:'Thêm nhóm người dùng', value:{...(g||{}), assignedOnly:g&&g.assignedOnly?'1':''}, fields:[{key:'name',label:'Tên nhóm',req:true},{key:'desc',label:'Mô tả'},
     {key:'perm',label:'Phân quyền chức năng',type:'html',full:true,html:permHtml},{key:'assignedOnly',label:'Dự án được xem',type:'select',full:true,options:[['','Theo phạm vi dữ liệu bên dưới'],['1','Chỉ thấy dự án được gán cho tài khoản (khách hàng, chủ đầu tư)']],hint:'Chọn "Chỉ thấy dự án được gán" cho nhóm khách hàng: khi thêm hoặc sửa dự án, cán bộ đánh dấu tài khoản khách hàng được xem dự án đó. Tài khoản chưa được gán dự án nào thì không thấy dự án nào.'},
     {key:'scope',label:'Phạm vi dữ liệu: chỉ các dự án (để trống = tất cả dự án)',type:'checks',options:()=>D('projects').sort(by('code')).map(p=>[p.id,p.code])}],
-    onSave:v=>{ const perms={}; MODULES.forEach(m=>{ const r=document.querySelector(`input[name="perm_${m.key}"]:checked`); perms[m.key]=r?r.value:((g&&g.perms||{})[m.key]||'none'); const d=document.querySelector(`input[name="duyet_${m.key}"]`); if(d&&d.checked) perms[m.key+':duyet']='1'; const k=document.querySelector(`input[name="kiemtra_${m.key}"]`); if(k&&k.checked) perms[m.key+':kiemtra']='1'; const x=document.querySelector(`input[name="khongxoa_${m.key}"]`); if(x&&x.checked&&perms[m.key]==='edit') perms[m.key+':khongxoa']='1'; }); if(!perms['tong-quan']||perms['tong-quan']==='none') perms['tong-quan']='view'; perms['quan-tri']='none'; return save('groups',{...v, perms, admin:!!(g&&g.admin), assignedOnly:v.assignedOnly==='1'}, v.name); }});
+    onSave:v=>{ const perms={}; MODULES.forEach(m=>{ const r=document.querySelector(`input[name="perm_${m.key}"]:checked`); perms[m.key]=r?r.value:((g&&g.perms||{})[m.key]||'none'); const d=document.querySelector(`input[name="duyet_${m.key}"]`); if(d&&d.checked) perms[m.key+':duyet']='1'; const k=document.querySelector(`input[name="kiemtra_${m.key}"]`); if(k&&k.checked) perms[m.key+':kiemtra']='1'; const x=document.querySelector(`input[name="khongxoa_${m.key}"]`); if(x&&x.checked&&perms[m.key]==='edit') perms[m.key+':khongxoa']='1'; }); if(perms['du-an']==='edit'&&g&&(g.perms||{})['du-an:nhap']==='1') perms['du-an:nhap']='1'; if(!perms['tong-quan']||perms['tong-quan']==='none') perms['tong-quan']='view'; perms['quan-tri']='none'; return save('groups',{...v, perms, admin:!!(g&&g.admin), assignedOnly:v.assignedOnly==='1'}, v.name); }});
 }
 ACT['add-group']=()=>groupForm(null);
 ACT['edit-groups']=(id)=>groupForm(get('groups',id));
@@ -482,7 +482,7 @@ ACT.backup=()=>{ const a=document.createElement('a'); a.href='/api/backup'; a.do
 ACT['backup-full']=()=>{ const a=document.createElement('a'); a.href='/api/backup/full'; a.download=''; document.body.appendChild(a); a.click(); a.remove(); toast('Đang đóng gói dữ liệu và tệp đính kèm, có thể mất vài phút nếu kho tệp lớn…'); };
 /* Dữ liệu quản trị tải riêng khi mở thẻ (kho tệp, sao lưu tự động) */
 const ADM={};
-function admLoad(key, url){ if(ADM[key]===undefined){ ADM[key]=null; api('GET',url).then(r=>{ ADM[key]=r; render(); }).catch(ex=>{ ADM[key]={error:errText(ex)}; render(); }); } return ADM[key]; }
+function admLoad(key, url){ if(ADM[key]===undefined){ ADM[key]=null; api('GET',url).then(r=>{ ADM[key]=r; onData(); }).catch(ex=>{ ADM[key]={error:errText(ex)}; onData(); }); } return ADM[key]; }
 function admReload(key){ delete ADM[key]; render(); }
 function autoBackupView(){
   const b=admLoad('auto','/api/backup/auto'); if(!b) return '<p class="muted small">Đang tải…</p>'; if(b.error) return `<div class="alert bad">${esc(b.error)}</div>`;
@@ -594,7 +594,7 @@ const BR_SECS=[
     ['bannerDeco','Họa tiết trống đồng và vạch màu đỏ, vàng trên banner',BR_YN],
     ['loginTitle','Tiêu đề khung đăng nhập'],['loginHint','Dòng hướng dẫn dưới tiêu đề'],['forgotText','Dòng hướng dẫn khi quên mật khẩu','area']]],
   ['Màu giao diện', 'Áp dụng cho mọi người dùng để phong cách và tông màu «Theo đơn vị» trong hộp thoại Giao diện (mặc định). Người đã tự chọn màu khác vẫn giữ lựa chọn của mình.',
-    [['style','Phong cách giao diện của đơn vị',[['gov','Hành chính'],['tech','Công nghệ (hiện đại)']]],['sideBg','Màu nền menu và trang đăng nhập (phong cách Công nghệ)',[['white','Trắng'],['peach','Cam nhạt'],['blue','Xanh Tri Thức'],['night','Xanh đêm'],['teal','Xanh ngọc'],['slate','Xám đậm']]],['color','Tông màu chủ đạo của đơn vị',()=>UI_OPTS.color.list.filter(x=>x[0]!=='unit').map(x=>[x[0],x[1]])]]],
+    [['style','Phong cách giao diện của đơn vị',[['gov','Hành chính'],['tech','Công nghệ (hiện đại)']]],['sideBg','Màu nền menu và trang đăng nhập (phong cách Công nghệ)',[['white','Trắng'],['peach','Cam nhạt'],['blue','Xanh Tri Thức'],['night','Xanh đêm'],['teal','Xanh ngọc'],['slate','Xám đậm']]],['home','Trang mở đầu (phong cách Công nghệ)',[['hom-nay','Hôm nay, menu đủ mục'],['khoi','Trang chủ, Quy trình, Ứng dụng']]],['color','Tông màu chủ đạo của đơn vị',()=>UI_OPTS.color.list.filter(x=>x[0]!=='unit').map(x=>[x[0],x[1]])]]],
   ['Báo cáo và mẫu in', 'Dùng cho báo cáo xuất Excel, in PDF, phiếu trình, bảng đối soát hợp đồng.', [['reportOrg','Tên đơn vị trên báo cáo xuất Excel'],['place','Địa danh ghi trước ngày tháng (ví dụ: Cần Thơ)'],
     ['printNation','In quốc hiệu, tiêu ngữ ở đầu mẫu in',BR_YN],['signReport','Chức danh ký báo cáo'],['signApprove','Chức danh lãnh đạo ký phiếu trình, bảng đối soát'],
     ['signTech','Chức danh ký bảng đối soát, cột thứ nhất'],['signAcc','Chức danh ký bảng đối soát, cột thứ hai']]],
@@ -688,7 +688,7 @@ function guideWelcome(){
   if(!S.user || !$('#ov').hidden) return;
   // Trình duyệt tự động (kiểm thử) không bật hộp chào, trừ khi đặt cờ hdsd-thu
   try{ if(navigator.webdriver && !localStorage.getItem('hdsd-thu')) return; }catch(e){}
-  const gid=S.user.groupId, mine=D('guides').filter(g=>(g.groups||[]).includes(gid)).sort((a,b)=>(a.order||0)-(b.order||0));
+  const gid=S.user.groupId, mine=D('guides').filter(g=>(g.groups||[]).includes(gid)||String(gid).startsWith('g-tp-')&&(g.groups||[]).includes('g-tp')).sort((a,b)=>(a.order||0)-(b.order||0));
   if(!mine.length) return;
   const key='hdsd-da-doc:'+S.user.id, stamp=mine.map(g=>g.id+'|'+(g.updatedAt||'')).join(';');
   let seen=null; try{ seen=localStorage.getItem(key); }catch(e){}

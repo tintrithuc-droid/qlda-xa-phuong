@@ -157,6 +157,8 @@ public class Request : EntityBase
     public DateTime? PaidAt { get; set; }
     [MaxLength(200)] public string? PaidByName { get; set; }
     [MaxLength(64)] public string? FundId { get; set; }
+    /// <summary>Bản 1.10.51 (anh Trí 28/12/2026): đề xuất chi tiền thuộc dự án nào, để tiền chi về đúng dự án.</summary>
+    [MaxLength(64)] public string? ProjectId { get; set; }
 }
 
 /// <summary>Bản 1.10.44: quỹ tiền mặt của phòng hoặc của công ty (DepartmentId trống). Nhập quỹ trước rồi mới chi.</summary>

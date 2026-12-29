@@ -39,7 +39,8 @@ public class ViecController : ApiControllerBase
     /// <summary>Loại công việc gợi ý sẵn cho công ty CNTT; danh sách thực tế cộng thêm các loại đã dùng (kể cả lấy từ e-work).</summary>
     public static readonly string[] DefaultTypes = { "Khảo sát, tư vấn", "Phân tích, thiết kế", "Lập trình", "Kiểm thử", "Triển khai, cài đặt", "Đào tạo, chuyển giao", "Hỗ trợ, bảo hành", "Hồ sơ, thủ tục dự án", "Hành chính, văn phòng", "Kinh doanh" };
     /// <summary>Quyền "cong-viec": xem = xem mọi công việc; sửa = giao việc cho mọi người. Người quản lý KPI, dự án (quyền sửa) cũng giao được.</summary>
-    private bool Boss => Uc.IsAdmin || Uc.Can("cong-viec", true) || Uc.Can("kpi", true) || Uc.Can("du-an", true);
+    // Bản 1.10.53: nhóm vừa được mở nhập phần dự án (du-an:nhap) không kéo theo quyền giao, nghiệm thu việc của người khác; nhóm đã có quyền cập nhật từ trước giữ nguyên
+    private bool Boss => Uc.IsAdmin || Uc.Can("cong-viec", true) || Uc.Can("kpi", true) || Uc.Can("du-an", true) && Uc.Group?.Perms.GetValueOrDefault("du-an:nhap") != "1";
     private bool SeeAll => Boss || Uc.Can("cong-viec") || Uc.Can("kpi");
     private string Me => Uc.User!.Id;
 
@@ -426,6 +427,7 @@ public class ViecController : ApiControllerBase
         await RollUp(t.ParentId);
         Uc.Log(st == Done ? "Báo hoàn thành công việc" : "Cập nhật trạng thái công việc", "Công việc", $"{t.Name}: {st}", "tasks", t.Id);
         await Db.SaveChangesAsync();
+        await DongViec.Handover(Db, "viec:" + t.Id, Uc.User!.Id);
         return Ok(new { ok = true });
     }
     private bool parentHasOpenChildren(string id) => Db.Tasks.Any(x => x.ParentId == id && x.Status != Done && x.Status != Cancelled);
@@ -463,6 +465,7 @@ public class ViecController : ApiControllerBase
         if (b.Reopen) await RollUp(t.ParentId);
         Uc.Log(b.Reopen ? "Mở lại công việc" : "Nghiệm thu công việc", "Công việc", t.Name, "tasks", t.Id);
         await Db.SaveChangesAsync();
+        await DongViec.Handover(Db, "viec:" + t.Id, Uc.User!.Id);
         return Ok(new { ok = true });
     }
 
@@ -586,6 +589,7 @@ public class ViecController : ApiControllerBase
         else AddLog(t, "xin-gia-han", b.Reason.Trim(), newDue: nd, state: "Chờ duyệt");
         Touch(t); Uc.Log("Xin gia hạn công việc", "Công việc", $"{t.Name} → {nd:dd/MM/yyyy}", "tasks", t.Id);
         await Db.SaveChangesAsync();
+        await DongViec.Handover(Db, "viec:" + t.Id, Uc.User!.Id);
         return Ok(new { ok = true });
     }
 
@@ -743,14 +747,16 @@ public class ViecController : ApiControllerBase
         {
             var from2 = today.AddDays(-62);
             var atts = (await Db.Attendances.AsNoTracking().Where(a => a.EmployeeId == emp.Id && a.Date >= from2 && a.Date <= mTo && a.InAt != null).ToListAsync()).GroupBy(a => a.Date).ToDictionary(g => g.Key, g => g.First());
-            var reqs = await Db.Requests.AsNoTracking().Where(r => r.EmployeeId == emp.Id && r.Status == "Đã duyệt" && r.FromAt != null && r.ToAt != null && r.ToAt >= from2.ToDateTime(TimeOnly.MinValue).AddHours(-7)).ToListAsync();
-            string? ReqOn(DateOnly d) { var a = d.ToDateTime(new TimeOnly(12, 0)).AddHours(-7); return reqs.FirstOrDefault(r => r.FromAt!.Value <= a.AddHours(5) && r.ToAt!.Value >= a.AddHours(-4))?.Type; }
+            var reqs = await Db.Requests.AsNoTracking().Where(r => r.EmployeeId == emp.Id && r.Status == "Đã duyệt" && r.FromAt != null && (r.ToAt ?? r.FromAt) >= from2.ToDateTime(TimeOnly.MinValue).AddHours(-7)).ToListAsync();
+            // Cùng quy tắc với bảng công (VpCalc.Month): chỉ phiếu nghỉ, công tác, làm việc online mới che ngày; "Làm việc", gia hạn, xăng xe... không phải nghỉ
+            string? ReqOn(DateOnly d) => reqs.Where(r => (VpCalc.LeaveTypes.Contains(r.Type) || r.Type is "Công tác" or "Làm việc online") && (VnTime.Covers(r, d, true, vs) || VnTime.Covers(r, d, false, vs)))
+                .OrderBy(r => VpCalc.LeaveTypes.Contains(r.Type) ? 0 : 1).FirstOrDefault()?.Type;
             string St(DateOnly d)
             {
                 if (atts.TryGetValue(d, out var a)) return a.LateMinutes > 0 ? "late" : "ok";
                 if (VnTime.WorkValue(d, vs) <= 0) return "off";
                 if (emp.StartDate is { } sd && d < sd) return "off";
-                if (ReqOn(d) is { } rt) return rt == "Làm việc online" || rt == "Công tác" ? "ok" : "leave";
+                if (ReqOn(d) is { } rt) return VpCalc.LeaveTypes.Contains(rt) ? "leave" : d > today ? "future" : "ok";
                 return d > today ? "future" : d == today ? "today" : "miss";
             }
             for (var d = mFrom; d < mTo; d = d.AddDays(1)) cal.Add(new { d, s = St(d) });

@@ -82,7 +82,7 @@ const py = (code, file) => { const r = spawnSync('python3', ['-c', code, file], 
   ok(x.status() === 400, 'Không có lượt ra: ' + x.status());
 
   // việc giao cho Trần Thị B để chọn khi nhận nhiệm vụ
-  const tk = await r.post(BASE + '/api/vp/viec', { headers: H, data: { name: 'Lập dự toán hạng mục cấp nước', assigneeUserId: ttb.userId, due: addDays(D0, 3) } });
+  const tk = await r.post(BASE + '/api/vp/viec', { headers: H, data: { name: 'Lập dự toán hạng mục cấp nước', assigneeUserId: ttb.userId, due: [addDays(D0, 3), addDays(D0, 2), addDays(D0, 1), D0].find(x => x.slice(0, 7) === D0.slice(0, 7)) /* hạn sang tháng sau là việc dài, KPI tháng này không tính 0 */ } });
   ok(tk.ok(), 'Giao việc lỗi ' + tk.status() + ' ' + (await tk.text()).slice(0, 200));
   const myT = await J(qb.get(BASE + '/api/vp/my-tasks', { headers: H }));
   ok(myT.some(z => z.name === 'Lập dự toán hạng mục cấp nước'), 'my-tasks thiếu việc: ' + JSON.stringify(myT).slice(0, 200));

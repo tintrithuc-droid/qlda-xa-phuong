@@ -247,8 +247,10 @@ async function login(p, u, pw = PW) {
   await p.evaluate(() => { S.tab.kl = 'hd'; }); await go(p, 'khoi-luong'); const kcid = await p.evaluate(() => pickContract('klc'));
   await p.click('[data-act=att-boq]'); await p.waitForTimeout(200); await putFiles('att', [pdf]); await submit();
   await p.click('[data-act=vb-new]'); await p.waitForTimeout(200); await p.fill('#f_name', 'Đợt thử'); await p.fill('.vb-grid tbody tr:first-child [data-k=d]', '1'); await putFiles('att', [pdf]); await submit();
+  const vbAtt = () => p.evaluate(c => { const b = Store.data.vbatches.find(x => x.contractId === c && x.name === 'Đợt thử'); return b ? Store.data.attachments.filter(a => a.collection === 'vbatches' && a.recordId === b.id && a.kind === 'Biên bản nghiệm thu').length : 0; }, kcid);
+  for (let i = 0; i < 16 && (await vbAtt() !== 1 || await attOf('contracts', kcid, 'Bảng khối lượng hợp đồng') !== 1); i++) { await p.evaluate(() => Store.load().catch(() => {})); await p.waitForTimeout(500); } // chờ như A7/A8
+  if (await vbAtt() !== 1) errs.push('A11: biên bản nghiệm thu đợt chưa gắn');
   if (await attOf('contracts', kcid, 'Bảng khối lượng hợp đồng') !== 1) errs.push('A10: bảng khối lượng gốc chưa gắn');
-  if ((await p.evaluate(c => { const b = Store.data.vbatches.find(x => x.contractId === c && x.name === 'Đợt thử'); return b ? Store.data.attachments.filter(a => a.collection === 'vbatches' && a.recordId === b.id && a.kind === 'Biên bản nghiệm thu').length : 0; }, kcid)) !== 1) errs.push('A11: biên bản nghiệm thu đợt chưa gắn');
   // A12, A13: kế hoạch thanh toán, hồ sơ thanh toán nhiều tệp, chứng từ Kho bạc khi xác nhận đã chi
   await go(p, 'thanh-toan'); await p.click('[data-g=tt][data-id=kh]'); await p.waitForTimeout(200);
   const pp = await p.evaluate(() => Store.data.payplans[0].id);

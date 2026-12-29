@@ -216,16 +216,68 @@ VIEWS['trang-chu']=()=>{
   };
 }
 
-/* ===== Nhận nhiệm vụ: chưa nhận thì chỉ một bộ nút (khung một chạm), lịch sử thành lịch tháng chấm màu ===== */
+/* ===== Nhận nhiệm vụ (anh Trí 28/12/2026: "dài dòng không cần thiết"): trang chỉ còn hai phần, hôm nay đã nhận chưa và tháng này ra sao.
+   Lời chúc, đồng hồ, KPI, nhắc việc, đề xuất gần đây, bật nhắc: đã có ở Hôm nay, Đề xuất, Nhắc nhở nên không lặp lại.
+   Đơn vị dùng Điểm danh vào/ra giữ trang cũ, thêm lịch tháng. ===== */
+const VP_HIST='<div class="card" style="margin-top:12px"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Lịch sử ';
+function vpTodayCard(){
+  const st=VP.st, me=st.me, a=st.attendance, d=st.day||{}, w=vpW().toLowerCase();
+  const line=(cls,ic,txt)=>`<div class="card vp-now ${cls}" role="status">${dbIc(ic,22)}<div class="vp-now-t">${txt}</div></div>`;
+  if(!me) return line('','pen',`Tài khoản chưa gắn với hồ sơ nhân sự nên chưa ${esc(w)} được. Liên hệ người quản lý nhân sự.`);
+  if(!me.attendance) return line('','check',`Hồ sơ của bạn không cần ${esc(w)}.`);
+  const half=d.kind==='half'? ' '+pill('Làm nửa ngày','info') : '';
+  if(a&&a.inAt){
+    const tasks=a.taskNames? `<ul>${a.taskNames.split('\n').map(n=>`<li>${esc(n)}</li>`).join('')}</ul>` : '';
+    return `<div class="card vp-now ok vp-done" role="status">${dbIc('check',22)}<div class="vp-now-t"><b>Đã ${esc(w)} lúc ${vpHM(a.inAt)}</b> ${vpPlacePill(a.inPlace)}${a.lateMinutes>0?' '+pill('Muộn '+vpMins(a.lateMinutes),'bad'):''}${half}${a.note?`<div class="small">${esc(a.note)}</div>`:''}${tasks}</div></div>
+    ${st.settings.dailyTasks===false?'':`<div class="card vp-res"><label for="vp_result">Kết quả hôm nay</label><textarea id="vp_result" rows="2" maxlength="1000" placeholder="Không bắt buộc">${esc(S.f.vpres!=null?S.f.vpres:(a.result||''))}</textarea>
+      <div class="toolbar"><button class="btn sm" data-act="vp-result">${a.result?'Cập nhật':'Lưu'}</button>${a.resultAt?`<span class="small muted">Đã lưu lúc ${vpHM(a.resultAt)}</span>`:''}</div></div>`}`;
+  }
+  if(d.canCheck===false) return line('off','party',`<b>${esc(d.greeting||'Hôm nay là ngày nghỉ')}</b>`);
+  if(!S.f.vpopen) return vpQuickIn();
+  /* bấm "Khác…": một khung duy nhất để ghi nội dung; đổi nơi làm trong khung thì khung vẫn mở (vpopen tách khỏi vpmode) */
+  const md=S.f.vpmode||'khac';
+  return `<div class="card"><div class="vp-mode" role="radiogroup" aria-label="Hôm nay làm việc ở đâu">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác'],['khac','Khác']].map(([k,l])=>{ const g=vpGate(k); return g? `<label class="place-lock" title="${esc(g.msg||'')}"><input type="radio" name="vp_mode" value="${k}" disabled> ${l}<span class="place-why">Cần đề xuất đã duyệt</span></label>` : `<label><input type="radio" name="vp_mode" value="${k}" ${md===k?'checked':''}> ${l}</label>`; }).join('')}</div>
+    <div class="fld" id="vp_note_box" style="margin:8px 0;${md==='khac'?'':'display:none'}"><label for="vp_note">Nội dung công việc hôm nay</label><textarea id="vp_note" rows="2" maxlength="500" style="width:100%" placeholder="Ví dụ: họp với khách hàng tại trụ sở khách hàng">${esc(S.f.vpnote||'')}</textarea></div>
+    ${st.settings.dailyTasks===false?'':vpTaskPick()}
+    <div class="vp-btns"><button class="btn primary vp-big" data-act="vp-check" data-id="in">${esc(vpW())}</button></div></div>`;
+}
+function vpMonthCard(){
+  const st=VP.st, me=st.me, W=vpW(), w=W.toLowerCase(), m=vpMonth(), cur=m===TODAY.slice(0,7);
+  const mine=vpFetch(VP.att, 'me|'+m, `/api/vp/attendance?month=${m}&employeeId=${encodeURIComponent(me.id)}`);
+  const rows=Array.isArray(mine)? mine.slice().sort((x,y)=>String(y.date).localeCompare(String(x.date))) : [];
+  const late=rows.filter(x=>x.lateMinutes>0), d=dbData(), cal=cur&&d&&!d.error&&d.cal? d.cal : [], miss=cal.filter(c=>c.s==='miss').length, L=st.leave;
+  const n=(v,l,c)=>`<span class="${c||''}"><b>${v}</b> ${l}</span>`;
+  const sum=mine===null? '' : `<div class="vp-sum">${n(rows.length,'ngày đã nhận')}${late.length?n(late.length,'lần muộn ('+vpMins(late.reduce((s,x)=>s+x.lateMinutes,0))+')','late'):''}${miss?n(miss,'ngày không nhận','miss'):''}${L.from?`<span>có phép từ ${fmtDate(L.from)}</span>`:n(fmtN(L.left,1),'ngày phép còn lại')}</div>`;
+  const has=k=>cal.some(c=>c.s===k), leg=[['ok','Đúng giờ'],['late','Muộn'],['miss','Không nhận'],['leave','Nghỉ có phiếu']].filter(x=>has(x[0]));
+  return `<div class="card db-card db-vpcal"><div class="vp-mh">${sum||'<span></span>'}${monthSel('vpm', m)}</div>
+    ${cal.length?dbCal(cal)+`<div class="db-leg">${leg.map(([k,l])=>`<span class="${k}">${l}</span>`).join('')}</div>`:''}
+    <details class="vp-hist" ${S.f.vphist||!cur?'open':''}><summary>Lịch sử ${esc(w)}</summary>${mine===null? '<div class="empty">Đang tải…</div>' : mine.error? `<div class="alert bad">${esc(mine.error)}</div>` : table([
+      {h:'Ngày', f:x=>`${['CN','T2','T3','T4','T5','T6','T7'][new Date(x.date).getDay()]} ${fmtDate(x.date)}`},
+      {h:'Giờ nhận', f:x=>vpHM(x.inAt)+(x.lateMinutes>0?` <span class="small" style="color:var(--red)">+${x.lateMinutes}′</span>`:'')},
+      {h:'Nơi làm việc', f:x=>vpPlacePill(x.inPlace)+(x.site?`<div class="small muted">${esc(x.site)}</div>`:'')},
+      {h:'Ghi chú', f:x=>esc(x.note||'')}], rows, {empty:'Chưa có '+esc(w)+' trong tháng.', pk:'vpme'})}</details></div>`;
+}
+/* giữ trạng thái mở/đóng lịch sử khi trang vẽ lại (sự kiện toggle không nổi bọt nên nghe ở pha bắt) */
+document.addEventListener('toggle', e=>{ if(e.target.classList&&e.target.classList.contains('vp-hist')&&vpMonth()===TODAY.slice(0,7)) S.f.vphist=e.target.open; }, true);
+function vpSimplePage(){
+  const st=VP.st, me=st.me; vpInbox(); const ib=VP.ib;
+  const reqs=vpFetch(VP.reqs, 'mine', '/api/vp/requests?scope=mine'), wait=(Array.isArray(reqs)?reqs:[]).filter(r=>r.status==='Chờ duyệt').length;
+  const fb=st.payConfirm&&st.payConfirm.feedbackStatus==='Chờ xử lý';
+  return `<div class="head"><div class="grow"><h1>${esc(vpW())}</h1></div><div class="toolbar">${wait?`<a class="btn ghost" href="#de-xuat">${wait} đề xuất chờ duyệt</a>`:''}<button class="btn" data-act="vp-req-new">+ Tạo đề xuất</button></div></div>
+  ${vpTodayCard()}${vpQuickPay()}${fb?`<div class="alert info">Kiến nghị lương tháng ${esc(st.payConfirm.month.slice(5))} đang chờ trả lời.</div>`:''}
+  ${ib&&ib.important.length?`<div class="alert bad"><b>Thông báo chưa xem:</b> ${ib.important.map(n=>`<a href="#" data-act="nt-open" data-id="${esc(n.id)}">${esc(n.title)}</a>`).join(' · ')}</div>`:''}
+  ${ib?vpMonthlyCard(ib.monthly):''}${me&&me.attendance?vpMonthCard():''}`;
+}
 { const _vp=VIEWS['van-phong'];
   VIEWS['van-phong']=()=>{
-    let html=_vp(); if(!VP.st) return html;
+    if(VP.st && vpSimple()) return `<div class="vp-page">${vpSimplePage()}</div>`;
+    const html=_vp(); if(!VP.st) return html;
     const d=dbData();
     if(d&&!d.error&&d.cal&&d.cal.length && vpMonth()===TODAY.slice(0,7)){
       const cal=`<div class="card db-card db-vpcal"><div class="hm-ch"><h2>Tháng ${TODAY.slice(5,7)}: ${d.streak} ngày đúng giờ liên tiếp</h2><span class="db-leg"><span class="ok">Đúng giờ</span><span class="late">Muộn</span><span class="miss">Không nhận</span><span class="leave">Nghỉ có phiếu</span></span></div>${dbCal(d.cal)}</div>`;
-      const i=html.indexOf('<div class="card" style="margin-top:12px"><div class="toolbar" style="justify-content:space-between"><h2 style="margin:0">Lịch sử '); html= i>=0? html.slice(0,i)+cal+html.slice(i) : html+cal;
+      const i=html.indexOf(VP_HIST); return i>=0? html.slice(0,i)+cal+html.slice(i) : html+cal;
     }
-    return `<div class="${vpNeedIn()&&S.f.vpmode!=='khac'?'db-need':''}">${html}</div>`;
+    return html;
   };
 }
 

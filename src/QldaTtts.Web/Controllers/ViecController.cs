@@ -746,14 +746,16 @@ public class ViecController : ApiControllerBase
         {
             var from2 = today.AddDays(-62);
             var atts = (await Db.Attendances.AsNoTracking().Where(a => a.EmployeeId == emp.Id && a.Date >= from2 && a.Date <= mTo && a.InAt != null).ToListAsync()).GroupBy(a => a.Date).ToDictionary(g => g.Key, g => g.First());
-            var reqs = await Db.Requests.AsNoTracking().Where(r => r.EmployeeId == emp.Id && r.Status == "Đã duyệt" && r.FromAt != null && r.ToAt != null && r.ToAt >= from2.ToDateTime(TimeOnly.MinValue).AddHours(-7)).ToListAsync();
-            string? ReqOn(DateOnly d) { var a = d.ToDateTime(new TimeOnly(12, 0)).AddHours(-7); return reqs.FirstOrDefault(r => r.FromAt!.Value <= a.AddHours(5) && r.ToAt!.Value >= a.AddHours(-4))?.Type; }
+            var reqs = await Db.Requests.AsNoTracking().Where(r => r.EmployeeId == emp.Id && r.Status == "Đã duyệt" && r.FromAt != null && (r.ToAt ?? r.FromAt) >= from2.ToDateTime(TimeOnly.MinValue).AddHours(-7)).ToListAsync();
+            // Cùng quy tắc với bảng công (VpCalc.Month): chỉ phiếu nghỉ, công tác, làm việc online mới che ngày; "Làm việc", gia hạn, xăng xe... không phải nghỉ
+            string? ReqOn(DateOnly d) => reqs.Where(r => (VpCalc.LeaveTypes.Contains(r.Type) || r.Type is "Công tác" or "Làm việc online") && (VnTime.Covers(r, d, true, vs) || VnTime.Covers(r, d, false, vs)))
+                .OrderBy(r => VpCalc.LeaveTypes.Contains(r.Type) ? 0 : 1).FirstOrDefault()?.Type;
             string St(DateOnly d)
             {
                 if (atts.TryGetValue(d, out var a)) return a.LateMinutes > 0 ? "late" : "ok";
                 if (VnTime.WorkValue(d, vs) <= 0) return "off";
                 if (emp.StartDate is { } sd && d < sd) return "off";
-                if (ReqOn(d) is { } rt) return rt == "Làm việc online" || rt == "Công tác" ? "ok" : "leave";
+                if (ReqOn(d) is { } rt) return VpCalc.LeaveTypes.Contains(rt) ? "leave" : d > today ? "future" : "ok";
                 return d > today ? "future" : d == today ? "today" : "miss";
             }
             for (var d = mFrom; d < mTo; d = d.AddDays(1)) cal.Add(new { d, s = St(d) });

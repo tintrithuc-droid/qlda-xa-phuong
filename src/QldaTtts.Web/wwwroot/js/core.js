@@ -184,13 +184,16 @@ function ssSet(k,v){ try{ v==null? sessionStorage.removeItem(k) : sessionStorage
 /* --- lưu trữ: máy chủ ứng dụng ASP.NET Core + CSDL (PostgreSQL / SQL Server / SQLite), giao tiếp qua API --- */
 class ApiError extends Error{ constructor(status,message,data){ super(message); this.status=status; this.data=data||null; } }
 async function api(method, url, body, opts={}){
-  const init={method, headers:{'X-QLDA':'1'}, credentials:'same-origin'};
+  const init={method, headers:{'X-QLDA':'1'}, credentials:'same-origin'}, t0=Date.now();
+  const wr=method!=='GET' && !/^\/api\/(auth\/|push\/|data\/logs)/.test(url), clr=wr && $('#ov').hidden; /* Bản 1.10.52: lưu từ trang xong thì các ô đã sửa không còn là nhập dở */
   if(body instanceof FormData) init.body=body;
   else if(body!==undefined){ init.headers['Content-Type']='application/json'; init.body=JSON.stringify(body); }
   let r; try{ r=await fetch(url, init); }catch(e){ throw new ApiError(0,'Không kết nối được máy chủ. Kiểm tra mạng và thử lại.'); }
   if(r.status===401 && !opts.auth){ Store.signedOut(); throw new ApiError(401,'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'); }
   const data=(r.headers.get('content-type')||'').includes('json') ? await r.json().catch(()=>null) : null;
   if(!r.ok) throw new ApiError(r.status, (data&&data.message)||('Lỗi máy chủ ('+r.status+').'), data);
+  if(clr) uiSaved(t0);
+  if(wr){ if(typeof vpTick==='function') vpTick(true); setTimeout(onData,30); } /* ghi xong là vẽ lại ngay: trước đây nhiều biểu mẫu lưu rồi mà danh sách đứng yên tới lần tự đồng bộ kế tiếp (30 giây) */
   return data;
 }
 const Store = {
@@ -216,7 +219,7 @@ const Store = {
     this.meta={ownerId:d.ownerId||'', wfCheck:Array.isArray(d.wfCheck)?d.wfCheck:[], wf:d.wf||null, orgId:d.orgId||''};
     const me=S.user && this.data.users.find(u=>u.id===S.user.id); if(me) S.user={...S.user,...me};
     if(S.user) UI.load(S.user);
-    onData();
+    onData(); if(typeof vpTick==='function') vpTick();
     if(S.user && !S.user.mustChangePassword && !S._gw && typeof guideWelcome==='function'){ S._gw=1; setTimeout(guideWelcome, 800); }
   },
   clear(){ COLS.forEach(c=>{ this.data[c]=[]; }); if(typeof vpReset==='function') vpReset(); },
@@ -692,12 +695,14 @@ function fieldHTML(f, v, rec={}){
   return `<div class="${cls}"><label for="${id}">${esc(f.label)}${req}</label>${input}</div>`;
 }
 function openModal(html, narrow){
-  const ov=$('#ov'); ov.innerHTML=html; ov.hidden=false;
+  const ov=$('#ov'), cf=ov._cancel; ov._cancel=null; if(cf) cf(); ov.innerHTML=html; ov.hidden=false;
   fitTables(ov); comboWire(ov);
   const first=ov.querySelector('input:not([type=checkbox]):not([type=file]):not(.combo-in),select:not(.combo-src),textarea'); /* Bản 1.8.9: không tự chọn ô gõ để tìm (tránh bôi đen cả dòng khi mở biểu mẫu) */ if(first) setTimeout(()=>first.focus(),30);
   return ov;
 }
-function closeModal(){ const ov=$('#ov'); ov.hidden=true; ov.innerHTML=''; if(S.dirty){ S.dirty=false; render(); } }
+function closeModal(){ const ov=$('#ov'), cf=ov._cancel; ov._cancel=null; ov.hidden=true; ov.innerHTML=''; if(S.dirty){ S.dirty=false; renderKeep(); } if(cf) cf(); }
+/* Bản 1.10.52: biểu mẫu đã nhập dở thì bấm ra ngoài hoặc Esc không đóng (trước đây mất hết phần đã nhập) */
+function formDirty(){ const f=$('#ov #mform'); if(!f || !f._ed) return false; const er=$('#mform_err'); if(er && !er.textContent) er.textContent='Đang nhập dở: bấm Lưu, hoặc Hủy để bỏ.'; return true; }
 function openForm({title, fields, value={}, onSave, narrow, wide, submit='Lưu', wf}){
   /* Bản 1.8: biểu mẫu hồ sơ có quy trình duyệt: Lưu nháp / Lưu và chuyển duyệt */
   const wfSend = wf && WF[wf] && wfOn(wf, value.id? WF[wf].pid(value) : S.pid||null) && (!value.id || wfStatus(wf,value)===WF[wf].draft) && (can(WF[wf].mod,'edit')||can(WF[wf].mod,'approve'));
@@ -707,7 +712,7 @@ function openForm({title, fields, value={}, onSave, narrow, wide, submit='Lưu',
   const ov=openModal(`<form class="mform ${narrow?'narrow':''} ${wide?'wide':''}" id="mform" novalidate><header><h3>${esc(title)}</h3><button type="button" class="icon-btn" data-close aria-label="Đóng">×</button></header><div class="fgrid">${fields.map(f=>fieldHTML(f, value[f.key], value)).join('')}${hcol?`<div class="fld full">${recHistBox(hcol, value.id)}</div>`:''}</div><footer><span class="small muted" id="mform_err" style="flex:1;color:var(--red)"></span><button type="button" class="btn ghost" data-close>Hủy</button><button class="btn ${wfSend?'':'primary'}" type="submit">${esc(submit)}</button>${wfSend?'<button class="btn primary" type="submit" data-send="1">Lưu và chuyển duyệt</button>':''}</footer></form>`);
   if(hcol) recHistWire(ov);
   ov.querySelectorAll('[data-money]').forEach(inp=>inp.addEventListener('input',()=>{ const h=$('#'+inp.id+'_h'); if(h) h.textContent=inp.value?fmtVND(inp.value)+' đồng':''; }));
-  const form=$('#mform');
+  const form=$('#mform'); form.addEventListener('input',()=>{ form._ed=1; });
   fields.filter(f=>f.type==='attach').forEach(f=>attachWire($('#f_'+f.key)));
   fields.filter(f=>f.type==='org').forEach(f=>{ const box=$('#f_'+f.key); if(!box) return; const nb=$('.orgnew',box), row=$('.orgpick-row',box);
     const mode=on=>{ nb.hidden=!on; row.hidden=on; if(on) setTimeout(()=>$('#f_'+f.key+'_n').focus(),20); };
@@ -753,7 +758,8 @@ function openForm({title, fields, value={}, onSave, narrow, wide, submit='Lưu',
 function confirmBox(msg, okText='Xóa'){
   return new Promise(res=>{
     openModal(`<div class="mform narrow"><header><h3>Xác nhận</h3></header><div style="padding:16px">${msg}</div><footer><button class="btn ghost" id="cf_no">Hủy</button><button class="btn primary" id="cf_ok" style="background:var(--red);border-color:var(--red);color:#fff">${esc(okText)}</button></footer></div>`);
-    $('#cf_no').onclick=()=>{closeModal();res(false)}; $('#cf_ok').onclick=()=>{closeModal();res(true)};
+    const ov=$('#ov'); ov._cancel=()=>res(false); /* đóng bằng Esc hoặc bấm ra ngoài cũng là Hủy */
+    $('#cf_no').onclick=()=>closeModal(); $('#cf_ok').onclick=()=>{ ov._cancel=null; closeModal(); res(true); };
   });
 }
 

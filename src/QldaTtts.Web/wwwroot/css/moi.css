@@ -127,6 +127,7 @@ td.mavc > b{display:block}
 /* ===== Khung nhận nhiệm vụ, xác nhận lương: dải gọn ===== */
 :root[data-style="tech"] .card.vp-quick{border:1px solid var(--accent-line)!important; background:var(--accent-soft); margin:0 0 var(--gap)!important; padding:14px 18px}
 :root[data-style="tech"] .content > .vp-quick{margin:0!important}
+:root[data-style="tech"] .vp-page > .card.vp-quick{margin:12px 0 0!important}
 :root[data-style="tech"] #vp_quickpay{border-color:color-mix(in srgb, var(--amber) 32%, var(--panel))!important; background:var(--amber-soft)}
 :root[data-style="tech"] .vp-quick .vp-big{min-height:44px; font-size:14.5px}
 @media (min-width:1000px){

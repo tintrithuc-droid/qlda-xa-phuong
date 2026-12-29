@@ -124,7 +124,7 @@ async function makeDoc(b, file, title, lines) {
     pg.on('pageerror', e => pageErr.push(e.message));
     pg.on('response', res => { if (res.url().includes('/api/') && res.status() >= 400) apiErr.push(res.status() + ' ' + res.url().replace(BASE, '')); });
     await pg.goto(BASE + '/#van-phong'); await pg.waitForSelector('#app', { timeout: 30000 }); await pg.waitForTimeout(1500);
-// bản 1.10.52: menu 3 mục thì đi qua Trang chủ, Quy trình, Ứng dụng và mọi mục trong Ứng dụng
+// bản 1.10.53: menu 3 mục thì đi qua Trang chủ, Quy trình, Ứng dụng và mọi mục trong Ứng dụng
     const links = await pg.evaluate(() => typeof khOn === 'function' && khOn()) ? await pg.evaluate(() => [['trang-chu', 'Trang chủ'], ['quy-trinh', 'Quy trình'], ['ung-dung', 'Ứng dụng'], ...khAll().filter(x => x !== 'giao-dien').map(x => [x, khLabel(x)])].map(([href, text]) => ({ href, text, act: href === 'ho-so' ? 'hs-me' : '' })))
       : await pg.$$eval('#nav a[href^="#"]', as => as.map(a => ({ href: a.getAttribute('href').slice(1), text: a.textContent.trim(), act: a.dataset.act || '' })).filter(a => a.href && !a.act || a.act === 'hs-me'));
     rr.menu = links.map(l => l.text);
@@ -145,9 +145,9 @@ async function makeDoc(b, file, title, lines) {
   // ---- Bản 1.10.16: nhận nhiệm vụ (nhân viên chưa bấm), hôm nay ai ở đâu, tổng hợp tháng, KPI công khai
   const snap0 = (pg, n) => pg.screenshot({ path: path.join(OUT, n + '.png'), fullPage: true });
   { const kt = roles['ke-toan']; const pg = await kt.newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
-    try { await pg.goto(BASE + '/#van-phong'); await pg.waitForSelector('[data-act="vp-quick"][data-id=online]', { timeout: 20000 }); await pg.waitForTimeout(1200); await snap0(pg, 'nnv-01-ke-toan-truoc-khi-nhan');
-      await pg.click('[data-act="vp-quick"][data-id=online]'); await pg.waitForSelector('.vp-done', { timeout: 10000 }); await pg.waitForTimeout(600); await snap0(pg, 'nnv-02-ke-toan-da-nhan');
-    } catch (e) { errs.push('Lỗi luồng: ' + e.message); } report.flows.push({ name: 'Kế toán: nhận nhiệm vụ làm việc online', errs }); await pg.close(); }
+    try { await pg.goto(BASE + '/#van-phong'); await pg.waitForSelector('[data-act="vp-quick"]', { timeout: 20000 }); await pg.waitForTimeout(1200); await snap0(pg, 'nnv-01-ke-toan-truoc-khi-nhan');
+      await pg.click('[data-act="vp-quick"][data-id="office"]'); await pg.waitForSelector('.vp-done', { timeout: 10000 }); await pg.waitForTimeout(600); await snap0(pg, 'nnv-02-ke-toan-da-nhan');
+    } catch (e) { errs.push('Lỗi luồng: ' + e.message); } report.flows.push({ name: 'Kế toán: nhận nhiệm vụ một chạm', errs }); await pg.close(); }
   for (const [role, n] of [['giam-doc', 'nnv-03-gd-hom-nay'], ['truong-phong', 'nnv-04-tp-hom-nay']]) {
     const pg = await roles[role].newPage(); const errs = []; pg.on('pageerror', e => errs.push(e.message));
     try { await pg.goto(BASE + '/#diem-danh'); await pg.waitForSelector('.tabs', { timeout: 20000 }); await pg.waitForTimeout(1500); await snap0(pg, n);
@@ -185,6 +185,19 @@ async function makeDoc(b, file, title, lines) {
     await pg.click('.hs-tabs button[data-id="bang-cap"]'); await pg.waitForTimeout(600); await snap(pg, 'hs-11-nv-bang-cap');
     if (await pg.locator('button[data-act="hs-rec"][data-id="bang-cap|"]').count() !== 1) throw new Error('Nhân viên không thấy nút thêm bằng cấp');
   });
+  // ---- Bản 1.10.52: các chỗ anh Trí báo "thao tác vài cái là lỗi"
+  await flow(ctx, 'Quản trị: Bảng công › Thiết lập chọn năm 2027, thêm ngày nghỉ', async pg => {
+    await pg.goto(BASE + '/#diem-danh'); await pg.click('[data-act="tab"][data-g="dd"][data-id="thiet-lap"]'); await pg.waitForSelector('#vs_dayYear'); await pg.selectOption('#vs_dayYear', '2027'); await pg.waitForTimeout(900);
+    await pg.fill('#vd_date', '2027-02-10'); await pg.selectOption('#vd_text', 'Nghỉ thư giãn'); await pg.evaluate(() => Store.load()); await pg.click('[data-act="vp-day-add"]'); await pg.waitForTimeout(1500); await snap0(pg, 'tt-01-thiet-lap-2027');
+    if (!(await pg.textContent('#content')).includes('10/02/2027')) throw new Error('Không thấy ngày vừa thêm'); });
+  await flow(ctx, 'Quản trị: Nhân sự, Mọi trạng thái', async pg => { await pg.goto(BASE + '/#nhan-su'); await pg.waitForSelector('[data-f="nss"]'); await pg.selectOption('[data-f="nss"]', ''); await pg.waitForTimeout(900); await snap(pg, 'tt-02-nhan-su-moi-trang-thai'); if (await pg.$eval('[data-f="nss"]', x => x.value) !== '') throw new Error('Ô trạng thái quay về cũ'); });
+  await flow(roles['giam-doc'], 'Giám đốc: thêm việc, danh sách có ngay; bấm ra ngoài không mất biểu mẫu', async pg => {
+    await pg.goto(BASE + '/#cong-viec'); await pg.waitForSelector('[data-act="cv-add"]'); await pg.waitForTimeout(1200); await pg.click('[data-act="cv-add"]'); await pg.fill('#f_name', 'Việc chạy thử 1.10.52'); await pg.fill('#f_due', new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10));
+    if (await pg.$('#f_deliverable')) await pg.fill('#f_deliverable', 'Báo cáo'); if (await pg.$('#f_criteria')) await pg.fill('#f_criteria', 'Đủ số liệu');
+    await pg.mouse.click(5, 500); await pg.waitForTimeout(300); await snap(pg, 'tt-03-bieu-mau-con-nguyen'); await pg.click('#mform button[type=submit]'); await pg.waitForTimeout(1200); await pg.click('[data-act="cv-tab"][data-id="my"]'); await pg.waitForTimeout(800); await snap(pg, 'tt-04-viec-hien-ngay');
+    if (!(await pg.textContent('#content')).includes('Việc chạy thử 1.10.52')) throw new Error('Danh sách chưa có việc vừa thêm'); });
+  await flow(ctx, 'Quản trị: bản in KPI', async pg => { await pg.goto(BASE + '/#kpi'); await pg.waitForSelector('[data-act="kpi-pdf"]', { state: 'attached' }); await pg.waitForTimeout(1200); await pg.evaluate(() => ACT['kpi-pdf']()); await pg.waitForTimeout(800); const h = await pg.evaluate(() => document.querySelector('iframe[title="In KPI"]').contentDocument.documentElement.outerHTML); const q = await ctx.newPage(); await q.setContent(h); await q.screenshot({ path: path.join(OUT, 'tt-05-ban-in-kpi.png') }); await q.close(); });
+
   // quyền: nhân viên khác không xem được hồ sơ, tệp của người khác
   const other = roles['ke-toan'].request; const ttb = E('Trần Thị B');
   const hsx = await other.get(BASE + '/api/vp/ho-so/' + ttb.id, { headers: H }); report.flows.push({ name: 'Kế toán xem hồ sơ Trần Thị B (theo quyền nhóm)', errs: [], status: hsx.status() });

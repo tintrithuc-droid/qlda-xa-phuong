@@ -1,4 +1,4 @@
-/* Bản 1.10.52 (anh Trí 28/12/2026: "rời rạc ... nhìn thì nhiều chữ quá ... có một Trang chủ"; 29/12/2026: "Tham khảo https://base.vn/", chọn "Làm đủ như mẫu 2"):
+/* Bản 1.10.53 (anh Trí 28/12/2026: "rời rạc ... nhìn thì nhiều chữ quá ... có một Trang chủ"; 29/12/2026: "Tham khảo https://base.vn/", chọn "Làm đủ như mẫu 2"):
    - Menu còn 3 mục: Trang chủ (ứng dụng đã ghim, Chờ tôi / Quá hạn / Đang theo dõi), Quy trình (bảng cột theo bước, ai giữ), Ứng dụng (đủ mọi mục cũ, bấm sao để ghim).
    - Trang chi tiết một việc: làm ngay, chuyển tiếp xin ý kiến, trả lại, đường đi. Máy chủ tính ở Services/DongViec.cs; hồ sơ trình duyệt dự án dựng tại đây.
    - Ghi chú tĩnh gom sau nút "?" ở thanh quay về. Bật theo đơn vị (BR.home = khoi), chỉ phong cách Công nghệ. */

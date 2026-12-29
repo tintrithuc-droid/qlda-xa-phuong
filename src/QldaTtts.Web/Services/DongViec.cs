@@ -38,7 +38,7 @@ public static class DongViec
         public string Name(string? uid) => uid is null ? "" : N.Names.GetValueOrDefault(uid) ?? "";
     }
 
-    /// <summary>Bản 1.10.52: xin ý kiến người khác về một việc đang giữ (nút Chuyển tiếp). B: bước lúc hỏi; việc sang bước khác thì câu hỏi hết hiệu lực. Lưu ở Settings "dong-yk:{mã việc}".</summary>
+    /// <summary>Bản 1.10.53: xin ý kiến người khác về một việc đang giữ (nút Chuyển tiếp). B: bước lúc hỏi; việc sang bước khác thì câu hỏi hết hiệu lực. Lưu ở Settings "dong-yk:{mã việc}".</summary>
     public record Yk(string Id, string By, string To, string Q, DateTime At, string B, string? A = null, DateTime? AAt = null);
     public const string YkKey = "dong-yk:";
     public static List<Yk> YkRead(string? v) { try { return string.IsNullOrEmpty(v) ? new() : System.Text.Json.JsonSerializer.Deserialize<List<Yk>>(v) ?? new(); } catch (System.Text.Json.JsonException) { return new(); } }

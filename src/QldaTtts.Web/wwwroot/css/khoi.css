@@ -1,4 +1,4 @@
-/* Bản 1.10.52: Trang chủ, Quy trình, Ứng dụng, chi tiết việc (mẫu 2). Màu lấy từ token của moi.css (sáng, tối đều có). */
+/* Bản 1.10.53: Trang chủ, Quy trình, Ứng dụng, chi tiết việc (mẫu 2). Màu lấy từ token của moi.css (sáng, tối đều có). */
 .khoi{display:flex; flex-direction:column; gap:18px}
 .khoi>*{width:100%; max-width:none; margin-inline:0; box-sizing:border-box}
 .khoi .t1{--t:var(--tone1)} .khoi .t2{--t:var(--tone2)} .khoi .t3{--t:var(--tone3)} .khoi .t4{--t:var(--tone4)} .khoi .t5{--t:var(--tone5)}

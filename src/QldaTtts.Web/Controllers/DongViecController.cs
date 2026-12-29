@@ -6,7 +6,7 @@ using QldaTtts.Web.Services;
 
 namespace QldaTtts.Web.Controllers;
 
-/// <summary>Bản 1.10.51, 1.10.52: dữ liệu cho Trang chủ, bảng Quy trình, trang chi tiết: việc đang ở bước nào, ai giữ, nhắc, xin ý kiến.</summary>
+/// <summary>Bản 1.10.51, 1.10.53: dữ liệu cho Trang chủ, bảng Quy trình, trang chi tiết: việc đang ở bước nào, ai giữ, nhắc, xin ý kiến.</summary>
 [Authorize, Route("api/vp/dong-viec")]
 public class DongViecController : ApiControllerBase
 {
@@ -38,7 +38,7 @@ public class DongViecController : ApiControllerBase
     }
     private async Task<HashSet<string>> Nudged() { var from = DayStart; return (await Db.Reminders.AsNoTracking().Where(r => r.FromUserId == Me && r.CreatedAt >= from).Select(r => r.Text).ToListAsync()).ToHashSet(); }
 
-    /// <summary>Bản 1.10.52 (anh Trí 29/12/2026, tham khảo Base.vn): ba bảng quy trình, mỗi cột một bước, thẻ là việc đang ở bước đó. Chỉ gồm việc người xem có liên quan; Ban giám đốc xem tất cả.</summary>
+    /// <summary>Bản 1.10.53 (anh Trí 29/12/2026, tham khảo Base.vn): ba bảng quy trình, mỗi cột một bước, thẻ là việc đang ở bước đó. Chỉ gồm việc người xem có liên quan; Ban giám đốc xem tất cả.</summary>
     [HttpGet("quy-trinh")]
     public async Task<IActionResult> Boards()
     {

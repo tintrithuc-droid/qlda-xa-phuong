@@ -1,4 +1,4 @@
-// Kiểm thử bản 1.10.52 (mẫu 2): menu 3 mục Trang chủ, Quy trình, Ứng dụng (đủ mục cũ), ghim ứng dụng, Chờ tôi / Quá hạn / Đang theo dõi, bảng cột theo bước,
+// Kiểm thử bản 1.10.53 (mẫu 2): menu 3 mục Trang chủ, Quy trình, Ứng dụng (đủ mục cũ), ghim ứng dụng, Chờ tôi / Quá hạn / Đang theo dõi, bảng cột theo bước,
 // trang chi tiết (duyệt, chuyển tiếp xin ý kiến, trả lại, đường đi), nút quay về ở mọi trang, nhắc người đang giữ, đề xuất chi gắn dự án, ghi chú sau nút "?", đơn vị không bật thì như cũ.
 // node tests/e2e/v110-trang-chu-khoi.js [BASE] [thư mục ảnh] — cần CSDL trống
 const { chromium, devices } = require('playwright');

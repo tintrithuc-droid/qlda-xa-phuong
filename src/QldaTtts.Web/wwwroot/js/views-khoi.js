@@ -1,31 +1,32 @@
-/* Bản 1.10.51 (anh Trí 28/12/2026: "rời rạc ... nhìn thì nhiều chữ quá ... có một Trang chủ thể hiện các khối rồi từ đây nhìn tổng thể, vào mục nào thì vào,
-   có nút trả về, có sự liên thông khi có một vấn đề phát sinh ở một khối"; mẫu đã duyệt cùng ngày):
-   - Trang chủ 6 khối (Dự án, Công việc, Tiền, Duyệt, Con người, Lịch và tin), menu gọn còn 6 khối; mọi mục cũ nằm trong trang của khối, không bỏ mục nào.
-   - Dòng việc: ai đang giữ, đang ở khối nào, xong thì người kế nhận (máy chủ tính ở Services/DongViec.cs; hồ sơ trình duyệt tính tại đây).
+/* Bản 1.10.52 (anh Trí 28/12/2026: "rời rạc ... nhìn thì nhiều chữ quá ... có một Trang chủ"; 29/12/2026: "Tham khảo https://base.vn/", chọn "Làm đủ như mẫu 2"):
+   - Menu còn 3 mục: Trang chủ (ứng dụng đã ghim, Chờ tôi / Quá hạn / Đang theo dõi), Quy trình (bảng cột theo bước, ai giữ), Ứng dụng (đủ mọi mục cũ, bấm sao để ghim).
+   - Trang chi tiết một việc: làm ngay, chuyển tiếp xin ý kiến, trả lại, đường đi. Máy chủ tính ở Services/DongViec.cs; hồ sơ trình duyệt dự án dựng tại đây.
    - Ghi chú tĩnh gom sau nút "?" ở thanh quay về. Bật theo đơn vị (BR.home = khoi), chỉ phong cách Công nghệ. */
 const KH=[
-  {k:'duan', l:'Dự án', s:'Dự án', t:1, p:'<path d="M3 7h18v13H3zM9 7V4h6v3M3 12h18"/>', items:['tong-quan','du-an','cb-goi-thau','goi-thau','tien-do','nhat-ky','khoi-luong','nghiem-thu','quyet-toan','gpmb','mo-hinh','danh-muc-don-vi','canh-bao','hien-truong']},
-  {k:'viec', l:'Công việc', s:'Việc', t:2, p:'<path d="M9 11l3 3 8-8M20 12v8H4V4h10"/>', items:['cong-viec','kpi','nhac-nho']},
-  {k:'tien', l:'Tiền', s:'Tiền', t:3, p:'<path d="M3 6h18v13H3zM3 10h18M15 15h3"/>', items:['quy','luong','von','cb-thanh-toan','tv-thanh-toan','thanh-toan']},
-  {k:'duyet', l:'Duyệt', s:'Duyệt', t:4, p:'<path d="M5 21h14M7 17h10l-1-5H8zM12 12V4"/>', items:['de-xuat','trinh-duyet']},
-  {k:'nguoi', l:'Con người', s:'Người', t:5, p:'<path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6.5 6.5 0 0 1 3.5 6"/>', items:['van-phong','ai-o-dau','diem-danh','nhan-su','ho-so']},
-  {k:'lich', l:'Lịch và tin', s:'Lịch', t:6, p:'<path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/>', items:['lich-hop','thong-bao']}];
-const KH_TOOLS=['bao-cao','huong-dan','giao-dien','quan-tri','doi-chieu','ework-cu'];
-KH.forEach(x=>{ ICON['k-'+x.k]=x.p; EXTRA_ROUTES.push('k-'+x.k); MOI_IC['k-'+x.k]=['k-'+x.k,x.t]; });
-MOI_IC['giao-dien']=['palette',4];
+  {k:'viec', l:'Công việc', t:1, items:['cong-viec','kpi','de-xuat','trinh-duyet','nhac-nho','theo-doi']},
+  {k:'duan', l:'Dự án', t:2, items:['tong-quan','du-an','cb-goi-thau','goi-thau','tien-do','nhat-ky','khoi-luong','nghiem-thu','quyet-toan','gpmb','mo-hinh','danh-muc-don-vi','canh-bao','hien-truong']},
+  {k:'tien', l:'Tiền', t:3, items:['quy','luong','von','cb-thanh-toan','tv-thanh-toan','thanh-toan']},
+  {k:'nguoi', l:'Con người', t:4, items:['van-phong','ai-o-dau','diem-danh','nhan-su','ho-so']},
+  {k:'noibo', l:'Nội bộ', t:5, items:['lich-hop','thong-bao','bao-cao','huong-dan','giao-dien','quan-tri','doi-chieu','ework-cu']}];
+const KH_PIN=['cong-viec','de-xuat','du-an','quy','luong','kpi','diem-danh','lich-hop','van-phong','ai-o-dau','nhac-nho','thong-bao'];
+ICON['kh-qt']='<path d="M3 4h5v16H3zM10 4h5v10h-5zM17 4h4v13h-4z"/>'; ICON['kh-ud']='<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>';
+ICON['kh-sao']='<path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8L3.5 9.7l5.9-.9z"/>'; MOI_IC['theo-doi']=['chart',1]; MOI_IC['giao-dien']=['palette',4];
+const KH_ROOT={'trang-chu':['Trang chủ','home'],'quy-trinh':['Quy trình','kh-qt'],'ung-dung':['Ứng dụng','kh-ud']};
+EXTRA_ROUTES.push('quy-trinh','ung-dung','theo-doi');
 const khOn=()=>typeof homeOn==='function' && homeOn() && moiOn() && BR.home==='khoi';
-const khBy=k=>KH.find(x=>x.k===k);
-/* khối chứa một màn hình; tiện ích thì không thuộc khối nào */
-const khOf=r=>/^k-/.test(r)? khBy(r.slice(2)) : KH.find(x=>x.items.includes(r));
-{ const _can=can; can=function(mod,lvl='view'){ return /^k-/.test(mod)? !!S.user : _can(mod,lvl); }; }
+const khOf=r=>KH.find(x=>x.items.includes(r)), khCtId=r=>{ try{ return decodeURIComponent(String(r).slice(3)); }catch{ return String(r).slice(3); } };
+{ const _can=can; can=function(mod,lvl='view'){ return /^(quy-trinh|ung-dung|theo-doi)$|^ct\//.test(mod)? !!S.user : _can(mod,lvl); };
+  /* địa chỉ #ct/<mã việc>: mỗi việc một trang, quay lại bằng nút trình duyệt được, mở được từ tin nhắc */
+  const _r=render; render=function(){ const h=(location.hash||'').slice(1); if(/^ct\/./.test(h)&&!VIEWS[h]) VIEWS[h]=()=>khDetail(h); return _r(); }; }
 
 /* Tên mục, quyền xem từng mục (giống menu cũ) */
-const KH_L={'cong-viec':'Công việc',kpi:'KPI','nhac-nho':'Nhắc nhở',quy:'Sổ quỹ',luong:'Lương','de-xuat':'Đề xuất','trinh-duyet':'Trình duyệt hồ sơ','ai-o-dau':'Ai ở đâu','nhan-su':'Nhân sự','ho-so':'Hồ sơ của tôi','lich-hop':'Lịch công tác','thong-bao':'Thông báo',
+const KH_L={'cong-viec':'Công việc',kpi:'KPI','nhac-nho':'Nhắc nhở','theo-doi':'Kết quả, theo dõi','du-an':'Dự án',quy:'Sổ quỹ',luong:'Lương','de-xuat':'Đề xuất','trinh-duyet':'Trình duyệt hồ sơ','ai-o-dau':'Ai ở đâu','nhan-su':'Nhân sự','ho-so':'Hồ sơ của tôi','lich-hop':'Lịch công tác','thong-bao':'Thông báo',
   'canh-bao':'Trung tâm cảnh báo','hien-truong':'Hiện trường (di động)','huong-dan':'Hướng dẫn sử dụng','giao-dien':'Giao diện, màu sắc','doi-chieu':'Danh mục chức năng','ework-cu':'Dữ liệu e-work cũ'};
 function khLabel(r){ if(r==='van-phong') return vpW(); if(r==='diem-danh') return vpBangCongLabel();
   const cb=NAV_CB.find(x=>x[0]===r), m=MODULES.find(x=>x.key===r); return KH_L[r]||(cb?cb[1]:r===NAV_TV[0]?NAV_TV[1]:r===NAV_DM[0]?NAV_DM[1]:m?m.label:r); }
 function khShow(r){
   if(r==='giao-dien') return true;
+  if(r==='theo-doi') return !modHidden('cong-viec');
   if(r==='ho-so') return !!(VP.st&&VP.st.me);
   if(['van-phong','diem-danh','ai-o-dau'].includes(r)&&modHidden('diem-danh')) return false;
   if(r==='ai-o-dau') return !!(VP.st&&VP.st.settings&&VP.st.settings.todayPublic)||!!vpCanAttAll();
@@ -35,48 +36,47 @@ function khShow(r){
   if(r==='ework-cu') return can('quan-tri')&&!!VIEWS[r]&&/href="#ework-cu"/.test(KHD.nav||'');
   return can(r);
 }
-const khItems=k=>khBy(k).items.filter(khShow);
+const khItems=k=>KH.find(x=>x.k===k).items.filter(khShow);
+const khAll=()=>KH.flatMap(b=>khItems(b.k)), khTone=r=>(khOf(r)||KH[0]).t;
 
 /* ---- Dòng việc: lấy từ máy chủ, giữ bản cũ trong lúc tải lại; hồ sơ trình duyệt dự án dựng từ quy trình sẵn có */
-const KHD={d:null, err:'', busy:false, at:0, uid:'', nav:'', more:{}, nudged:{}};
+const KHD={d:null, qt:null, ct:{}, err:'', busy:false, at:0, uid:'', nav:'', nudged:{}};
 async function khLoad(xem){
   if(KHD.busy||!S.user) return; KHD.busy=true; const u=S.user.id;
   try{ const d=await api('GET','/api/vp/dong-viec'+(xem&&xem.length?'?xem='+encodeURIComponent(xem.join(',')):'')); if(S.user&&S.user.id===u){ KHD.d=d; KHD.uid=u; KHD.err=''; } }
   catch(e){ KHD.err=errText(e); }
   KHD.busy=false; KHD.at=Date.now();
 }
-function khData(){ if(KHD.uid&&S.user&&KHD.uid!==S.user.id){ KHD.d=null; KHD.uid=''; KHD.at=0; }
+function khData(){ if(KHD.uid&&S.user&&KHD.uid!==S.user.id){ KHD.d=null; KHD.qt=null; KHD.ct={}; KHD.uid=''; KHD.at=0; }
   if(!KHD.busy && Date.now()-KHD.at>60000) khLoad().then(onData); return KHD.d; }
-{ const _r=vpReset; vpReset=function(){ _r(); KHD.d=null; KHD.at=0; KHD.err=''; }; }
+{ const _r=vpReset; vpReset=function(){ _r(); KHD.d=null; KHD.qt=null; KHD.ct={}; KHD.at=0; KHD.err=''; }; }
 function khWf(){
   const out=[]; Object.keys(WF).forEach(col=>D(col).forEach(r=>{ if(!wfWaiting(col,r)||!pidOk(WF[col].pid(r))) return;
     const st=wfState(col,r); if(!st.step) return; const mine=wfCanAct(col,r,st), sent=st.sub&&st.sub.by===S.user.username; if(!mine&&!sent) return;
     const late=wfLateDays(col,r,st), steps=st.route.map((s,i)=>({t:s.label,khoi:'duyet',s:i<st.idx?1:i===st.idx?0:2,who:i===st.idx?(mine?'Bạn':wfHolder(col,st)):''}));
     steps.unshift({t:'Trình hồ sơ',khoi:'duan',s:1,who:sent?'Bạn':(st.sub&&(st.sub.byName||st.sub.by))||''}); if(col==='payments') steps.push({t:'Kho bạc chi',khoi:'tien',s:2,who:''});
-    out.push({id:`wf:${col}|${r.id}`, t:WF[col].label(r), p:(get('projects',WF[col].pid(r))||{}).name||WF[col].name, due:late?`Trễ ${late} ngày`:st.due?`Hạn ${fmtDate(st.due)}`:'Chờ xử lý', bad:!!late, day:st.due||null, mine, khoi:'duyet', buoc:st.step.label, giu:wfHolder(col,st), act:`wf|${col}|${r.id}|${st.isLast?'approve':'check'}`, actL:st.step.verb||'Duyệt', steps}); }));
+    out.push({id:`wf:${col}|${r.id}`, ct:`wf:${col}|${r.id}`, t:WF[col].label(r), sub:[WF[col].name,(get('projects',WF[col].pid(r))||{}).name].filter(Boolean).join(' · '), tu:sent?'Bạn':(st.sub&&(st.sub.byName||st.sub.by))||'', bang:col==='payments'||col==='acceptances'?'sp':'', cot:col==='payments'?3:2, info:WF[col].info(r), due:late?`Trễ ${late} ngày`:st.due?`Hạn ${fmtDate(st.due)}`:'Chờ xử lý', bad:!!late, day:st.due||null, mine, khoi:'duyet', buoc:st.step.label, giu:wfHolder(col,st), act:`wf|${col}|${r.id}|${st.isLast?'approve':'check'}`, actL:st.step.verb||'Duyệt', steps}); }));
   return out;
 }
 function khRows(){ const d=KHD.d; const xs=[...((d&&d.rows)||[]),...khWf()]; const o=x=>(x.mine?0:2)+(x.bad?0:1);
   return xs.map((x,i)=>[x,i]).sort((a,b)=>o(a[0])-o(b[0])||String(a[0].day||'9').localeCompare(String(b[0].day||'9'))||a[1]-b[1]).map(x=>x[0]); }
 
-/* ---- Vẽ một việc: tiêu đề, hạn, dự án, nút làm ngay, dòng bước đi qua các khối */
-function khAct(x){
-  if(x.mine) return `<button class="btn primary" data-act="khb-do" data-id="${esc(x.act)}">${esc(x.actL)}</button>${x.act.startsWith('duyet|')?`<button class="btn ghost" data-act="khb-do" data-id="${esc(x.act.replace('duyet|','khong|'))}">Không duyệt</button>`:''}`;
-  const hold=homeFirstName(String(x.giu||'').split(',')[0]);
-  return (x.alt?`<button class="btn" data-act="khb-do" data-id="${esc(x.act)}">${esc(x.actL)}</button>`:'')+(x.nhac?(x.daNhac||KHD.nudged[x.id]?`<button class="btn ghost" disabled>Đã nhắc</button>`:`<button class="btn" data-act="khb-nhac" data-id="${esc(x.id)}">Nhắc ${esc(hold||'')}</button>`):'');
-}
+/* tải lại đúng phần đang mở, giữ hình cũ trong lúc chờ */
+async function khAgain(){ const r=S.route; if(r==='quy-trinh') await khLoadQt(); else if(/^ct\//.test(r)) await khLoadCt(khCtId(r)); else { KHD.qt=null; KHD.ct={}; } }
+async function khLoadQt(){ const u=S.user.id; try{ const d=await api('GET','/api/vp/dong-viec/quy-trinh'); if(S.user&&S.user.id===u) KHD.qt=d; }catch(e){ KHD.qt={error:errText(e),rows:[]}; } }
+async function khLoadCt(id){ const u=S.user.id; let d; if(id.startsWith('wf:')) return;
+  try{ d=await api('GET','/api/vp/dong-viec/chi-tiet?id='+encodeURIComponent(id)); }catch(e){ d={error:errText(e)}; } if(S.user&&S.user.id===u) KHD.ct[id]=d; }
+
+/* ---- Một dòng việc trên Trang chủ */
+const khFirst=n=>homeFirstName(String(n||'').split(',')[0].trim());
+function khAv(n){ const me=n==='Bạn', x=me?(S.user&&S.user.name)||'':String(n||'').split(',')[0].trim(); return `<span class="khb-av" style="--t:var(--tone${x?moiTone(x):1})" aria-hidden="true">${x?esc(initials(x)):ic('doc')}</span>`; }
+const khNhac=x=>x.daNhac||KHD.nudged[x.id]?'<button class="btn ghost" disabled>Đã nhắc</button>':`<button class="btn" data-act="khb-nhac" data-id="${esc(x.id)}">Nhắc ${esc(khFirst(x.giu))}</button>`;
 function khRow(x){
-  const id=x.id.slice(x.id.indexOf(':')+1), open=/^(viec|xacnhan):/.test(x.id);
-  return `<li class="khb-it${x.bad?' bad':''}" data-flow="${esc(x.id)}"><div class="khb-main"><div class="khb-tx">${open?`<button type="button" class="khb-t" data-act="khb-do" data-id="xem|${esc(id)}">${esc(x.t)}</button>`:`<span class="khb-t">${esc(x.t)}</span>`}
-      <div class="khb-m"><b class="${x.bad?'bad':'due'}">${esc(x.due)}</b>${x.p?`<span>${esc(x.p)}</span>`:''}</div></div><div class="khb-ac">${khAct(x)}</div></div>
-    <ol class="khb-st" aria-label="Các bước của việc này">${x.steps.map((s,i)=>`<li class="${s.s===1?'ok':s.s===0?'now':''}"><button type="button" data-act="khb-go" data-id="${s.khoi}" title="Mở khối ${esc(khBy(s.khoi).l)}"${s.s===0?' aria-current="step"':''}><i aria-hidden="true">${s.s===1?'✓':s.s===0?'●':i+1}</i><span>${esc(s.t)}${s.who?` <em>${esc(s.auto?'tự động':s.who)}</em>`:''}</span></button></li>`).join('')}</ol></li>`;
-}
-function khList(key, title, xs, max=5){
-  if(!xs.length) return ''; const all=KHD.more[key], a=all?xs:xs.slice(0,max);
-  return `<section class="card khb-list" aria-label="${esc(title)}"><div class="hm-ch"><h2>${esc(title)}</h2><span class="khb-n">${xs.length}</span></div><ul>${a.map(khRow).join('')}</ul>${xs.length>a.length?`<button class="btn ghost khb-more" data-act="khb-more" data-id="${esc(key)}">Xem thêm ${xs.length-a.length} việc</button>`:''}</section>`;
-}
-ACT['khb-more']=k=>{ KHD.more[k]=1; render(); };
-ACT['khb-go']=k=>goRoute('k-'+k);
+  return `<li class="khb-it${x.bad?' bad':''}" data-flow="${esc(x.id)}">${khAv(x.mine?x.tu:x.giu)}<a class="khb-t" href="#ct/${esc(encodeURIComponent(x.ct))}"><b>${esc(x.t)}</b><span>${esc(x.sub||'')}</span></a>
+    <span class="khb-due${x.bad?' bad':''}">${esc(x.due)}${x.mine?'':`<i>${esc(x.buoc)}</i>`}</span><span class="khb-ac">${x.mine?`<button class="btn primary" data-act="khb-do" data-id="${esc(x.act)}">${esc(x.actL)}</button>`:x.nhac?khNhac(x):''}</span></li>`; }
+const KH_TAB=[['toi','Chờ tôi',x=>x.mine],['tre','Quá hạn',x=>x.bad],['theo','Đang theo dõi',x=>!x.mine]];
+ACT['khb-tab']=k=>{ S.f.khtab=k; S.f.khmore=''; render(); };
+ACT['khb-more']=()=>{ S.f.khmore=1; render(); };
 
 /* ---- Bấm nút trên một việc: mở đúng hộp thao tác sẵn có của phân hệ */
 ACT['khb-do']=async key=>{
@@ -92,10 +92,23 @@ ACT['khb-do']=async key=>{
   if(a==='nhapquy') return ACT['vp-req-form']('Nhập quỹ',null,null,{type:'Nhập quỹ',amount:N(id)||null,title:'Nhập quỹ để chi các đề xuất đã duyệt'});
   if(a==='hd'){ const c=get('contracts',id); return c&&c.packageId? goPkg(c.packageId) : goRoute('canh-bao'); }
   if(a==='cb') return goRoute('canh-bao');
+  if(a==='tt') return id&&get('contracts',id)? goPay(id) : goRoute('thanh-toan');
+  if(a==='tra'){ await ACT['db-task']('review|'+id); const k=$('#f_kind'); if(k){ k.value='reopen'; k.dispatchEvent(new Event('change',{bubbles:true})); } return; }
+  if(a==='huy') return ACT['vp-req-decide'](id,fake('cancel'));
+  if(a==='ykien') return khAnswer([id,x].filter(Boolean).join('|'));
   if(a==='wf') return ACT.wf([id,x,y].join('|'));
 };
 ACT['khb-nhac']=async(id,el)=>{ el.disabled=true; try{ const r=await api('POST','/api/vp/dong-viec/nhac',{id}); KHD.nudged[id]=1; toast('Đã nhắc '+(r.to||[]).join(', ')); }
   catch(e){ toast(errText(e),'err'); if(/đã nhắc/.test(errText(e))) KHD.nudged[id]=1; } render(); };
+/* Chuyển tiếp: hỏi ý kiến một người, việc vẫn ở người đang giữ */
+ACT['khb-chuyen']=id=>{ const me=S.user.id, xs=VP.emps.filter(e=>e.userId&&vpWorking(e)&&e.userId!==me); if(!xs.length) return toast('Chưa có người để hỏi.','err');
+  openForm({title:'Chuyển tiếp xin ý kiến', narrow:true, submit:'Gửi', fields:[{key:'to',label:'Hỏi ai',type:'select',req:true,full:true,options:xs.map(e=>[e.userId,e.name])},{key:'text',label:'Cần hỏi gì',type:'textarea',req:true,full:true}],
+    onSave:async v=>{ const r=await api('POST','/api/vp/dong-viec/chuyen-tiep',{id,to:v.to,text:v.text}); toast(`Đã hỏi ${r.to}. Việc vẫn ở bạn.`); setTimeout(khReload,30); return {id}; }}); };
+function khAnswer(id){ openForm({title:'Cho ý kiến', narrow:true, submit:'Gửi', fields:[{key:'text',label:'Ý kiến của bạn',type:'textarea',req:true,full:true}],
+    onSave:async v=>{ const r=await api('POST','/api/vp/dong-viec/y-kien',{id,text:v.text}); toast('Đã gửi ý kiến cho '+r.to); setTimeout(khReload,30); return {id}; }}); }
+/* đang mở Trang chủ, Quy trình, chi tiết: tự lấy việc mới mỗi phút và khi quay lại cửa sổ (không vẽ lại khi đang mở biểu mẫu) */
+{ const go=()=>{ if(S.user&&khOn()&&!document.hidden&&(!$('#ov')||$('#ov').hidden)&&(KH_ROOT[S.route]||/^ct\//.test(S.route))&&Date.now()-KHD.at>20000) khReload(); }; setInterval(go,60000); document.addEventListener('visibilitychange',go); }
+async function khReload(){ while(KHD.busy) await new Promise(r=>setTimeout(r,100)); await khLoad(); await khAgain(); onData(); }
 
 /* ---- Liên thông: sau mỗi thao tác, xem việc vừa làm đã sang ai rồi báo đúng như thực tế */
 { const _api=api; let t=0, before=null;
@@ -115,95 +128,117 @@ async function khAfter(before){
   let n=null;
   for(const x of was){ const y=by.get(x.id);
     if(y&&y.buoc===x.buoc&&y.giu===x.giu) continue;
-    if(y){ n={t:x.t, s:y.mine?`Bước kế của bạn: ${y.buoc}`:`${y.giu||'Người kế'} vừa nhận: ${y.buoc}`, k:y.khoi}; break; }
-    if(x.id.startsWith('wf:')){ const [c,i]=x.id.slice(3).split('|'), r=get(c,i); n={t:x.t, s:r?'Hồ sơ: '+wfDisp(c,wfStatus(c,r),r):'Đã xử lý', k:'duyet'}; break; }
-    const e=(KHD.d.xong||{})[x.id]; if(e){ n={t:x.t, s:e, k:x.steps[x.steps.length-1].khoi}; break; } }
-  if(!n&&before){ const y=rows.find(x=>!had.has(x.id)&&!x.mine&&x.steps[0].who==='Bạn'); if(y) n={t:y.t, s:`${y.giu||'Người kế'} vừa nhận: ${y.buoc}`, k:y.khoi}; }
-  if(n) khNote(n); onData();
+    if(y){ n={t:x.t, s:y.mine?`Bước kế của bạn: ${y.buoc}`:`${y.giu||'Người kế'} vừa nhận: ${y.buoc}`, id:y.ct}; break; }
+    if(x.id.startsWith('wf:')){ const [c,i]=x.id.slice(3).split('|'), r=get(c,i); n={t:x.t, s:r?'Hồ sơ: '+wfDisp(c,wfStatus(c,r),r):'Đã xử lý', id:''}; break; }
+    const e=(KHD.d.xong||{})[x.id]; if(e){ n={t:x.t, s:e, id:x.ct}; break; } }
+  if(!n&&before){ const y=rows.find(x=>!had.has(x.id)&&!x.mine&&x.steps[0].who==='Bạn'); if(y) n={t:y.t, s:`${y.giu||'Người kế'} vừa nhận: ${y.buoc}`, id:y.ct}; }
+  if(n) khNote(n); await khAgain(); onData();
 }
 function khNote(n){
   let b=$('#kh_note'); if(!b){ b=document.createElement('div'); b.id='kh_note'; b.setAttribute('role','status'); document.body.append(b); }
-  b.innerHTML=`<span class="khb-ok" aria-hidden="true">✓</span><div><b>Xong: ${esc(n.t)}</b><span>${esc(n.s)}</span></div><button class="btn sm" data-act="khb-go" data-id="${n.k}">${esc(khBy(n.k).l)}</button><button class="icon-btn" data-act="khb-nx" aria-label="Đóng">×</button>`;
+  b.innerHTML=`<span class="khb-ok" aria-hidden="true">✓</span><div><b>${esc(n.t)}</b><span>${esc(n.s)}</span></div>${n.id&&!(/^ct\//.test(S.route)&&khCtId(S.route)===n.id)?`<a class="btn sm" href="#ct/${esc(encodeURIComponent(n.id))}" data-act="khb-nx">Xem</a>`:''}<button class="icon-btn" data-act="khb-nx" aria-label="Đóng">×</button>`;
   b.hidden=false; clearTimeout(khNote.t); khNote.t=setTimeout(()=>{ b.hidden=true; },10000);
 }
-ACT['khb-nx']=()=>{ $('#kh_note').hidden=true; };
-
-/* ---- Số liệu một khối: số lớn trên thẻ và 3 ô đầu trang khối */
-const khShort=v=>typeof quyShort==='function'? quyShort(N(v)) : fmtVND(v)+' đ';
-function khToday(){ if(!VP.st||!khShow('ai-o-dau')) return null; VP.td=VP.td||{}; const day=VP.st.today||TODAY, b=vpFetch(VP.td,day,'/api/vp/today?date='+day); return b&&!b.error? b : null; }
-function khNum(k){
-  const so=(KHD.d&&KHD.d.so)||{}, rows=khRows(), none=[['…','đang tải']];
-  if(k==='duan'){ const ps=D('projects').filter(p=>pidOk(p.id)), al=can('du-an')?alerts():[];
-    return can('du-an')? [[ps.length,'dự án'],[D('packages').filter(x=>pidOk(x.projectId)).length,'gói thầu'],[al.length,'cảnh báo',al.some(a=>a.lvl==='bad')?'bad':'']] : [['—','chưa được phân quyền']]; }
-  if(!KHD.d) return none;
-  if(k==='viec'){ const v=so.viec; return v.doi!=null? [[v.doi,'việc đang làm'],[v.doiTre,'quá hạn',v.doiTre?'bad':''],[v.mo,'việc của bạn']] : [[v.mo,'việc đang làm'],[v.tre,'quá hạn',v.tre?'bad':''],[rows.filter(x=>x.khoi==='viec'&&!x.mine).length,'chờ người khác']]; }
-  if(k==='tien') return so.tien? [[khShort(so.tien.ton),'tồn '+lcFirst(so.tien.ten)],[khShort(so.tien.choChi),`chờ chi (${so.tien.n})`,N(so.tien.choChi)>N(so.tien.ton)?'bad':''],[khShort(so.ung),'bạn đang ứng']] : [[khShort(so.ung),'bạn đang ứng'],[rows.filter(x=>x.khoi==='tien').length,'khoản chờ chi']];
-  if(k==='duyet'){ const w=rows.filter(x=>x.khoi==='duyet'&&x.act.slice(0,4)!=='sua|').length; return [[w,'đang chờ duyệt'],[so.duyet.ok,'đã duyệt 7 ngày'],[so.duyet.khong,'không duyệt']]; }
-  if(k==='nguoi'){ const b=khToday(), st=VP.st;
-    if(b&&b.workday){ const r=b.rows||[], has=r.filter(x=>x.inAt).length, lv=r.filter(x=>!x.inAt&&(x.requests||[]).length).length; return [[`${has}/${r.length}`,'đã nhận nhiệm vụ'],[lv,'nghỉ, vắng có phiếu'],[r.length-has-lv,'chưa nhận',r.length-has-lv?'warn':'']]; }
-    if(b) return [['Nghỉ',b.dayName||'hôm nay'],[(b.rows||[]).filter(x=>x.inAt).length,'người vẫn nhận nhiệm vụ']];
-    return st&&st.attendance&&st.attendance.inAt? [[vpHM(st.attendance.inAt),'đã nhận nhiệm vụ']] : [['—','hôm nay']]; }
-  const l=so.lich||[]; return [[l.filter(m=>m.today).length,'lịch hôm nay'],[l.length,'trong 7 ngày'],[l.filter(m=>m.toi).length,'có bạn tham gia']];
-}
-/* số việc của tôi đang nằm ở khối */
-const khTodo=(k,rows)=>(rows||khRows()).filter(x=>x.mine&&x.khoi===k);
-function khTile(b, rows){
-  const ns=khNum(b.k), n=ns[0], td=khTodo(b.k,rows), bad=td.some(x=>x.bad), lo=ns.find(x=>x[2]==='bad'); /* không có việc của mình nhưng khối đang có vấn đề: nói rõ, không ghi "Ổn" */
-  const st=td.length?[bad?'bad':'warn',`${td.length} cần xử lý`]:lo?['warn',b.k==='tien'?'Quỹ thiếu':`${lo[0]} ${lo[1]}`]:['ok','Ổn'];
-  return `<a class="khb-tile t${b.t}" href="#k-${b.k}"><span class="khb-tn">${mi('k-'+b.k,b.t)}<b>${esc(b.l)}</b></span><span class="khb-tv"><strong>${esc(String(n[0]))}</strong><span>${esc(n[1])}</span></span>
-    <span class="khb-bd ${st[0]}">${esc(st[1])}</span></a>`;
-}
+ACT['khb-nx']=(_,el)=>{ $('#kh_note').hidden=true; const h=el&&el.getAttribute('href'); if(h) location.hash=h; };
 
 /* ---- Trang chủ */
 const _homeCu=VIEWS['trang-chu'];
+function khToday(){ if(!VP.st||!khShow('ai-o-dau')) return null; VP.td=VP.td||{}; const day=VP.st.today||TODAY, b=vpFetch(VP.td,day,'/api/vp/today?date='+day); return b&&!b.error? b : null; }
+const khPins=()=>{ const ok=khAll(), g=KHD.d&&KHD.d.ghim; return g? g.filter(r=>ok.includes(r)) : KH_PIN.filter(r=>ok.includes(r)).slice(0,8); };
+const khHref=r=>r==='giao-dien'?'href="#" data-act="appearance"':r==='ho-so'?'href="#" data-act="hs-me"':`href="#${r}"`;
+function khCounts(){ const c={}; alerts().forEach(a=>{ const r=alertRoute(a); c[r]=(c[r]||0)+1; }); c['de-xuat']=(VP.st&&VP.st.pending)||0; c['nhac-nho']=typeof nhCount==='function'?nhCount():0; c['trinh-duyet']=wfMine().length; c['canh-bao']=alerts().length; return c; }
+function khSide(){
+  const td=((KHD.d&&KHD.d.lich)||[]), l=td.filter(m=>m.today), nx=td.find(m=>!m.today), li=m=>`<a class="khb-sr" href="#lich-hop"><b>${m.today?vpHM(m.startAt):fmtDate(isoLocal(parseTs(m.startAt))).slice(0,5)}</b><span>${esc(m.title)}</span></a>`;
+  const b=khToday(), day=VP.st.today||TODAY, W={cty:'ok',on:'info',ct:'info',nghi:'off',chua:'warn',vang:'warn',kh:'info'};
+  const who=b? (b.workday||(b.rows||[]).some(r=>r.inAt)? (b.rows||[]).map(r=>({r,w:aodWhere(r,day,day)})).filter(x=>b.workday||x.r.inAt) : []) : [], pj=((KHD.d&&KHD.d.duAn)||[]);
+  return `<div class="khb-side"><section class="card"><h2>Hôm nay</h2>${l.length? l.slice(0,5).map(li).join('') : `<div class="khb-no">Không có lịch</div>${nx?li(nx):''}`}</section>
+    ${b?`<section class="card"><h2><a href="#ai-o-dau">Ai ở đâu</a></h2>${who.length?who.slice(0,10).map(({r,w})=>`<div class="khb-sr2"><span>${esc(r.name)}</span><b class="${W[w.k]||''}">${esc(w.k==='ct'&&w.at?'Công tác, '+w.at:w.l)}</b></div>`).join(''):`<div class="khb-no">Ngày nghỉ</div>`}</section>`:''}
+    ${pj.length?`<section class="card"><h2>Dự án</h2>${pj.slice(0,5).map(p=>{ const v=Math.round(p.xong*100/p.tong); return `<button type="button" class="khb-pj${p.tre?' bad':''}" data-act="open-project" data-id="${esc(p.id)}"><span>${esc(p.ten)}</span><b>${p.xong}/${p.tong}</b><i><em style="width:${v}%"></em></i>${p.tre?`<small>${p.tre} việc trễ</small>`:''}</button>`; }).join('')}</section>`:''}</div>`;
+}
 VIEWS['trang-chu']=()=>{
   if(!khOn()) return _homeCu();
-  if(S._lastRoute!=='trang-chu'){ if(VP.td) VP.td={}; if(Date.now()-KHD.at>5000) KHD.at=0; if(typeof nhReset==='function'&&VP.nh&&VP.nh[TODAY]&&!VP.nh[TODAY].error) nhReset(); }
-  if(!VP.st){ if(!VP.loading&&!VP.err) vpLoad(); return homeHead()+(VP.err? vpWait() : '<div class="empty">Đang tải…</div>'); }
+  if(S._lastRoute!=='trang-chu'){ if(VP.td) VP.td={}; if(Date.now()-KHD.at>1500) KHD.at=0; if(typeof nhReset==='function'&&VP.nh&&VP.nh[TODAY]&&!VP.nh[TODAY].error) nhReset(); }
+  const hi=`<h1 class="khb-hi">Chào ${esc(homeFirstName(S.user&&S.user.name))}</h1>`;
+  if(!VP.st){ if(!VP.loading&&!VP.err) vpLoad(); return hi+(VP.err? vpWait() : '<div class="empty">Đang tải…</div>'); }
   if(S._landing){ S._landing=0; if(vpNeedIn()){ setTimeout(()=>{ location.hash='van-phong'; },0); return '<div class="empty">Đang mở trang '+esc(vpW())+'…</div>'; } }
-  khData(); nhData(); const rows=khRows(), me=rows.filter(x=>x.mine), ot=rows.filter(x=>!x.mine), tools=KH_TOOLS.filter(khShow);
-  return `<div class="hm khoi">${homeHead()}${dbHero(null)}
-    <nav class="khb-tiles" aria-label="Các khối">${KH.map(b=>khTile(b,rows)).join('')}</nav>
-    ${KHD.err&&!KHD.d?`<div class="alert bad">${esc(KHD.err)} <button class="btn sm" data-act="khb-re">Thử lại</button></div>`:!KHD.d?'<div class="empty">Đang tải việc…</div>':
-      khList('me','Chờ bạn',me)||`<div class="card khb-none">${homeIc('check',28)}<b>Không còn việc nào chờ bạn xử lý</b></div>`}
-    ${KHD.d?khList('ot','Chờ người khác',ot):''}${homeMsgs()}
-    <nav class="khb-tools" aria-label="Tiện ích">${tools.map(r=>khLink(r)).join('')}</nav></div>`;
+  khData(); nhData(); const rows=khRows(), t=KH_TAB.find(x=>x[0]===S.f.khtab)||KH_TAB[0], xs=rows.filter(t[2]).sort((a,b)=>(b.bad?1:0)-(a.bad?1:0)), max=S.f.khmore?999:8, c=khCounts();
+  return `<div class="hm khoi">${hi}${dbHero(null)}
+    <nav class="khb-pins" aria-label="Ứng dụng đã ghim">${khPins().map(r=>`<a ${khHref(r)} class="t${khTone(r)}">${mi((MOI_IC[r]||['doc'])[0],khTone(r))}<span>${esc(khLabel(r))}</span>${c[r]>0?`<i aria-label="${c[r]} cần xem">${c[r]}</i>`:''}</a>`).join('')}</nav>
+    <div class="khb-two"><div><section class="card khb-list" aria-label="Việc"><div class="khb-tabs" role="group" aria-label="Lọc việc">${KH_TAB.map(([k,l,f])=>{ const n=rows.filter(f).length; return `<button type="button" data-act="khb-tab" data-id="${k}" aria-pressed="${k===t[0]}" class="${k===t[0]?'on':''}${k==='tre'&&n?' bad':''}">${l} <b>${KHD.d?n:''}</b></button>`; }).join('')}</div>
+      ${KHD.err&&!KHD.d?`<div class="alert bad" style="margin:14px">${esc(KHD.err)} <button class="btn sm" data-act="khb-re">Thử lại</button></div>`:!KHD.d?'<div class="empty">Đang tải việc…</div>':xs.length?`<ul>${xs.slice(0,max).map(khRow).join('')}</ul>${xs.length>max?`<button class="btn ghost khb-more" data-act="khb-more">Xem thêm ${xs.length-max} việc</button>`:''}`:`<div class="khb-none">${ic('check')}<b>${t[0]==='toi'?'Không còn việc nào chờ bạn':t[0]==='tre'?'Không có việc quá hạn':'Không có việc đang theo dõi'}</b></div>`}</section>${homeMsgs()}</div>${khSide()}</div></div>`;
 };
 ACT['khb-re']=()=>{ KHD.at=0; render(); };
-const khLink=(r,n)=>`<a href="#${r==='giao-dien'||r==='ho-so'?'':r}"${r==='giao-dien'?' data-act="appearance"':r==='ho-so'?' data-act="hs-me"':''} class="khb-lk">${mi(...(MOI_IC[r]||['doc',1]))}<span>${esc(khLabel(r))}</span>${n>0?`<span class="cnt">${n}</span>`:''}</a>`;
-function khCounts(){ const c={}; alerts().forEach(a=>{ const r=alertRoute(a); c[r]=(c[r]||0)+1; }); c['de-xuat']=(VP.st&&VP.st.pending)||0; c['nhac-nho']=typeof nhCount==='function'?nhCount():0; c['trinh-duyet']=wfMine().length; c['canh-bao']=alerts().length; return c; }
 
-/* ---- Trang của từng khối: số liệu, việc liên quan, mở mục, phần theo dõi cũ của trang Hôm nay chia về đúng khối */
-function khExtra(k){
-  if(k==='duan'){ if(!can('du-an')) return ''; const sp=(KHD.d&&KHD.d.chiDuAn)||[], d=dbData(), al=alerts();
-    return (sp.length?`<section class="card khb-sp"><div class="hm-ch"><h2>Chi cho dự án qua đề xuất</h2></div><div class="tw"><table><thead><tr><th>Dự án</th><th class="r">Đã chi</th><th class="r">Chờ chi</th></tr></thead><tbody>${sp.map(x=>`<tr><td>${esc((get('projects',x.id)||{}).name||'')}</td><td class="r">${fmtN(x.chi)} đ</td><td class="r">${fmtN(x.cho)} đ</td></tr>`).join('')}</tbody></table></div></section>`:'')
-      +(d&&!d.error?dbProjects(d):'')+(al.length?`<section class="card"><div class="hm-ch"><h2>Cảnh báo dự án</h2><a class="small" href="#canh-bao">Tất cả ›</a></div>${alertList(al,'',4)}</section>`:''); }
-  if(k==='viec'||k==='nguoi'){ const d=dbData(); if(k==='nguoi') return dbWhere()+(d&&!d.error?`<div class="db-stats">${dbStreak(d)}</div>`:''); return d&&!d.error? `<div class="db-stats">${dbKpi(d)}${dbProducts(d)}</div>${dbWeek(d)}${dbPeople(d)}${dbFame(d)}` : ''; }
-  if(k==='lich'){ const l=((KHD.d&&KHD.d.so.lich)||[]).slice(0,8);
-    return l.length?`<section class="card"><div class="hm-ch"><h2>7 ngày tới</h2><a class="small" href="#lich-hop">Lịch công tác ›</a></div><div class="hm-list">${l.map(m=>`<a class="hm-row info" href="#lich-hop"><span class="hm-ri">${homeIc('cal',18)}</span><span class="hm-rt"><span class="hm-rk">${vpHM(m.startAt)} · ${fmtDate(isoLocal(parseTs(m.startAt)))}${m.toi?' · có bạn':''}</span><span class="hm-rx">${esc(m.title)}${m.place?', '+esc(m.place):''}</span></span></a>`).join('')}</div></section>`:''; }
-  return '';
-}
-KH.forEach(b=>{ VIEWS['k-'+b.k]=()=>{
+/* ---- Quy trình: mỗi cột một bước */
+const KH_QT={tt:['Thanh toán',['Đề xuất','Trưởng phòng duyệt','Giám đốc duyệt','Chi tiền','Xong']], sp:['Sản phẩm dự án',['Đang làm','Nghiệm thu nội bộ','Khách hàng nghiệm thu','Thanh toán hợp đồng','Xong']], np:['Nghỉ phép, công tác',['Đề xuất','Trưởng phòng duyệt','Giám đốc duyệt','Vào lịch, bảng công']]};
+ACT['khb-qt']=k=>{ S.f.khqt=k; render(); };
+ACT['khb-cot']=k=>{ S.f.khcot={...(S.f.khcot||{}),[k]:1}; render(); };
+VIEWS['quy-trinh']=()=>{
+  if(!khOn()){ setTimeout(()=>{ location.hash='trang-chu'; },0); return ''; }
+  if((S._lastRoute!=='quy-trinh'||!KHD.qt)&&!KHD.qtb){ KHD.qtb=1; khLoadQt().then(()=>{ KHD.qtb=0; onData(); }); }
+  if(!KHD.qt) return '<div class="khoi"><div class="head"><div class="grow"><h1>Quy trình</h1></div></div><div class="empty">Đang tải…</div></div>';
+  const rows=[...KHD.qt.rows,...khWf().filter(x=>x.bang)], of=k=>rows.filter(x=>x.bang===k), k=KH_QT[S.f.khqt]?S.f.khqt:(Object.keys(KH_QT).find(q=>of(q).some(x=>x.mine))||Object.keys(KH_QT).find(q=>of(q).length)||'tt'), q=KH_QT[k];
+  const card=x=>`<a class="khb-c${x.bad&&!x.xong?' bad':''}${x.mine?' me':''}" href="#ct/${esc(encodeURIComponent(x.ct))}" data-flow="${esc(x.id)}"><b>${esc(x.t)}</b>${x.sub?`<span>${esc(x.sub)}</span>`:''}<em class="${x.xong?'ok':''}">${esc(x.due)}${x.mine?' · Chờ bạn':''}</em></a>`;
+  return `<div class="khoi"><div class="head"><div class="grow"><h1>Quy trình</h1></div>${can('de-xuat')?'<button class="btn primary" data-act="vp-req-new">+ Tạo đề xuất</button>':''}</div>${KHD.qt.error?`<div class="alert bad">${esc(KHD.qt.error)}</div>`:''}
+    <div class="khb-pick" role="group" aria-label="Chọn quy trình">${Object.keys(KH_QT).map(f=>{ const n=of(f).filter(x=>x.bad&&!x.xong).length; return `<button type="button" data-act="khb-qt" data-id="${f}" aria-pressed="${f===k}" class="${f===k?'on':''}">${KH_QT[f][0]}${n?`<i aria-label="${n} việc trễ">${n}</i>`:''}</button>`; }).join('')}</div>
+    <div class="khb-board" tabindex="0" aria-label="Các bước của quy trình">${q[1].map((n,i)=>{ const xs=of(k).filter(x=>x.cot===i), last=i===q[1].length-1, who=last?[]:[...new Set(xs.map(x=>x.mine?'Bạn':khFirst(x.giu)).filter(Boolean))], id=k+i, max=S.f.khcot&&S.f.khcot[id]?999:8;
+      return `<section class="${xs.some(x=>x.bad&&!x.xong)?'bad':last?'ok':''}"><header><b>${esc(n)}</b><span>${who.length?esc(who.slice(0,2).join(', ')+(who.length>2?'…':''))+' · ':''}${xs.length} việc${last&&k!=='np'?', 7 ngày':''}</span></header>${xs.slice(0,max).map(card).join('')}${xs.length>max?`<button class="btn ghost" data-act="khb-cot" data-id="${id}">Thêm ${xs.length-max}</button>`:''}</section>`; }).join('')}</div></div>`;
+};
+
+/* ---- Trang chi tiết một việc */
+function khDetail(h){
   if(!khOn()){ setTimeout(()=>{ location.hash='trang-chu'; },0); return ''; }
   if(!VP.st){ if(!VP.loading&&!VP.err) vpLoad(); return vpWait(); }
-  khData(); const rows=khRows(), here=rows.filter(x=>x.steps.some(s=>s.khoi===b.k&&s.s!==1)), c=khCounts(), its=khItems(b.k);
-  return `<div class="khoi"><div class="head"><div class="grow"><h1>${esc(b.l)}</h1></div>${b.k==='duyet'&&can('de-xuat')?'<button class="btn primary" data-act="vp-req-new">+ Tạo đề xuất</button>':b.k==='viec'?'<button class="btn primary" data-act="cv-add" data-id="|">+ Tạo việc</button>':''}</div>
-    <div class="khb-nums">${khNum(b.k).map(n=>`<div class="${n[2]||''}"><strong>${esc(String(n[0]))}</strong><span>${esc(n[1])}</span></div>`).join('')}</div>
-    <nav class="khb-items" aria-label="Mở mục">${its.map(r=>khLink(r,c[r])).join('')}</nav>
-    ${khList('k-'+b.k,'Việc đang chạy qua khối này',here)}${khExtra(b.k)}</div>`; }; });
+  const id=khCtId(h); let d;
+  if(id.startsWith('wf:')){ const row=khWf().find(x=>x.id===id); d=row? {row, info:[{k:'Hồ sơ',v:row.sub},{k:'Nội dung',v:row.info}], yKien:[]} : {error:'Hồ sơ này đã chuyển bước hoặc đã xử lý xong.'}; }
+  else { if((S._lastRoute!==h||!KHD.ct[id])&&!KHD['b'+id]){ KHD['b'+id]=1; khLoadCt(id).then(()=>{ delete KHD['b'+id]; onData(); }); } d=KHD.ct[id]; }
+  if(!d) return '<div class="khoi"><div class="empty">Đang tải…</div></div>';
+  if(d.error) return `<div class="khoi"><div class="card khb-none">${esc(d.error)}</div></div>`;
+  const x=d.row, key=id.slice(id.indexOf(':')+1), viec=/^(viec|xacnhan):/.test(id), dx=id.startsWith('dx:'), can1=x.mine||x.alt, own=dx&&x.act.startsWith('duyet|')&&x.steps[0].who==='Bạn';
+  const back=x.act.startsWith('duyet|')?x.act.replace('duyet|','khong|'):x.act.startsWith('nghiem-thu|')?'tra|'+key:x.act.startsWith('wf|')&&x.mine?x.act.replace(/\|[a-z]+$/,'|return'):'';
+  const b=(a,l,c='')=>`<button class="btn ${c}" data-act="khb-do" data-id="${esc(a)}">${esc(l)}</button>`;
+  const bar=d.hoi?`<div class="khb-ask"><div><b>${esc(d.hoi.by)} hỏi bạn</b><p>${esc(d.hoi.q)}</p></div>${b('ykien|'+id,'Cho ý kiến','primary')}</div>`:'';
+  return `<div class="khoi"><div class="head"><div class="grow"><h1>${esc(x.t)}</h1></div></div><div class="khb-two"><div class="khb-dl"><section class="card">${bar}
+      ${x.xong?`<div class="khb-st ok">✓ ${esc(x.due)}</div>`:can1?`${x.mine?'':`<div class="khb-st">Đang chờ ${esc(x.giu)}</div>`}<div class="khb-big">${b(x.act,x.actL,'go')}${d.chuyen?`<button class="btn" data-act="khb-chuyen" data-id="${esc(id)}">Chuyển tiếp</button>`:''}${back?b(back,'Trả lại','no'):''}</div>`
+        :`<div class="khb-st${x.bad?' bad':''}"><span>Đang chờ ${esc(x.giu||'người xử lý')}: ${esc(lcFirst(x.buoc))}</span>${x.nhac&&!d.hoi?khNhac(x):''}</div>`}
+      <dl>${d.info.map(i=>`<dt>${esc(i.k)}</dt><dd>${esc(i.v)}</dd>`).join('')}${x.xong||x.act.startsWith('sua|')||(viec&&d.info.some(i=>i.k==='Hạn'))&&!x.bad?'':`<dt>${viec?'Tình trạng':'Đã chờ'}</dt><dd class="${x.bad?'bad':''}">${esc(x.due==='Hôm nay'?'Mới gửi hôm nay':x.due.replace(/^Chờ (?=\d)/,''))}</dd>`}</dl>
+      ${d.xem!==false&&(viec||dx)?`<div class="khb-link">${viec?`<button class="btn" data-act="cv-view" data-id="${esc(key)}">Nhật ký, tệp</button>`:`<button class="btn" data-act="vpt-req" data-id="${esc(key)}">Tệp đính kèm</button>`}${own?b('sua|'+key,'Sửa')+b('huy|'+key,'Hủy đề xuất'):''}</div>`:''}</section>
+      ${d.yKien.length?`<section class="card khb-yk"><h2>Ý kiến</h2>${d.yKien.map(y=>`<div>${khAv(y.to)}<div><span>${esc(y.by)} hỏi ${esc(y.to)}: ${esc(y.q)}</span>${y.a?`<b>${esc(y.a)}</b>`:`<i>${y.het?'Không cần trả lời nữa':'Đang chờ trả lời'}</i>`}</div></div>`).join('')}</section>`:''}</div>
+    <section class="card khb-way"><h2>Đường đi</h2><ol>${x.steps.map((s,i)=>`<li class="${s.s===1?'ok':s.s===0?'now':''}"${s.s===0?' aria-current="step"':''}><i aria-hidden="true">${s.s===1?'✓':i+1}</i><span><b>${esc(s.t)}</b><span>${s.auto?'Tự động':esc(s.who||'')}${s.s===0?(s.who?', ':'')+'đang giữ':s.at?`${s.who?' · ':''}${fmtDT(s.at)}`:''}</span></span></li>`).join('')}</ol></section></div></div>`;
+}
 
-/* ---- Menu 7 mục, thanh dưới 7 mục trên điện thoại, tiêu đề, thanh quay về */
-const khMenu=()=>{ const rows=khRows(), cur=khOf(S.route); return [{r:'trang-chu',l:'Trang chủ',s:'Trang chủ',i:'home',on:S.route==='trang-chu',n:0},...KH.map(b=>({r:'k-'+b.k,l:b.l,s:b.s,i:'k-'+b.k,on:cur===b,n:khTodo(b.k,rows).length}))]; };
+/* ---- Ứng dụng: đủ mọi mục, bấm sao để ghim ra Trang chủ */
+VIEWS['ung-dung']=()=>{
+  if(!khOn()){ setTimeout(()=>{ location.hash='trang-chu'; },0); return ''; }
+  if(!VP.st){ if(!VP.loading&&!VP.err) vpLoad(); return vpWait(); }
+  khData(); const pin=khPins(), c=khCounts();
+  return `<div class="khoi"><div class="head"><div class="grow"><h1>Ứng dụng</h1></div></div>${KH.map(b=>{ const xs=khItems(b.k); return xs.length?`<section class="khb-g"><h2>${esc(b.l)}</h2><div>${xs.map(r=>{ const on=pin.includes(r), l=khLabel(r); return `<div class="khb-app"><a ${khHref(r)}>${mi((MOI_IC[r]||['doc'])[0],b.t)}<span>${esc(l)}</span>${c[r]>0?`<i aria-label="${c[r]} cần xem">${c[r]}</i>`:''}</a><button type="button" data-act="khb-pin" data-id="${r}" aria-pressed="${on}" aria-label="${on?'Bỏ ghim':'Ghim'} ${esc(l)}" title="${on?'Bỏ ghim khỏi Trang chủ':'Ghim ra Trang chủ'}">${ic('kh-sao')}</button></div>`; }).join('')}</div></section>`:''; }).join('')}</div>`;
+};
+ACT['khb-pin']=async r=>{ if(!KHD.d) return; const old=KHD.d.ghim, p=khPins(), n=p.includes(r)? p.filter(x=>x!==r) : [...p,r]; if(n.length>16) return toast('Ghim tối đa 16 ứng dụng.','err');
+  KHD.d.ghim=n; render(); try{ await api('PUT','/api/vp/dong-viec/ghim',{ds:n}); }catch(e){ KHD.d.ghim=old; toast(errText(e),'err'); render(); } };
+
+/* ---- Kết quả, theo dõi: phần số liệu cũ của trang Hôm nay (KPI, tuần này, việc từng người, vinh danh, chi theo dự án) */
+VIEWS['theo-doi']=()=>{
+  if(!VP.st){ if(!VP.loading&&!VP.err) vpLoad(); return vpWait(); }
+  const d=dbData(), sp=khOn()?(khData(),(KHD.d&&KHD.d.chiDuAn)||[]):[], h='<div class="head"><div class="grow"><h1>Kết quả, theo dõi</h1></div></div>';
+  if(!d) return `<div class="khoi">${h}<div class="empty">Đang tải…</div></div>`; if(d.error) return `<div class="khoi">${h}${emptyBox(esc(d.error))}</div>`;
+  return `<div class="khoi">${h}<div class="db-stats">${dbKpi(d)}${dbStreak(d)}${dbProducts(d)}</div>${dbWeek(d)}${dbPeople(d)}${dbProjects(d)}
+    ${sp.length?`<section class="card khb-sp"><div class="hm-ch"><h2>Chi cho dự án qua đề xuất</h2></div><div class="tw"><table><thead><tr><th>Dự án</th><th class="r">Đã chi</th><th class="r">Chờ chi</th></tr></thead><tbody>${sp.map(x=>`<tr><td>${esc((get('projects',x.id)||{}).name||'')}</td><td class="r">${fmtN(x.chi)} đ</td><td class="r">${fmtN(x.cho)} đ</td></tr>`).join('')}</tbody></table></div></section>`:''}${dbFame(d)}</div>`;
+};
+
+/* ---- Menu 3 mục, thanh dưới 3 mục trên điện thoại, tiêu đề, thanh quay về */
+const khRoot=()=>KH_ROOT[S.route]? (S.khRoot=S.route) : (S.khRoot||(/^ct\//.test(S.route)?'trang-chu':'ung-dung'));
+const khMenu=()=>{ const n=khRows().filter(x=>x.mine).length, cur=khRoot(); return Object.entries(KH_ROOT).map(([r,[l,i]])=>({r,l,i,on:cur===r,n:r==='trang-chu'?n:0})); };
 { const _n=renderNav; renderNav=function(){ _n(); if(!khOn()) return; const nav=$('#nav'); KHD.nav=nav.innerHTML; khData();
     nav.innerHTML=khMenu().map(m=>`<a href="#${m.r}" class="${m.on?'on':''}"${m.on?' aria-current="page"':''}>${ic(m.i)}<span>${esc(m.l)}</span>${m.n?`<span class="cnt" aria-label="${m.n} việc chờ bạn">${m.n}</span>`:''}</a>`).join(''); };
-  const _t=renderTop; renderTop=function(){ _t(); if(!khOn()) return; const b=/^k-/.test(S.route)&&khOf(S.route), h=$('#top .title'); if(b||S.route==='trang-chu') h.textContent=b?b.l:'Trang chủ'; if(b&&b.k!=='duan'){ const g=$('#gpid'); if(g) g.remove(); } };
+  const _t=renderTop; renderTop=function(){ _t(); if(!khOn()) return; const r=KH_ROOT[S.route], h=$('#top .title'), ct=/^ct\//.test(S.route), own=r||ct||S.route==='theo-doi'; if(own) h.textContent=r?r[0]:ct?'Chi tiết':'Kết quả, theo dõi'; if(own){ const g=$('#gpid'); if(g) g.remove(); } };
   const _b=renderTabbar; renderTabbar=function(){ _b(); if(!khOn()) return; const t=$('#tabbar'), xs=khMenu(); t.classList.add('khb-tab'); t.style.gridTemplateColumns=`repeat(${xs.length},1fr)`;
-    t.innerHTML=xs.map(m=>`<a href="#${m.r}" class="${m.on?'on':''}" aria-label="${esc(m.l)}${m.n?', '+m.n+' việc chờ bạn':''}">${ic(m.i)}<span>${esc(m.s)}</span>${m.n?`<i>${m.n}</i>`:''}</a>`).join(''); };
+    t.innerHTML=xs.map(m=>`<a href="#${m.r}" class="${m.on?'on':''}" aria-label="${esc(m.l)}${m.n?', '+m.n+' việc chờ bạn':''}">${ic(m.i)}<span>${esc(m.l)}</span>${m.n?`<i>${m.n}</i>`:''}</a>`).join(''); };
 }
 /* Ô tìm nhanh vẫn tìm đủ mọi mục dù menu đã gọn */
 { const _f=moiFindItems; moiFindItems=function(q){ const o=_f(q); if(!khOn()) return o;
     const k=moiKhongDau(q).trim().split(/\s+/).filter(Boolean), cum=k.join(' '), hit=s=>{ const x=moiKhongDau(s); return k.every(w=>x.includes(w)); }, d=x=>{ const l=moiKhongDau(x.l); return !cum?0:l.startsWith(cum)?2:l.includes(cum)?1:0; };
-    const all=[{r:'trang-chu',l:'Trang chủ',g:''},...KH.flatMap(b=>[{r:'k-'+b.k,l:b.l,g:'Khối'},...khItems(b.k).map(r=>({r,l:khLabel(r),g:b.l}))]),...KH_TOOLS.filter(khShow).map(r=>({r,l:khLabel(r),g:'Tiện ích'}))]
+    const all=[{r:'trang-chu',l:'Trang chủ',g:''},{r:'quy-trinh',l:'Quy trình',g:''},{r:'ung-dung',l:'Ứng dụng',g:''},...KH.flatMap(b=>khItems(b.k).map(r=>({r,l:khLabel(r),g:b.l})))]
       .map(x=>({...x, act:x.r==='giao-dien'?'appearance':x.r==='ho-so'?'hs-me':'', x:MOI_IC[x.r]||['doc',1]}));
     return {fn:all.filter(x=>hit(x.l+' '+x.g)).sort((a,b)=>d(b)-d(a)), pj:o.pj}; }; }
 
@@ -218,9 +253,9 @@ function khNotes(c,r){
   return `<button type="button" class="khb-q" data-act="khb-note" aria-expanded="${open}" aria-controls="kh_notes" aria-label="Ghi chú của trang này" title="Ghi chú của trang này">?</button>`;
 }
 ACT['khb-note']=(_,el)=>{ const b=$('#kh_notes'); if(!b) return; b.hidden=!b.hidden; S.khq=b.hidden?'':S.route; el.setAttribute('aria-expanded',!b.hidden); };
-{ const _i=introAdd; introAdd=function(c,r){ _i(c,r); if(!khOn()||r==='trang-chu') return;
-    let q=''; try{ q=khNotes(c,r); }catch(e){ console.error(e); } const b=/^k-/.test(r)?null:khOf(r);
-    c.insertAdjacentHTML('afterbegin',`<div class="khb-back"><a href="#trang-chu">${ic('home')}<span>Trang chủ</span></a>${b?`<a href="#k-${b.k}"><span aria-hidden="true">‹</span><span>${esc(b.l)}</span></a>`:''}<span class="grow"></span>${q}</div>`); }; }
+{ const _i=introAdd; introAdd=function(c,r){ _i(c,r); if(!khOn()||KH_ROOT[r]) return;
+    let q=''; try{ q=khNotes(c,r); }catch(e){ console.error(e); } const b=khRoot();
+    c.insertAdjacentHTML('afterbegin',`<div class="khb-back"><a href="#${b}"><span aria-hidden="true">‹</span><span>${KH_ROOT[b][0]}</span></a><span class="grow"></span>${q}</div>`); }; }
 
 /* ---- Đề xuất chi tiền gắn dự án: thêm ô Dự án, hiện tên dự án trên thẻ đề xuất */
 const KH_PJ=['Thanh toán','Tạm ứng','Xăng xe'];

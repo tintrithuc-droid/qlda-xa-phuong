@@ -14,14 +14,17 @@ public static class DongViec
     public const string DuAn = "duan", Viec = "viec", Tien = "tien", Duyet = "duyet", Nguoi = "nguoi", Lich = "lich";
 
     /// <summary>S: 1 xong, 0 đang ở bước này, 2 chưa tới. Auto: phần mềm tự ghi.</summary>
-    public record Step(string T, string Khoi, string[] Ids, string Who, int S, bool Auto = false);
+    public record Step(string T, string Khoi, string[] Ids, string Who, int S, bool Auto = false, DateTime? At = null);
     public class Flow
     {
+        /// <summary>N, Sub: tên ngắn và dòng phụ trên Trang chủ, bảng Quy trình; T: câu đầy đủ dùng khi nhắc. Link: việc gốc của một lượt xin ý kiến.</summary>
+        public string N = "", Sub = "", Link = "", From = "", Board = ""; public int Col; public decimal? Money; public List<(string K, string V)> Info = new();
         public string Id = "", T = "", P = "", Due = ""; public bool Bad; public DateOnly? Day;
         public List<Step> Steps = new(); public string Act = "", ActL = "";
         /// <summary>Người có liên quan (ngoài người đang giữ và Ban giám đốc). OnlyHolder: việc chưa trễ, chỉ hiện với người đang giữ.</summary>
-        public HashSet<string> Involved = new(); public bool OnlyHolder;
-        public Step Cur => Steps.First(s => s.S == 0);
+        public HashSet<string> Involved = new(); public bool OnlyHolder, Private;
+        public bool Open => Steps.Any(s => s.S == 0);
+        public Step Cur => Steps.FirstOrDefault(s => s.S == 0) ?? Steps.Last(s => s.S == 1);
     }
 
     public class Ctx
@@ -29,10 +32,16 @@ public static class DongViec
         public NhacViec.Ctx N = null!; public PaySettings Ps = null!; public List<Fund> Funds = new(); public Dictionary<string, decimal> Balance = new();
         public List<Request> Unpaid = new(), Rejected = new(); public Dictionary<string, string> Projects = new();
         public HashSet<string> Admins = new(), Accountants = new(), Off = new(); public List<TaskLog> Ext = new();
+        public Dictionary<string, List<Yk>> Opinions = new();
         public bool SeeAll(string uid) => N.Directors.Contains(uid) || Admins.Contains(uid);
         public Employee? Emp(string? id) => id is null ? null : N.EmpById.GetValueOrDefault(id);
         public string Name(string? uid) => uid is null ? "" : N.Names.GetValueOrDefault(uid) ?? "";
     }
+
+    /// <summary>Bản 1.10.52: xin ý kiến người khác về một việc đang giữ (nút Chuyển tiếp). B: bước lúc hỏi; việc sang bước khác thì câu hỏi hết hiệu lực. Lưu ở Settings "dong-yk:{mã việc}".</summary>
+    public record Yk(string Id, string By, string To, string Q, DateTime At, string B, string? A = null, DateTime? AAt = null);
+    public const string YkKey = "dong-yk:";
+    public static List<Yk> YkRead(string? v) { try { return string.IsNullOrEmpty(v) ? new() : System.Text.Json.JsonSerializer.Deserialize<List<Yk>>(v) ?? new(); } catch (System.Text.Json.JsonException) { return new(); } }
 
     public static async Task<Ctx> Load(AppDbContext db, DateOnly today)
     {
@@ -47,17 +56,20 @@ public static class DongViec
         c.Rejected = await db.Requests.AsNoTracking().Where(r => r.Status == "Từ chối" && r.DecidedAt >= since).ToListAsync();
         c.Projects = await db.Projects.AsNoTracking().ToDictionaryAsync(p => p.Id, p => p.Name);
         c.Ext = await db.TaskLogs.AsNoTracking().Where(l => l.Kind == "xin-gia-han" && l.State == "Chờ duyệt").ToListAsync();
+        c.Opinions = (await db.Settings.AsNoTracking().Where(x => x.Key.StartsWith(YkKey)).ToListAsync()).ToDictionary(x => x.Key[YkKey.Length..], x => YkRead(x.Value));
         var groups = await db.Groups.AsNoTracking().ToListAsync();
         var users = await db.Users.AsNoTracking().Where(u => u.Active && u.GroupId != null).Select(u => new { u.Id, u.GroupId }).ToListAsync();
         var adm = groups.Where(g => g.Admin).Select(g => g.Id).ToHashSet();
         var acc = groups.Where(g => !g.Admin && g.Perms.TryGetValue("luong", out var v) && v == "edit").Select(g => g.Id).ToHashSet();
         c.Admins = users.Where(u => adm.Contains(u.GroupId!)).Select(u => u.Id).ToHashSet();
         c.Accountants = users.Where(u => acc.Contains(u.GroupId!) && !c.Off.Contains(u.Id)).Select(u => u.Id).ToHashSet();
+        // Giám đốc cũng có quyền sửa lương nhưng không giữ bước chi tiền khi đã có kế toán
+        if (c.Accountants.Any(u => !c.N.Directors.Contains(u))) c.Accountants.RemoveWhere(c.N.Directors.Contains);
         return c;
     }
 
     private static string Short(string? s, int n = 90) { s = (s ?? "").Trim(); return s.Length > n ? s[..(n - 1)] + "…" : s; }
-    public static string Vnd(decimal? v) => (v ?? 0).ToString("#,0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + " đ";
+    public static string Vnd(decimal? v) => (v ?? 0).ToString("#,0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + "\u00a0đ";
 
     // ---------- ai giữ việc
     private static string[] Bosses(Ctx c) { var d = c.N.Directors.Where(u => !c.Off.Contains(u)).ToArray(); return d.Length > 0 ? d : c.Admins.ToArray(); }
@@ -128,7 +140,8 @@ public static class DongViec
     private static string DueText(int left) => left < 0 ? $"Trễ {-left} ngày" : left == 0 ? "Hạn hôm nay" : $"Còn {left} ngày";
 
     /// <summary>Mọi dòng việc đang mở của đơn vị.</summary>
-    public static List<Flow> All(Ctx c)
+    /// <param name="board">cho bảng Quy trình: lấy cả việc đang làm chưa tới ngày nhắc.</param>
+    public static List<Flow> All(Ctx c, bool board = false)
     {
         var res = new List<Flow>(); var n = c.N; var today = n.Today;
         var extByTask = c.Ext.GroupBy(l => l.TaskId).ToDictionary(g => g.Key, g => g.OrderByDescending(l => l.At).First());
@@ -138,7 +151,8 @@ public static class DongViec
             var p = t.ProjectId is not null && c.Projects.TryGetValue(t.ProjectId, out var pn) ? pn : "Việc nội bộ";
             var inv = new HashSet<string>(rv) { t.AssigneeUserId! }; if (t.AssignedByUserId is { } ab) inv.Add(ab);
             foreach (var h in HeadsOf(c, DeptOf(c, t.AssigneeUserId), null)) inv.Add(h);
-            Flow F(string id, string due, bool bad, string act, string actL, params Step[] st) => new() { Id = id, T = Short(t.Name, 140), P = p, Due = due, Bad = bad, Day = t.Due, Act = act, ActL = actL, Steps = st.ToList(), Involved = inv };
+            Flow F(string id, string due, bool bad, string act, string actL, params Step[] st) => new() { Id = id, T = Short(t.Name, 140), N = Short(t.Name, 140), Sub = p, Board = id.StartsWith("viec:") ? "sp" : "", Col = act.StartsWith("nghiem-thu|") ? 1 : 0, Info = TaskInfo(c, t, p),
+                From = act.StartsWith("nop|") ? t.AssignedByUserId ?? t.AssigneeUserId! : t.AssigneeUserId!, P = p, Due = due, Bad = bad, Day = t.Due, Act = act, ActL = actL, Steps = st.ToList(), Involved = inv };
             var open = ViecController.Open.Contains(t.Status ?? "Chưa bắt đầu");
             if (ViecController.PendingReview(t, today, n.Vs, n.Containers))
                 res.Add(F("viec:" + t.Id, WaitText(t.ReportedAt is { } ra ? Waited(c, ra) : t.DoneDate is { } dd ? Math.Max(0, today.DayNumber - dd.DayNumber) : 0), false, "nghiem-thu|" + t.Id, "Nghiệm thu",
@@ -146,11 +160,12 @@ public static class DongViec
             else if (open && extByTask.TryGetValue(t.Id, out var x))
                 res.Add(F("viec:" + t.Id, WaitText(Waited(c, x.At)), t.Due < today, "xem|" + t.Id, "Duyệt gia hạn",
                     S(c, "Xin gia hạn", Viec, me, 1), S(c, "Duyệt gia hạn", Viec, rv, 0), S(c, "Nộp sản phẩm", Viec, me, 2)));
-            else if (open && t.Due is { } due && due.DayNumber - today.DayNumber <= n.RemindDays)
+            else if (open && (board || t.Due is { } d0 && d0.DayNumber - today.DayNumber <= n.RemindDays))
             {
-                var f = F("viec:" + t.Id, DueText(due.DayNumber - today.DayNumber), due < today, "nop|" + t.Id, "Nộp sản phẩm",
+                var late = t.Due < today;
+                var f = F("viec:" + t.Id, t.Due is { } due ? DueText(due.DayNumber - today.DayNumber) : "Chưa có hạn", late, "nop|" + t.Id, "Nộp sản phẩm",
                     self ? new[] { S(c, "Hoàn thành", Viec, me, 0) } : new[] { S(c, "Nộp sản phẩm", Viec, me, 0), S(c, "Nghiệm thu", Viec, rv, 2), Auto("Tính KPI", Viec) });
-                f.OnlyHolder = due >= today; res.Add(f);
+                f.OnlyHolder = !late; res.Add(f);
             }
             if (t.Arising && t.ArisingConfirmedAt is null && open)
                 res.Add(F("xacnhan:" + t.Id, WaitText(0), false, "xem|" + t.Id, "Xác nhận việc", S(c, "Tự tạo việc", Viec, me, 1), S(c, "Xác nhận", Viec, rv, 0), S(c, "Nộp sản phẩm", Viec, me, 2)));
@@ -159,15 +174,15 @@ public static class DongViec
         foreach (var r in n.Pending)
         {
             var uid = c.Emp(r.EmployeeId)?.UserId; var ap = Approvers(c, r); var w = Waited(c, r.UpdatedAt ?? r.CreatedAt);
-            var f = new Flow { Id = "dx:" + r.Id, T = Title(c, r), P = Sub(c, r), Due = WaitText(w), Bad = w >= 3, Act = "duyet|" + r.Id, ActL = "Duyệt" };
-            f.Steps.Add(S(c, "Gửi đề xuất", Duyet, uid is null ? Array.Empty<string>() : new[] { uid }, 1)); f.Steps.Add(S(c, "Duyệt", Duyet, ap, 0)); f.Steps.AddRange(After(c, r, 2));
+            var f = new Flow { Id = "dx:" + r.Id, T = Title(c, r), P = Sub(c, r), Due = WaitText(w), Bad = w >= 3, Act = "duyet|" + r.Id, ActL = "Duyệt" }; Req(c, f, r, ap.Length > 0 && ap.All(u => c.N.Directors.Contains(u) || c.Admins.Contains(u)) ? 2 : 1);
+            f.Steps.Add(S(c, "Gửi đề xuất", Duyet, uid is null ? Array.Empty<string>() : new[] { uid }, 1) with { At = r.CreatedAt }); f.Steps.Add(S(c, "Duyệt", Duyet, ap, 0)); f.Steps.AddRange(After(c, r, 2));
             if (uid is not null) f.Involved.Add(uid); res.Add(f);
         }
         foreach (var r in c.Rejected.Where(r => c.Emp(r.EmployeeId)?.UserId is not null))
         {
             var uid = c.Emp(r.EmployeeId)!.UserId!;
-            res.Add(new Flow { Id = "dx:" + r.Id, T = Title(c, r), P = "Không duyệt" + (string.IsNullOrWhiteSpace(r.DecisionNote) ? "" : ": " + Short(r.DecisionNote, 80)), Due = "Trả lại", Act = "sua|" + r.Id, ActL = "Sửa và gửi lại", OnlyHolder = true,
-                Steps = { S(c, "Sửa và gửi lại", Duyet, new[] { uid }, 0), S(c, "Duyệt", Duyet, Approvers(c, r), 2) } });
+            var f = new Flow { Id = "dx:" + r.Id, T = Title(c, r), P = "Không duyệt" + (string.IsNullOrWhiteSpace(r.DecisionNote) ? "" : ": " + Short(r.DecisionNote, 80)), Due = "Trả lại", Act = "sua|" + r.Id, ActL = "Sửa và gửi lại", OnlyHolder = true,
+                Steps = { S(c, "Sửa và gửi lại", Duyet, new[] { uid }, 0), S(c, "Duyệt", Duyet, Approvers(c, r), 2) } }; Req(c, f, r, 0); f.Sub = f.P; if (r.ApproverUserId is { } au) f.Involved.Add(au); res.Add(f);
         }
 
         // đã duyệt, chờ người giữ quỹ chi (hoặc ghi nhập)
@@ -177,9 +192,9 @@ public static class DongViec
             foreach (var r in g)
             {
                 var uid = c.Emp(r.EmployeeId)?.UserId; var w = Waited(c, r.DecidedAt); var isIn = r.Type == "Nhập quỹ";
-                var f = new Flow { Id = "dx:" + r.Id, T = Title(c, r), P = Sub(c, r), Due = WaitText(w), Bad = w >= 7, Act = $"{(isIn ? "nhap" : "chi")}|{r.Id}|{fund?.Id}", ActL = isIn ? "Ghi nhập quỹ" : "Chi tiền" };
-                f.Steps.Add(S(c, "Gửi đề xuất", Duyet, uid is null ? Array.Empty<string>() : new[] { uid }, 1));
-                f.Steps.Add(new Step("Duyệt", Duyet, r.ApproverUserId is null ? Array.Empty<string>() : new[] { r.ApproverUserId }, r.ApproverName ?? "", 1)); f.Steps.AddRange(After(c, r, 0));
+                var f = new Flow { Id = "dx:" + r.Id, T = Title(c, r), P = Sub(c, r), Due = WaitText(w), Bad = w >= 7, Act = $"{(isIn ? "nhap" : "chi")}|{r.Id}|{fund?.Id}", ActL = isIn ? "Ghi nhập quỹ" : "Chi tiền" }; Req(c, f, r, 3);
+                f.Steps.Add(S(c, "Gửi đề xuất", Duyet, uid is null ? Array.Empty<string>() : new[] { uid }, 1) with { At = r.CreatedAt });
+                f.Steps.Add(new Step("Duyệt", Duyet, r.ApproverUserId is null ? Array.Empty<string>() : new[] { r.ApproverUserId }, r.ApproverName ?? "", 1, false, r.DecidedAt)); f.Steps.AddRange(After(c, r, 0));
                 if (uid is not null) f.Involved.Add(uid); if (r.ApproverUserId is not null) f.Involved.Add(r.ApproverUserId);
                 res.Add(f);
             }
@@ -187,7 +202,7 @@ public static class DongViec
             var need = pays.Sum(r => r.Amount ?? 0); var bal = c.Balance.GetValueOrDefault(fund.Id); var lack = need - bal;
             var asked = n.Pending.Concat(c.Unpaid).Any(r => r.Type == "Nhập quỹ" && FundOf(c, r)?.Id == fund.Id);
             if (lack > 0 && !asked)
-                res.Add(new Flow { Id = "quy:" + fund.Id, T = $"{fund.Name} thiếu {Vnd(lack)} để chi {pays.Count} đề xuất đã duyệt", P = "Tồn " + Vnd(bal), Due = "Cần nhập quỹ", Bad = true, Act = $"nhapquy|{lack:0}|{fund.Id}", ActL = "Đề xuất nhập quỹ",
+                res.Add(new Flow { Id = "quy:" + fund.Id, N = $"{fund.Name} thiếu {Vnd(lack)}", Sub = $"Chờ chi {pays.Count} đề xuất · tồn {Vnd(bal)}", Board = "tt", Money = lack, Info = { ("Quỹ", fund.Name), ("Tồn quỹ", Vnd(bal)), ("Chờ chi", $"{Vnd(need)} ({pays.Count} đề xuất)"), ("Còn thiếu", Vnd(lack)) }, T = $"{fund.Name} thiếu {Vnd(lack)} để chi {pays.Count} đề xuất đã duyệt", P = "Tồn " + Vnd(bal), Due = "Cần nhập quỹ", Bad = true, Act = $"nhapquy|{lack:0}|{fund.Id}", ActL = "Đề xuất nhập quỹ",
                     Steps = { new Step("Đề xuất đã duyệt", Duyet, Array.Empty<string>(), $"{pays.Count} đề xuất", 1), S(c, "Đề xuất nhập quỹ", Tien, kp, 0), S(c, "Duyệt nhập quỹ", Duyet, Bosses(c), 2), S(c, "Chi tiền", Tien, kp, 2) } });
         }
 
@@ -196,20 +211,106 @@ public static class DongViec
         {
             var ids = g.Key.Mgr != "" ? new[] { g.Key.Mgr } : n.Heads.Where(u => !c.Off.Contains(u)).ToArray() is { Length: > 0 } h ? h : Bosses(c);
             if (g.Key.No && g.Count() > 1)
-            { res.Add(new Flow { Id = "hdso:" + g.Key.Mgr, T = $"{g.Count()} hợp đồng chưa có số hoặc ngày ký", P = "Dữ liệu dự án", Due = "Bổ sung", Act = "cb|", ActL = "Mở danh sách", Involved = n.Heads.ToHashSet(), Steps = { S(c, "Bổ sung số, ngày ký", DuAn, ids, 0) } }); continue; }
+            { res.Add(new Flow { Id = "hdso:" + g.Key.Mgr, N = $"{g.Count()} hợp đồng chưa có số hoặc ngày ký", Sub = "Dữ liệu dự án", T = $"{g.Count()} hợp đồng chưa có số hoặc ngày ký", P = "Dữ liệu dự án", Due = "Bổ sung", Act = "cb|", ActL = "Mở danh sách", Involved = n.Heads.ToHashSet(), Steps = { S(c, "Bổ sung số, ngày ký", DuAn, ids, 0) } }); continue; }
             foreach (var a in g)
             {
                 var cid = (a.It.Id ?? "").Split(':')[0]; var due = DateOnly.TryParse(a.It.Due, out var dd) ? dd : (DateOnly?)null;
-                var f = new Flow { Id = "hd:" + a.It.Id, T = a.It.Text, P = c.Projects.GetValueOrDefault(a.ProjectId) ?? "", Due = due is { } x ? DueText(x.DayNumber - today.DayNumber) : "Bổ sung", Day = due, Bad = a.It.Lvl == "bad", Act = "hd|" + cid, ActL = "Mở hợp đồng", Involved = n.Heads.ToHashSet() };
+                var f = new Flow { Id = "hd:" + a.It.Id, T = a.It.Text, P = c.Projects.GetValueOrDefault(a.ProjectId) ?? "", Due = due is { } x ? DueText(x.DayNumber - today.DayNumber) : "Bổ sung", Day = due, Bad = a.It.Lvl == "bad", Act = "hd|" + cid, ActL = "Mở hợp đồng", Involved = n.Heads.ToHashSet(), N = a.It.Text, Sub = c.Projects.GetValueOrDefault(a.ProjectId) ?? "", Board = g.Key.No ? "" : "sp", Col = 2, Info = { ("Dự án", c.Projects.GetValueOrDefault(a.ProjectId) ?? "") } };
                 if (g.Key.No) f.Steps.Add(S(c, "Bổ sung số, ngày ký", DuAn, ids, 0));
                 else { f.Steps.Add(S(c, "Nghiệm thu hoặc gia hạn", DuAn, ids, 0)); f.Steps.Add(S(c, "Thanh toán", Tien, c.Accountants.Count > 0 ? c.Accountants.ToArray() : Bosses(c), 2)); }
                 res.Add(f);
             }
         }
+        // xin ý kiến: người được hỏi thấy ở "Chờ tôi", người hỏi thấy ở "Đang theo dõi"; việc gốc vẫn do người đang giữ quyết định
+        foreach (var f in res.Where(f => f.Open && c.Opinions.ContainsKey(f.Id)).ToList())
+            foreach (var y in c.Opinions[f.Id].Where(y => y.A is null && y.B == f.Cur.T && !c.Off.Contains(y.To)))
+                res.Add(new Flow { Id = "yk:" + y.Id, Link = f.Id, T = f.T, N = f.N, P = Short($"{c.Name(y.By)} hỏi: {y.Q}", 120), Sub = Short($"{c.Name(y.By)} hỏi: {y.Q}", 120), From = y.By, Due = WaitText(Waited(c, y.At)), Bad = Waited(c, y.At) >= 3, Act = "ykien|" + f.Id, ActL = "Cho ý kiến", Private = true, Involved = { y.By },
+                    Steps = { S(c, "Xin ý kiến", Duyet, new[] { y.By }, 1), S(c, "Cho ý kiến", Duyet, new[] { y.To }, 0), S(c, f.Cur.T, f.Cur.Khoi, new[] { y.By }, 2) } });
         return res;
     }
 
-    public static bool Sees(Ctx c, Flow f, string uid) => f.Cur.Ids.Contains(uid) || (!f.OnlyHolder && (f.Involved.Contains(uid) || c.SeeAll(uid)));
+    // ---------- bảng Quy trình, trang chi tiết
+    private static string Name1(Ctx c, Request r) => c.Emp(r.EmployeeId)?.Name ?? "";
+    private static bool IsMoney(Request r) => QuyController.MoneyTypes.Contains(r.Type) || r.Type == "Nhập quỹ";
+    private static void Req(Ctx c, Flow f, Request r, int col)
+    {
+        var what = Short(!string.IsNullOrWhiteSpace(r.Title) ? r.Title : r.Reason, 70); var pj = r.ProjectId is not null ? c.Projects.GetValueOrDefault(r.ProjectId) : null; var money = IsMoney(r);
+        f.Board = money ? "tt" : "np"; f.Col = col; f.Money = r.Amount; f.From = c.Emp(r.EmployeeId)?.UserId ?? "";
+        f.N = money ? (what.Length > 0 ? what : r.Type) : $"{Name1(c, r)}: {char.ToLower(r.Type[0])}{r.Type[1..]}" + (string.IsNullOrWhiteSpace(r.Place) ? "" : " " + Short(r.Place, 40));
+        f.Sub = money ? string.Join(" · ", new[] { r.Type, pj, r.Amount is > 0 ? Vnd(r.Amount) : null }.Where(x => !string.IsNullOrEmpty(x))) : Sub(c, r);
+        void I(string k, string? v) { if (!string.IsNullOrWhiteSpace(v)) f.Info.Add((k, v!)); }
+        I("Người gửi", Name1(c, r)); I("Loại", r.Type); I("Dự án", pj); if (r.Amount is > 0) I("Số tiền", Vnd(r.Amount));
+        if (!money || r.FromAt is not null) { var t = Sub(c, r); if (r.FromAt is not null && t != r.Code && t != pj) I("Thời gian", t); }
+        if (r.Hours is > 0) I(r.Type == "Xăng xe" ? "Số km" : "Số giờ", r.Hours.Value.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")));
+        I("Nơi đến", r.Place); I("Nội dung", r.Title); I("Lý do", r.Reason); if (r.Status == "Từ chối") I("Lý do trả lại", r.DecisionNote); else I("Ý kiến duyệt", r.DecisionNote); I("Số phiếu", r.Code);
+    }
+    private static List<(string, string)> TaskInfo(Ctx c, ProjectTask t, string p)
+    {
+        var xs = new List<(string, string)> { ("Người làm", c.Name(t.AssigneeUserId)) }; void I(string k, string? v) { if (!string.IsNullOrWhiteSpace(v)) xs.Add((k, v!)); }
+        I("Người giao", c.Name(t.AssignedByUserId)); I("Dự án", p); I("Sản phẩm", t.Deliverable); I("Tiêu chí đạt", t.Criteria); I("Hạn", t.Due?.ToString("dd/MM/yyyy")); I("Nộp ngày", t.DoneDate?.ToString("dd/MM/yyyy")); I("Ghi chú", Short(t.Note, 600)); return xs;
+    }
+    private static Flow DoneReq(Ctx c, Request r)
+    {
+        var uid = c.Emp(r.EmployeeId)?.UserId; var pay = QuyController.ViaPayroll(r, c.Ps); var cancel = r.Status == "Đã hủy";
+        var f = new Flow { Id = "dx:" + r.Id, T = Title(c, r), P = Sub(c, r), Due = cancel ? "Đã hủy" : r.PaidAt is { } pa ? $"{(r.Type == "Nhập quỹ" ? "Đã nhập" : "Đã chi")} {VnTime.ToVn(pa):dd/MM}" : pay ? "Trả qua lương" : "Đã duyệt" }; Req(c, f, r, IsMoney(r) ? 4 : 3);
+        f.Steps.Add(S(c, "Gửi đề xuất", Duyet, uid is null ? Array.Empty<string>() : new[] { uid }, 1) with { At = r.CreatedAt });
+        if (cancel) return f;
+        f.Steps.Add(new Step("Duyệt", Duyet, r.ApproverUserId is null ? Array.Empty<string>() : new[] { r.ApproverUserId }, r.ApproverName ?? "", 1, false, r.DecidedAt));
+        foreach (var x in After(c, r, 1)) f.Steps.Add(x.Auto ? x with { S = x.T is "Trả qua lương" or "Cộng vào lương" && r.PaidAt is null ? 2 : 1 } : x with { At = r.PaidAt, Who = r.PaidByName ?? x.Who });
+        return f;
+    }
+    private static Flow DoneTask(Ctx c, ProjectTask t)
+    {
+        var p = t.ProjectId is not null && c.Projects.TryGetValue(t.ProjectId, out var pn) ? pn : "Việc nội bộ"; var me = t.AssigneeUserId is { } u ? new[] { u } : Array.Empty<string>();
+        var f = new Flow { Id = "viec:" + t.Id, T = Short(t.Name, 140), N = Short(t.Name, 140), P = p, Sub = p, Board = "sp", Col = 4, From = t.AssigneeUserId ?? "", Due = t.Status == "Đã hủy" ? "Đã hủy" : t.DoneDate is { } d ? $"Xong {d:dd/MM}" : "Xong", Info = TaskInfo(c, t, p) };
+        f.Steps.Add(S(c, ViecController.NoReviewer(t) ? "Hoàn thành" : "Nộp sản phẩm", Viec, me, 1)); if (!ViecController.NoReviewer(t) && t.Status != "Đã hủy") { f.Steps.Add(S(c, "Nghiệm thu", Viec, Reviewers(c, t), 1)); f.Steps.Add(Auto("Tính KPI", Viec) with { S = 1 }); }
+        if (t.AssignedByUserId is { } ab) f.Involved.Add(ab); foreach (var h in HeadsOf(c, DeptOf(c, t.AssigneeUserId), null)) f.Involved.Add(h); return f;
+    }
+    /// <summary>Đợt thanh toán hợp đồng dự án (hồ sơ đang Chờ duyệt đã có ở quy trình trình duyệt, không lặp lại).</summary>
+    private static Flow PayFlow(Ctx c, Payment p, Contract? k, string? pid)
+    {
+        var acc = c.Accountants.Count > 0 ? c.Accountants.ToArray() : Bosses(c); var paid = p.Status == "Đã thanh toán"; var pj = pid is null ? "" : c.Projects.GetValueOrDefault(pid) ?? ""; var no = string.IsNullOrWhiteSpace(k?.Number) ? "chưa có số" : k!.Number;
+        var f = new Flow { Id = "tt:" + p.Id, N = $"{p.Kind ?? "Thanh toán"} HĐ {no}", T = $"{p.Kind ?? "Thanh toán"} {Vnd(p.Amount)}, HĐ {no}", P = pj, Sub = string.Join(" · ", new[] { pj, Vnd(p.Amount) }.Where(x => x != "")), Money = p.Amount, Board = "sp", Col = paid ? 4 : 3, Involved = c.N.Heads.ToHashSet(),
+            Due = paid ? (p.PaidDate is { } d ? $"Xong {d:dd/MM}" : "Xong") : p.Date is { } dd ? WaitText(Math.Max(0, c.N.Today.DayNumber - dd.DayNumber)) : "Chờ thanh toán", Act = "tt|" + p.ContractId, ActL = "Mở thanh toán", Info = { ("Dự án", pj), ("Hợp đồng", no), ("Số tiền", Vnd(p.Amount)), ("Trạng thái", p.Status ?? "") } };
+        if (!string.IsNullOrWhiteSpace(p.Content)) f.Info.Add(("Nội dung", p.Content!));
+        f.Steps.Add(new Step("Lập hồ sơ thanh toán", DuAn, Array.Empty<string>(), "", 1)); f.Steps.Add(S(c, "Thanh toán", Tien, acc, paid ? 1 : 0)); return f;
+    }
+
+    /// <summary>Mọi việc trên ba bảng quy trình: đang chạy, và việc xong trong 7 ngày.</summary>
+    public static async Task<List<Flow>> Board(AppDbContext db, Ctx c)
+    {
+        var res = All(c, true); var today = c.N.Today; var from = today.AddDays(-7); var utc = VnTime.ToUtc(from.ToDateTime(TimeOnly.MinValue)); var now = VnTime.ToUtc(today.ToDateTime(TimeOnly.MinValue)); var have = res.Select(f => f.Id).ToHashSet();
+        var rs = await db.Requests.AsNoTracking().Where(r => r.Status == "Đã duyệt" && (r.DecidedAt >= utc || r.PaidAt >= utc || r.ToAt >= now)).ToListAsync();
+        res.AddRange(rs.Where(r => !have.Contains("dx:" + r.Id) && (!IsMoney(r) || r.PaidAt >= utc || r.DecidedAt >= utc)).Select(r => DoneReq(c, r)));
+        var ts = await db.Tasks.AsNoTracking().Where(t => t.Status == "Hoàn thành" && t.DoneDate >= from && t.AssigneeUserId != null).ToListAsync();
+        res.AddRange(ts.Where(t => !have.Contains("viec:" + t.Id) && !c.N.Containers.Contains(t.Id)).Select(t => DoneTask(c, t)));
+        var ps = await db.Payments.AsNoTracking().Where(p => p.Status != "Từ chối" && p.Status != "Chờ duyệt" && (p.Status != "Đã thanh toán" || p.PaidDate >= from)).ToListAsync();
+        res.AddRange(await Pays(db, c, ps)); return res;
+    }
+    /// <summary>Đợt thanh toán hợp đồng chưa chi: người thanh toán thấy ở "Chờ tôi" trên Trang chủ, khớp với cột "Thanh toán hợp đồng" của bảng Quy trình.</summary>
+    public static async Task<IEnumerable<Flow>> OpenPays(AppDbContext db, Ctx c) => await Pays(db, c, await db.Payments.AsNoTracking().Where(p => p.Status != "Từ chối" && p.Status != "Chờ duyệt" && p.Status != "Đã thanh toán").ToListAsync());
+    private static async Task<IEnumerable<Flow>> Pays(AppDbContext db, Ctx c, List<Payment> ps)
+    {
+        if (ps.Count == 0) return Array.Empty<Flow>(); var ids = ps.Select(p => p.ContractId).Distinct().ToList();
+        var ks = await db.Contracts.AsNoTracking().Where(k => ids.Contains(k.Id)).ToDictionaryAsync(k => k.Id); var pk = await db.Packages.AsNoTracking().ToDictionaryAsync(k => k.Id, k => k.ProjectId);
+        return ps.Select(p => { var k = p.ContractId is null ? null : ks.GetValueOrDefault(p.ContractId); return PayFlow(c, p, k, k?.ProjectId ?? (k?.PackageId is { } g ? pk.GetValueOrDefault(g) : null)); });
+    }
+    /// <summary>Một việc theo mã, kể cả việc đã xong từ lâu (mở từ tin nhắc cũ).</summary>
+    public static async Task<Flow?> One(AppDbContext db, Ctx c, string id)
+    {
+        if (All(c, true).FirstOrDefault(f => f.Id == id) is { } f) return f; var i = id.IndexOf(':'); if (i < 0) return null; var key = id[(i + 1)..];
+        return id[..i] switch
+        {
+            "dx" => await db.Requests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == key && (r.Status == "Đã duyệt" || r.Status == "Đã hủy")) is { } r ? DoneReq(c, r) : null,
+            "viec" or "xacnhan" => await db.Tasks.AsNoTracking().FirstOrDefaultAsync(t => t.Id == key) is { } t && (t.Status is "Hoàn thành" or "Đã hủy") ? DoneTask(c, t) : null,
+            "tt" => (await Pays(db, c, await db.Payments.AsNoTracking().Where(p => p.Id == key).ToListAsync())).FirstOrDefault(),
+            _ => null
+        };
+    }
+    /// <summary>Ai xem được một việc trên bảng: người đã giữ hoặc đang giữ, người có liên quan, Ban giám đốc.</summary>
+    public static bool SeesBoard(Ctx c, Flow f, string uid) => f.Steps.Any(s => s.S != 2 && s.Ids.Contains(uid)) || f.Involved.Contains(uid) || (!f.Private && c.SeeAll(uid));
+
+    public static bool Sees(Ctx c, Flow f, string uid) => f.Cur.Ids.Contains(uid) || (!f.OnlyHolder && (f.Involved.Contains(uid) || (!f.Private && c.SeeAll(uid))));
     /// <summary>Nội dung nhắc người đang giữ việc; cũng dùng để biết hôm nay đã nhắc chưa.</summary>
     public static string Nudge(Flow f) => Short($"{f.Cur.T}: {f.T}", 400);
 
@@ -220,7 +321,7 @@ public static class DongViec
         {
             if ((await BrandingController.Load(db)).GetValueOrDefault("home") as string != "khoi") return;
             var c = await Load(db, DateOnly.FromDateTime(VnTime.Now)); var f = All(c).FirstOrDefault(x => x.Id == flowId); if (f is null) return;
-            foreach (var u in f.Cur.Ids.Where(u => u != byUid)) await WebPush.SendUser(db, u, new { title = f.Cur.T, body = f.T, url = "/#trang-chu", tag = "dong-" + f.Id }, log);
+            foreach (var u in f.Cur.Ids.Where(u => u != byUid)) await WebPush.SendUser(db, u, new { title = f.Cur.T, body = f.T, url = "/#ct/" + f.Id, tag = "dong-" + f.Id }, log);
         }
         catch (Exception ex) { log?.LogWarning(ex, "Không báo được người nhận bước kế {Flow}", flowId); }
     }

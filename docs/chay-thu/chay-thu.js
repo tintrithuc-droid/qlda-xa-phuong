@@ -88,7 +88,7 @@ async function makeDoc(b, file, title, lines) {
 
   // Bản 1.10.16: chạy lại bước nâng cấp một lần như lúc cài trên máy thật (đơn vị đã có dữ liệu e-work -> bật "Nhận nhiệm vụ", KPI tự động)
   if (process.env.CHAY_THU_RESTART) {
-    spawnSync('psql', ['-h', '127.0.0.1', '-U', 'qlda', '-d', DB, '-c', `delete from "Settings" where "Key" in ('upgrade:1.10.16-nhan-nhiem-vu','upgrade:1.10.17-cong-viec-mot-nguon','upgrade:1.10.17-chu-dang-nhap','upgrade:1.10.51-trang-chu-6-khoi')`], { env: { ...process.env, PGPASSWORD: 'qlda' }, encoding: 'utf8' });
+    spawnSync('psql', ['-h', '127.0.0.1', '-U', 'qlda', '-d', DB, '-c', `delete from "Settings" where "Key" in ('upgrade:1.10.16-nhan-nhiem-vu','upgrade:1.10.17-cong-viec-mot-nguon','upgrade:1.10.17-chu-dang-nhap','upgrade:1.10.52-trang-chu-moi')`], { env: { ...process.env, PGPASSWORD: 'qlda' }, encoding: 'utf8' });
     const rs = spawnSync('bash', [process.env.CHAY_THU_RESTART, DB], { encoding: 'utf8', timeout: 180000 }); console.log('Khởi động lại: ' + (rs.stdout || '').trim().split('\n').pop());
     const vs = await J(r.get(BASE + '/api/vp/settings', { headers: H })); const ks = await J(r.get(BASE + '/api/vp/kpi-settings', { headers: H }));
     report.upgrade = { inOnly: vs.inOnly, word: vs.word, leaveBonus: vs.leaveSeniorityBonus, kpi: [ks.auto, ks.wWork, ks.wAttendance, ks.rankCompany, ks.rankTop, ks.public] };
@@ -124,8 +124,8 @@ async function makeDoc(b, file, title, lines) {
     pg.on('pageerror', e => pageErr.push(e.message));
     pg.on('response', res => { if (res.url().includes('/api/') && res.status() >= 400) apiErr.push(res.status() + ' ' + res.url().replace(BASE, '')); });
     await pg.goto(BASE + '/#van-phong'); await pg.waitForSelector('#app', { timeout: 30000 }); await pg.waitForTimeout(1500);
-// bản 1.10.51: menu gọn thì đi qua Trang chủ, 6 trang khối và mọi mục nằm trong khối
-    const links = await pg.evaluate(() => typeof khOn === 'function' && khOn()) ? await pg.evaluate(() => [['trang-chu', 'Trang chủ'], ...KH.flatMap(b => [['k-' + b.k, 'Khối ' + b.l], ...khItems(b.k).map(x => [x, khLabel(x)])]), ...KH_TOOLS.filter(khShow).filter(x => x !== 'giao-dien').map(x => [x, khLabel(x)])].map(([href, text]) => ({ href, text, act: href === 'ho-so' ? 'hs-me' : '' })))
+// bản 1.10.52: menu 3 mục thì đi qua Trang chủ, Quy trình, Ứng dụng và mọi mục trong Ứng dụng
+    const links = await pg.evaluate(() => typeof khOn === 'function' && khOn()) ? await pg.evaluate(() => [['trang-chu', 'Trang chủ'], ['quy-trinh', 'Quy trình'], ['ung-dung', 'Ứng dụng'], ...khAll().filter(x => x !== 'giao-dien').map(x => [x, khLabel(x)])].map(([href, text]) => ({ href, text, act: href === 'ho-so' ? 'hs-me' : '' })))
       : await pg.$$eval('#nav a[href^="#"]', as => as.map(a => ({ href: a.getAttribute('href').slice(1), text: a.textContent.trim(), act: a.dataset.act || '' })).filter(a => a.href && !a.act || a.act === 'hs-me'));
     rr.menu = links.map(l => l.text);
     let i = 0;

@@ -1,50 +1,56 @@
-/* Bản 1.10.51: Trang chủ 6 khối, menu gọn, dòng việc liên thông. Màu lấy từ token của moi.css (sáng, tối đều có). */
-.khoi{display:flex; flex-direction:column; gap:16px}
+/* Bản 1.10.52: Trang chủ, Quy trình, Ứng dụng, chi tiết việc (mẫu 2). Màu lấy từ token của moi.css (sáng, tối đều có). */
+.khoi{display:flex; flex-direction:column; gap:18px}
 .khoi>*{width:100%; max-width:none; margin-inline:0; box-sizing:border-box}
-.khb-tiles{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px}
-.khb-tile{display:flex; flex-direction:column; gap:10px; min-width:0; padding:18px; border:1px solid var(--line); border-radius:16px; background:var(--panel); color:var(--ink); text-decoration:none; transition:border-color .15s, box-shadow .15s}
-.khb-tile:hover, .khb-tile:focus-visible{border-color:var(--t); box-shadow:0 6px 20px color-mix(in srgb, var(--t) 14%, transparent)}
-.khb-tn{display:flex; align-items:center; gap:10px; font-size:16px}
-.khb-tn .mi{width:40px; height:40px}
-.khb-tv{display:flex; align-items:baseline; flex-wrap:wrap; gap:2px 8px; color:var(--muted); font-size:14px}
-.khb-tv strong{font-size:30px; line-height:1.1; letter-spacing:-.02em; color:var(--ink); font-variant-numeric:tabular-nums}
-.khb-bd{align-self:flex-start; padding:4px 10px; border-radius:99px; font-size:13px; font-weight:700}
-.khb-bd.ok{background:var(--green-soft); color:var(--green)} .khb-bd.warn{background:var(--amber-soft); color:var(--amber)} .khb-bd.bad{background:var(--red-soft); color:var(--red)}
+.khoi .t1{--t:var(--tone1)} .khoi .t2{--t:var(--tone2)} .khoi .t3{--t:var(--tone3)} .khoi .t4{--t:var(--tone4)} .khoi .t5{--t:var(--tone5)}
+.khb-hi{margin:0; font-size:24px; line-height:1.25}
+.khb-two{display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:20px; align-items:start} .khb-two>div{display:flex; flex-direction:column; gap:14px; min-width:0} .khb-two .card{margin:0}
+.khb-pins{display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:8px}
+.khb-pins a{position:relative; display:flex; flex-direction:column; align-items:center; gap:8px; min-width:0; padding:10px 4px; border-radius:12px; color:var(--ink); font-size:13.5px; font-weight:600; line-height:1.3; text-align:center; text-decoration:none}
+.khb-pins a:hover{background:var(--accent-soft)} .khb-pins .mi{width:48px; height:48px; border-radius:14px; background:var(--t); color:var(--panel)}
+.khb-pins i, .khb-app i{min-width:20px; box-sizing:border-box; padding:0 6px; border-radius:99px; background:var(--red-soft); color:var(--red); font-style:normal; font-size:12.5px; font-weight:700; line-height:20px; text-align:center} .khb-pins i{position:absolute; top:4px; left:calc(50% + 12px); background:var(--red); color:var(--panel)}
 
-.khb-list{padding:16px 18px 6px}
-.khb-n{min-width:26px; padding:2px 9px; border-radius:99px; text-align:center; font-size:13px; font-weight:700; background:var(--panel2); color:var(--muted)}
+.khb-list{padding:0; overflow:hidden}
+.khb-tabs{display:flex; gap:4px; padding:6px 8px 0; border-bottom:1px solid var(--line); overflow-x:auto}
+.khb-tabs button{min-height:46px; padding:0 12px; border:0; border-bottom:3px solid transparent; background:none; color:var(--muted); font:inherit; font-size:15px; font-weight:600; white-space:nowrap; cursor:pointer}
+.khb-tabs button.bad{color:var(--red)} .khb-tabs button.on{border-color:var(--accent); color:var(--accent)}
 .khb-list ul{list-style:none; margin:0; padding:0}
-.khb-it{padding:14px 0; border-top:1px solid var(--line)}
-.khb-main{display:flex; align-items:flex-start; gap:14px}
-.khb-tx{flex:1; min-width:0}
-.khb-t{display:block; padding:0; border:0; background:none; color:var(--ink); font:inherit; font-size:15.5px; font-weight:600; line-height:1.4; text-align:left; overflow-wrap:anywhere}
-button.khb-t{cursor:pointer} button.khb-t:hover{color:var(--accent); text-decoration:underline}
-.khb-m{display:flex; flex-wrap:wrap; gap:2px 12px; margin-top:3px; font-size:13.5px; color:var(--muted)}
-.khb-m .bad{color:var(--red)} .khb-m .due{color:var(--amber)}
-.khb-ac{display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; flex:none; max-width:46%}
-.khb-ac .btn{min-height:44px}
-.khb-list .khb-st{display:flex; flex-wrap:wrap; gap:6px 4px; list-style:none; margin:10px 0 0; padding:0}
-.khb-st li{display:flex; align-items:center}
-.khb-st li+li::before{content:""; width:14px; height:2px; margin-right:4px; background:var(--line2)}
-.khb-st button{display:flex; align-items:center; gap:7px; min-height:32px; padding:3px 11px 3px 4px; border:1px solid var(--line); border-radius:99px; background:var(--panel); color:var(--muted); font:inherit; font-size:13px; cursor:pointer}
-.khb-st button:hover{border-color:var(--accent)}
-.khb-st i{display:grid; place-items:center; width:22px; height:22px; border-radius:50%; font-style:normal; font-size:11.5px; font-weight:700; background:var(--panel2)}
-.khb-st em{font-style:normal; font-weight:700}
-.khb-st .ok button{background:var(--green-soft); border-color:transparent; color:var(--green)} .khb-st .ok i{background:none}
-.khb-st .now button{background:var(--amber-soft); border-color:transparent; color:var(--amber); font-weight:600} .khb-st .now i{background:none}
-.khb-more{width:100%; min-height:44px; margin:2px 0 8px}
-.khb-none{display:flex; align-items:center; gap:12px; padding:18px; color:var(--green)} .khb-none b{color:var(--ink)}
+.khb-it{display:flex; align-items:center; gap:10px 14px; padding:12px 16px; border-bottom:1px solid var(--line)} .khb-it:last-child{border-bottom:0}
+.khb-av{flex:none; display:grid; place-items:center; width:36px; height:36px; border-radius:50%; background:var(--t); color:var(--panel); font-size:13px; font-weight:700} .khb-av svg{width:18px; height:18px}
+.khb-t{flex:1; min-width:0; display:block; padding:3px 0; color:var(--ink); text-decoration:none} .khb-t b{display:block; font-weight:600; font-size:15px; line-height:1.4; overflow-wrap:anywhere} .khb-t span{color:var(--muted); font-size:14px} .khb-t:hover b{color:var(--accent)}
+.khb-due{flex:none; max-width:130px; color:var(--muted); font-size:14px; font-weight:600; text-align:right} .khb-due.bad{color:var(--red)} .khb-due i{display:block; color:var(--muted); font-style:normal; font-weight:400; font-size:13px}
+.khb-ac{flex:none; display:flex; justify-content:flex-end; min-width:128px} .khb-ac .btn{min-height:44px; width:100%; justify-content:center}
+.khb-more{width:100%; min-height:46px; border-radius:0}
+.khb-none{display:flex; align-items:center; gap:12px; padding:26px 18px; color:var(--green)} .khb-none svg{width:24px; height:24px} .khb-none b{color:var(--ink); font-weight:600}
 
-.khb-tools, .khb-items{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:10px}
-.khb-lk{display:flex; align-items:center; gap:11px; min-height:54px; padding:8px 14px 8px 9px; border:1px solid var(--line); border-radius:14px; background:var(--panel); color:var(--ink); font-weight:600; font-size:14.5px; line-height:1.3; text-decoration:none}
-.khb-lk:hover{border-color:var(--accent)}
-.khb-lk .mi{width:36px; height:36px}
-.khb-lk .cnt{margin-left:auto; padding:2px 8px; border-radius:99px; background:var(--red-soft); color:var(--red); font-size:12.5px; font-weight:700}
-.khb-tools .khb-lk{background:none; font-weight:500; color:var(--muted)}
-.khb-nums{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
-.khb-nums>div{display:flex; flex-direction:column; gap:2px; min-width:0; padding:14px 16px; border:1px solid var(--line); border-radius:14px; background:var(--panel)}
-.khb-nums strong{font-size:24px; letter-spacing:-.02em; font-variant-numeric:tabular-nums} .khb-nums span{font-size:13.5px; color:var(--muted)}
-.khb-nums .bad strong{color:var(--red)} .khb-nums .warn strong{color:var(--amber)}
+.khb-side .card, .khb-way, .khb-yk{padding:14px 16px} .khb-side h2, .khb-way h2, .khb-yk h2, .khb-g h2{margin:0 0 8px; font-size:16px} .khb-side h2 a{color:inherit; text-decoration:none} .khb-side h2 a:hover{color:var(--accent)}
+.khb-sr{display:flex; gap:12px; padding:6px 0; color:var(--ink); text-decoration:none} .khb-sr b{flex:none; width:48px}
+.khb-sr2{display:flex; justify-content:space-between; gap:12px; padding:5px 0} .khb-sr2 b{font-weight:600; text-align:right} .khb-sr2 .ok{color:var(--green)} .khb-sr2 .info{color:var(--accent)} .khb-sr2 .warn{color:var(--amber)} .khb-sr2 .off{color:var(--muted)}
+.khb-no{padding:6px 0; color:var(--muted)}
+.khb-pj{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; width:100%; padding:7px 0; border:0; background:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer}
+.khb-pj i{grid-column:1/-1; height:6px; border-radius:9px; background:var(--line); overflow:hidden} .khb-pj em{display:block; height:6px; border-radius:9px; background:var(--green)} .khb-pj small{grid-column:1/-1; color:var(--red); font-weight:600; font-size:13px} .khb-pj.bad em{background:var(--red)}
+
+.khb-pick{display:flex; flex-wrap:wrap; gap:8px}
+.khb-pick button{display:flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid var(--line2); border-radius:10px; background:var(--panel); color:var(--ink); font:inherit; font-weight:600; cursor:pointer} .khb-pick button.on{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
+.khb-pick i{min-width:20px; padding:0 5px; border-radius:99px; background:var(--red); color:var(--panel); font-style:normal; font-size:12.5px; line-height:20px; text-align:center}
+.khb-board{display:flex; align-items:flex-start; gap:10px; overflow-x:auto; padding-bottom:8px}
+.khb-board section{flex:1 1 0; min-width:176px; box-sizing:border-box; display:flex; flex-direction:column; gap:8px; padding:10px; border-radius:14px; background:color-mix(in srgb, var(--ink) 6%, var(--bg))}
+.khb-board header{min-height:62px; box-sizing:border-box; padding:2px 4px 8px; border-bottom:3px solid var(--accent)} .khb-board header b{display:block; line-height:1.35} .khb-board header span{color:var(--muted); font-size:13px} .khb-board .bad>header{border-color:var(--red)} .khb-board .ok>header{border-color:var(--green)}
+.khb-c{display:flex; flex-direction:column; gap:5px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--ink); text-decoration:none; overflow-wrap:anywhere} .khb-c:hover{border-color:var(--accent)} .khb-c b{font-weight:600; line-height:1.4} .khb-c span{color:var(--muted); font-size:13px} .khb-c em{color:var(--muted); font-style:normal; font-size:13px; font-weight:600} .khb-c em.ok{color:var(--green)}
+.khb-c.me{border-color:var(--accent-line)} .khb-c.me em{color:var(--accent)} .khb-c.bad{border-color:color-mix(in srgb, var(--red) 40%, var(--line)); background:var(--red-soft)} .khb-c.bad em{color:var(--red)}
+
+.khb-dl>.card:first-child{display:flex; flex-direction:column; gap:16px; padding:18px}
+.khb-big{display:flex; flex-wrap:wrap; gap:8px} .khb-big .btn{flex:1 1 110px; min-height:48px; justify-content:center; font-weight:600} .khb-big .go{flex:2 1 150px; border-color:var(--green); background:var(--green); color:var(--panel); font-weight:700} .khb-big .no{border-color:color-mix(in srgb, var(--red) 40%, var(--line)); color:var(--red)}
+.khb-st{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:12px 14px; border-radius:10px; background:var(--amber-soft); color:var(--amber); font-weight:600} .khb-st.bad{background:var(--red-soft); color:var(--red)} .khb-st.ok{background:var(--green-soft); color:var(--green)} .khb-st .btn{min-height:44px}
+.khb-ask{display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:12px 14px; border-radius:10px; background:var(--accent-soft)} .khb-ask>div{flex:1 1 200px} .khb-ask p{margin:2px 0 0; white-space:pre-wrap} .khb-ask .btn{min-height:44px}
+.khb-dl dl{display:grid; grid-template-columns:120px minmax(0,1fr); gap:12px; margin:0} .khb-dl dt{color:var(--muted)} .khb-dl dd{margin:0; font-weight:600; white-space:pre-wrap; overflow-wrap:anywhere} .khb-dl dd.bad{color:var(--red)}
+.khb-link{display:flex; flex-wrap:wrap; gap:8px} .khb-link .btn{min-height:44px}
+.khb-yk>div{display:flex; gap:12px; padding:8px 0} .khb-yk>div>div{display:flex; flex-direction:column; gap:2px; min-width:0} .khb-yk span{color:var(--muted)} .khb-yk .khb-av{color:var(--panel)} .khb-yk b{font-weight:600; white-space:pre-wrap} .khb-yk i{color:var(--amber); font-style:normal}
+.khb-way ol{list-style:none; margin:0; padding:0} .khb-way li{display:flex; gap:12px; min-height:54px} .khb-way li>i{flex:none; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--panel2); color:var(--muted); font-style:normal; font-size:13px; font-weight:700} .khb-way .ok>i{background:var(--green); color:var(--panel)} .khb-way .now>i{background:var(--spark); color:#3a2003} .khb-way li>span>b{display:block; font-weight:600} .khb-way li>span>span{color:var(--muted); font-size:14px}
+
+.khb-g>div{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr)); gap:8px}
+.khb-app{display:flex; align-items:center; border:1px solid var(--line); border-radius:12px; background:var(--panel)} .khb-app:hover{border-color:var(--accent)}
+.khb-app a{flex:1; min-width:0; display:flex; align-items:center; gap:10px; min-height:56px; padding-left:12px; color:var(--ink); font-weight:600; line-height:1.3; text-decoration:none} .khb-app a>span:nth-child(2){flex:1} .khb-app .mi{width:34px; height:34px; border-radius:10px; background:var(--t); color:var(--panel)}
+.khb-app button{flex:none; display:grid; place-items:center; width:44px; height:52px; border:0; background:none; color:var(--muted); cursor:pointer} .khb-app button svg{width:20px; height:20px} .khb-app button[aria-pressed="true"]{color:var(--amber)} .khb-app button[aria-pressed="true"] svg{fill:var(--spark)}
 .khb-sp .r{text-align:right; white-space:nowrap}
 
 .khb-back{display:flex; align-items:center; gap:8px}
@@ -60,14 +66,14 @@ button.khb-t{cursor:pointer} button.khb-t:hover{color:var(--accent); text-decora
 #kh_note>div{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; font-size:14px} #kh_note b{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .khb-ok{display:grid; place-items:center; flex:none; width:30px; height:30px; border-radius:50%; background:var(--green-soft); color:var(--green); font-weight:700}
 
-@media (max-width:900px){ .khb-tiles{grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px} }
+
+@media (max-width:1100px){ .khb-two{grid-template-columns:minmax(0,1fr)} }
 @media (max-width:820px){
-  .khb-tile{padding:13px; gap:8px} .khb-tn{gap:8px; font-size:15px} .khb-tn .mi{width:34px; height:34px} .khb-tv{font-size:13px} .khb-tv strong{font-size:22px}
-  .khb-main{flex-direction:column; gap:10px} .khb-ac{max-width:none; width:100%; justify-content:stretch} .khb-ac .btn{flex:1; justify-content:center}
-  .khb-st li:not(.now) span{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)} .khb-st li:not(.now) button{position:relative; padding:3px; border-radius:50%; min-width:32px; justify-content:center}
-  .khb-tools, .khb-items{grid-template-columns:repeat(2,minmax(0,1fr))} .khb-lk{padding:8px 10px 8px 8px; gap:9px; font-size:14px}
-  .khb-nums{gap:8px} .khb-nums>div{padding:10px 11px} .khb-nums strong{font-size:18px} .khb-nums span{font-size:12.5px}
-  :root[data-style="tech"] .tabbar.khb-tab a{position:relative; min-width:0; min-height:52px; font-size:10.5px; letter-spacing:-.01em; white-space:nowrap}
-  .tabbar.khb-tab i{position:absolute; top:3px; left:calc(50% + 6px); min-width:17px; padding:0 4px; border-radius:99px; background:var(--red); color:#fff; font-style:normal; font-size:10.5px; line-height:17px; text-align:center}
-  :root[data-mode="dark"] .tabbar.khb-tab i{color:#2a0806}
+  .khoi{gap:14px} .khb-pins{grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px} .khb-pins a{padding:8px 2px; font-size:13px}
+  .khb-tabs{gap:0; padding:4px 4px 0} .khb-tabs button{flex:1; padding:0 6px; font-size:14.5px}
+  .khb-it{flex-wrap:wrap; padding:12px 14px} .khb-t{flex:1 1 150px} .khb-ac{flex:1 1 100%} .khb-ac:empty{display:none}
+  .khoi>.khb-board{width:auto; margin-inline:-14px; padding-inline:14px; scroll-snap-type:x proximity; scroll-padding-left:14px} .khb-board section{flex:0 0 250px; scroll-snap-align:start}
+  .khb-dl dl{grid-template-columns:100px minmax(0,1fr)}
+  :root[data-style="tech"] .tabbar.khb-tab a{position:relative; min-width:0; min-height:52px; font-size:12px}
+  .tabbar.khb-tab i{position:absolute; top:3px; left:calc(50% + 6px); min-width:18px; padding:0 4px; border-radius:99px; background:var(--red); color:var(--panel); font-style:normal; font-size:11px; line-height:18px; text-align:center}
 }

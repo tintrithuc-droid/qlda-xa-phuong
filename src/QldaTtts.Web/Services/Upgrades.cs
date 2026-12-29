@@ -155,9 +155,9 @@ public static class Upgrades
         }
 
         // Bản 1.10.46 (anh Trí 25/12/2026): nhận nhiệm vụ ngoài công ty phải có đề xuất đã duyệt; xăng xe đã trả qua lương
-        // Bản 1.10.51 (anh Trí 28/12/2026 chọn "Làm đủ như mẫu"): Trang chủ 6 khối, menu gọn; chỉ đơn vị đã chuyển từ e-work, làm một lần
+        // Bản 1.10.52 (anh Trí 29/12/2026 chọn "Làm đủ như mẫu 2"): Trang chủ, Quy trình, Ứng dụng, menu 3 mục; chỉ đơn vị đã chuyển từ e-work, làm một lần
         {
-            const string key = "upgrade:1.10.51-trang-chu-6-khoi";
+            const string key = "upgrade:1.10.52-trang-chu-moi";
             if (!db.Settings.Any(x => x.Key == key))
             {
                 var br = db.Settings.FirstOrDefault(x => x.Key == QldaTtts.Web.Controllers.BrandingController.Key);

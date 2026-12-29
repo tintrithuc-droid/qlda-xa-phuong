@@ -23,7 +23,7 @@ public static class CompanyRoles
         foreach (var g in db.Groups.ToList().Where(g => !g.Admin && (g.Id is Staff or Manager or Accountant or Director || g.Id.StartsWith(Manager + "-"))))
         {
             var p = new Dictionary<string, string>(g.Perms); var n = 0;
-            foreach (var m in ProjectMods) if (p.GetValueOrDefault(m) == "view") { p[m] = "edit"; p[m + ":khongxoa"] = "1"; n++; }
+            foreach (var m in ProjectMods) if (p.GetValueOrDefault(m) == "view") { p[m] = "edit"; p[m + ":khongxoa"] = "1"; if (m == "du-an") p["du-an:nhap"] = "1"; n++; }
             if (g.Id == Director) foreach (var m in new[] { "goi-thau", "tien-do", "nghiem-thu", "thanh-toan", "khoi-luong" }) if (p.GetValueOrDefault(m) == "edit" && p.GetValueOrDefault(m + ":duyet") != "1") { p[m + ":duyet"] = "1"; n++; }
             if (n > 0) { g.Perms = p; g.UpdatedAt = DateTime.UtcNow; g.UpdatedBy = "he-thong"; }
         }

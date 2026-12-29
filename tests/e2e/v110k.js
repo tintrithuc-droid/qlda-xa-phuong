@@ -264,7 +264,7 @@ const py = (code, file) => { const r = spawnSync('python3', ['-c', code, file], 
       ok(d1.status() === 403, 'Nhóm "không xóa" mà vẫn xóa được: ' + d1.status());
       const pg = await cA.newPage(); await pg.goto(BASE + '/#du-an'); await pg.waitForSelector('#app'); await pg.waitForTimeout(1500);
       ok(await pg.evaluate(() => !canDel('du-an') && can('du-an', 'edit')), 'Giao diện: canDel phải false, can edit phải true'); await pg.close();
-      ok((await setG({ ...g.perms, 'du-an': 'edit' })).ok(), 'Bỏ không xóa lỗi');
+      ok((await setG({ ...g.perms, 'du-an': 'edit', 'du-an:khongxoa': '0', 'du-an:nhap': '0' })).ok(), 'Bỏ không xóa lỗi');
       const d2 = await qa.delete(BASE + '/api/data/projects/p-kx', { headers: H });
       ok(d2.ok(), 'Bỏ "không xóa" mà vẫn không xóa được: ' + d2.status());
       await setG(g.perms);

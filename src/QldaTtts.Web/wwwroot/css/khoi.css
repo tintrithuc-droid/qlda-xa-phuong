@@ -65,7 +65,8 @@
 .khb-sp .r{text-align:right; white-space:nowrap}
 
 .khb-back{display:flex; align-items:center; gap:8px}
-.khb-back .grow{flex:1}
+.khb-back .grow{flex:1} .khb-back a{min-width:0; flex:0 1 auto} .khb-back a:nth-last-of-type(1){flex-shrink:0} .khb-back a>span:last-child{overflow:hidden; text-overflow:ellipsis; white-space:nowrap} .khb-back .khb-q{flex:none}
+.alert:has(>a){display:block}
 .khb-back a, .khb-q{display:inline-flex; align-items:center; gap:7px; min-height:44px; padding:0 15px; border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--accent); font:inherit; font-size:14.5px; font-weight:600; text-decoration:none; cursor:pointer}
 .khb-back a:hover, .khb-q:hover{border-color:var(--accent)}
 .khb-back svg{width:18px; height:18px}

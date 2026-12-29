@@ -470,7 +470,7 @@ function groupForm(g){
   openForm({title:g?'Phân quyền nhóm: '+g.name:'Thêm nhóm người dùng', value:{...(g||{}), assignedOnly:g&&g.assignedOnly?'1':''}, fields:[{key:'name',label:'Tên nhóm',req:true},{key:'desc',label:'Mô tả'},
     {key:'perm',label:'Phân quyền chức năng',type:'html',full:true,html:permHtml},{key:'assignedOnly',label:'Dự án được xem',type:'select',full:true,options:[['','Theo phạm vi dữ liệu bên dưới'],['1','Chỉ thấy dự án được gán cho tài khoản (khách hàng, chủ đầu tư)']],hint:'Chọn "Chỉ thấy dự án được gán" cho nhóm khách hàng: khi thêm hoặc sửa dự án, cán bộ đánh dấu tài khoản khách hàng được xem dự án đó. Tài khoản chưa được gán dự án nào thì không thấy dự án nào.'},
     {key:'scope',label:'Phạm vi dữ liệu: chỉ các dự án (để trống = tất cả dự án)',type:'checks',options:()=>D('projects').sort(by('code')).map(p=>[p.id,p.code])}],
-    onSave:v=>{ const perms={}; MODULES.forEach(m=>{ const r=document.querySelector(`input[name="perm_${m.key}"]:checked`); perms[m.key]=r?r.value:((g&&g.perms||{})[m.key]||'none'); const d=document.querySelector(`input[name="duyet_${m.key}"]`); if(d&&d.checked) perms[m.key+':duyet']='1'; const k=document.querySelector(`input[name="kiemtra_${m.key}"]`); if(k&&k.checked) perms[m.key+':kiemtra']='1'; const x=document.querySelector(`input[name="khongxoa_${m.key}"]`); if(x&&x.checked&&perms[m.key]==='edit') perms[m.key+':khongxoa']='1'; }); if(!perms['tong-quan']||perms['tong-quan']==='none') perms['tong-quan']='view'; perms['quan-tri']='none'; return save('groups',{...v, perms, admin:!!(g&&g.admin), assignedOnly:v.assignedOnly==='1'}, v.name); }});
+    onSave:v=>{ const perms={}; MODULES.forEach(m=>{ const r=document.querySelector(`input[name="perm_${m.key}"]:checked`); perms[m.key]=r?r.value:((g&&g.perms||{})[m.key]||'none'); const d=document.querySelector(`input[name="duyet_${m.key}"]`); if(d&&d.checked) perms[m.key+':duyet']='1'; const k=document.querySelector(`input[name="kiemtra_${m.key}"]`); if(k&&k.checked) perms[m.key+':kiemtra']='1'; const x=document.querySelector(`input[name="khongxoa_${m.key}"]`); if(x&&x.checked&&perms[m.key]==='edit') perms[m.key+':khongxoa']='1'; }); if(perms['du-an']==='edit'&&g&&(g.perms||{})['du-an:nhap']==='1') perms['du-an:nhap']='1'; if(!perms['tong-quan']||perms['tong-quan']==='none') perms['tong-quan']='view'; perms['quan-tri']='none'; return save('groups',{...v, perms, admin:!!(g&&g.admin), assignedOnly:v.assignedOnly==='1'}, v.name); }});
 }
 ACT['add-group']=()=>groupForm(null);
 ACT['edit-groups']=(id)=>groupForm(get('groups',id));
@@ -688,7 +688,7 @@ function guideWelcome(){
   if(!S.user || !$('#ov').hidden) return;
   // Trình duyệt tự động (kiểm thử) không bật hộp chào, trừ khi đặt cờ hdsd-thu
   try{ if(navigator.webdriver && !localStorage.getItem('hdsd-thu')) return; }catch(e){}
-  const gid=S.user.groupId, mine=D('guides').filter(g=>(g.groups||[]).includes(gid)).sort((a,b)=>(a.order||0)-(b.order||0));
+  const gid=S.user.groupId, mine=D('guides').filter(g=>(g.groups||[]).includes(gid)||String(gid).startsWith('g-tp-')&&(g.groups||[]).includes('g-tp')).sort((a,b)=>(a.order||0)-(b.order||0));
   if(!mine.length) return;
   const key='hdsd-da-doc:'+S.user.id, stamp=mine.map(g=>g.id+'|'+(g.updatedAt||'')).join(';');
   let seen=null; try{ seen=localStorage.getItem(key); }catch(e){}

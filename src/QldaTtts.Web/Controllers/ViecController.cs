@@ -39,7 +39,8 @@ public class ViecController : ApiControllerBase
     /// <summary>Loại công việc gợi ý sẵn cho công ty CNTT; danh sách thực tế cộng thêm các loại đã dùng (kể cả lấy từ e-work).</summary>
     public static readonly string[] DefaultTypes = { "Khảo sát, tư vấn", "Phân tích, thiết kế", "Lập trình", "Kiểm thử", "Triển khai, cài đặt", "Đào tạo, chuyển giao", "Hỗ trợ, bảo hành", "Hồ sơ, thủ tục dự án", "Hành chính, văn phòng", "Kinh doanh" };
     /// <summary>Quyền "cong-viec": xem = xem mọi công việc; sửa = giao việc cho mọi người. Người quản lý KPI, dự án (quyền sửa) cũng giao được.</summary>
-    private bool Boss => Uc.IsAdmin || Uc.Can("cong-viec", true) || Uc.Can("kpi", true) || Uc.Can("du-an", true);
+    // Bản 1.10.53: nhóm vừa được mở nhập phần dự án (du-an:nhap) không kéo theo quyền giao, nghiệm thu việc của người khác; nhóm đã có quyền cập nhật từ trước giữ nguyên
+    private bool Boss => Uc.IsAdmin || Uc.Can("cong-viec", true) || Uc.Can("kpi", true) || Uc.Can("du-an", true) && Uc.Group?.Perms.GetValueOrDefault("du-an:nhap") != "1";
     private bool SeeAll => Boss || Uc.Can("cong-viec") || Uc.Can("kpi");
     private string Me => Uc.User!.Id;
 

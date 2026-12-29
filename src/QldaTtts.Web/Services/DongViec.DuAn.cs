@@ -19,7 +19,7 @@ public static partial class DongViec
     {
         public DateOnly Today; public List<Project> Projects = new(); public List<Package> Packages = new(); public bool Settle = true;
         public Dictionary<string, Contract> Ct = new(); public ILookup<string, Addendum> Adds = null!; public ILookup<string, ScheduleItem> Sch = null!; public ILookup<string, Payment> Pays = null!;
-        public ILookup<string, Acceptance> Acc = null!; public ILookup<string, Settlement> Sets = null!; public ILookup<string, bool> Work = null!;
+        public ILookup<string, Acceptance> Acc = null!; public ILookup<string, Settlement> Sets = null!; public ILookup<string, bool> Work = null!, Direct = null!;
         /// <summary>Hồ sơ đang trình duyệt: tên bước và người xử lý được bước đó.</summary>
         public Dictionary<string, (string Label, string[] Ids)> Wf = new();
     }
@@ -47,8 +47,10 @@ public static partial class DongViec
         g.Sch = (await db.Schedule.AsNoTracking().Where(s => s.PackageId != null).ToListAsync()).Where(s => ks.Contains(s.PackageId!) && Ok(s.Status)).ToLookup(s => s.PackageId!);
         g.Acc = (await db.Acceptances.AsNoTracking().Where(a => pid == null || a.ProjectId == pid).ToListAsync()).ToLookup(a => string.IsNullOrEmpty(a.PackageId) ? "p:" + a.ProjectId : a.PackageId!);
         g.Sets = (await db.Settlements.AsNoTracking().Where(x => pid == null || x.ProjectId == pid).ToListAsync()).ToLookup(x => x.ProjectId ?? "");
-        // Sản phẩm giao theo gói: nghiệm thu nội bộ xong hết thì coi là làm xong
-        g.Work = (await db.Tasks.AsNoTracking().Where(t => t.PackageId != null && t.Status != "Đã hủy" && (pid == null || t.ProjectId == pid)).Select(t => new { t.PackageId, t.Status, t.Quality }).ToListAsync()).ToLookup(t => t.PackageId!, t => t.Status == "Hoàn thành" && t.Quality != null);
+        // Sản phẩm theo gói, và theo dự án làm thẳng không tách gói. Xong = đã nghiệm thu, hoặc quá hạn nghiệm thu nên tự Đạt (cùng cách đếm với "Sản phẩm đã nghiệm thu"); việc cha không đếm.
+        var vs = VpSettings.Load(db); var ts = await db.Tasks.AsNoTracking().Where(t => (t.ProjectId != null || t.PackageId != null) && t.Status != "Đã hủy" && (pid == null || t.ProjectId == pid)).ToListAsync(); var box = ts.Select(t => t.ParentId).OfType<string>().ToHashSet();
+        bool Done(ProjectTask t) => t.Status == "Hoàn thành" && !ViecController.PendingReview(t, today, vs, box);
+        g.Work = ts.Where(t => t.PackageId != null && !box.Contains(t.Id)).ToLookup(t => t.PackageId!, Done); g.Direct = ts.Where(t => t.PackageId == null && !box.Contains(t.Id)).ToLookup(t => t.ProjectId!, Done);
         g.Settle = !(((await BrandingController.Load(db)).GetValueOrDefault("hideMods") as string ?? "").Split(',').Contains("quyet-toan"));
         return g;
     }
@@ -132,9 +134,9 @@ public static partial class DongViec
             {
                 var s = Calc(g, p, k); pks.Add(s); var ct = g.Ct.GetValueOrDefault(k.Id); var ids = Holder(c, p, s); var over = s.Due is { } d0 && d0 < today && s.Col is 2 or 3 && s.Due < today;
                 var w = s.Since is { } sd ? Math.Max(0, today.DayNumber - sd.DayNumber) : -1;
-                var f = new Flow { Id = "gt:" + k.Id, Pid = p.Id, N = Short(k.Name, 140), T = Short($"{s.T}: {k.Name}", 140), P = p.Name, Sub = p.Name, Board = "da", Col = s.Col, Money = ct is null ? null : ValueOf(g, ct), Day = s.Due, Bad = s.Col < 6 && !closed && (over || s.Need && w >= 7),
+                var f = new Flow { Id = "gt:" + k.Id, Pid = p.Id, N = Short(k.Name, 140), T = Short($"{s.T}: {k.Name}", 140), P = p.Name, Sub = p.Name, Board = "da", Col = s.Col, Money = ct is null ? null : ValueOf(g, ct), Day = s.Due, Bad = s.Col < 6 && !closed && (!fin || s.Col >= 4) && (over || s.Need && w >= 7 && s.T != "Thanh lý hợp đồng"),
                     Due = s.Col == 6 ? "Đã thanh lý" : over ? DueText(s.Due!.Value.DayNumber - today.DayNumber) : s.Need || s.Role == "wf" || s.Role == "kt" ? w >= 0 ? WaitText(w) : "Cần làm" : s.Due is { } d1 ? DueText(d1.DayNumber - today.DayNumber) : "",
-                    Act = s.Act, ActL = s.ActL, Involved = inv, OnlyHolder = true, Why = s.Why, Idle = !s.Need && s.Role == "ql", Home = s.Need && !closed && (!fin || s.Col >= 4), Live = !closed && (!fin || s.Col is 4 or 5) };
+                    Act = s.Act, ActL = s.ActL, Involved = inv, OnlyHolder = true, Why = s.Why, Idle = !s.Need && s.Role == "ql" || fin && s.Col < 4, Home = s.Need && !closed && (!fin || s.Col >= 4), Live = !closed && s.Col < 6 || !closed && !fin };
                 if (s.Role is "ql" or "kt" && !ids.Any(u => c.Edit.Contains(u + "|" + s.Mod))) { f.Act = "goi|" + k.Id; f.ActL = "Mở gói thầu"; } // chưa ai có quyền làm bước này: chỉ mở để xem
                 if (s.Left > 0) f.Sub = $"{p.Name} · {Vnd(s.Left)}";
                 for (var i = 0; i < Cols.Length; i++) f.Steps.Add(i < s.Col ? new Step(Cols[i], DuAn, Array.Empty<string>(), "", 1) : i == s.Col ? S(c, s.T, i == 4 ? Tien : DuAn, ids, 0) : new Step(Cols[i], DuAn, Array.Empty<string>(), "", 2));
@@ -150,7 +152,10 @@ public static partial class DongViec
                     Info = { ("Dự án", p.Name), ("Vì sao", q.Why) }, Steps = { new Step("Thanh lý mọi gói thầu", DuAn, Array.Empty<string>(), $"{pks.Count} gói", 1), S(c, q.T, q.Role == "kt" ? Tien : DuAn, Holder(c, p, q), 0) } });
             }
             else if (pks.Count == 0 && !fin && !closed)
-                res.Add(new Flow { Id = "pj:" + p.Id, Pid = p.Id, N = Short(p.Name, 140), T = Short(p.Name, 140), P = p.Name, Sub = "Chưa có gói thầu", Board = "da", Col = 0, Act = "da|" + p.Id, ActL = "Mở dự án", Involved = inv, OnlyHolder = true, Live = true, Idle = true, Why = "Dự án chưa có gói thầu", Info = { ("Dự án", p.Name) }, Steps = { S(c, "Lập gói thầu", DuAn, Holder(c, p, new(0, "", "ql", "goi-thau", "", "", false, "")), 0) } });
+            {
+                var dw = g.Direct[p.Id].ToList(); var ok = dw.Count(x => x); var (col, step, sub, why) = dw.Count == 0 ? (0, "Lập gói thầu", "Chưa có gói thầu", "Dự án chưa có gói thầu") : ok < dw.Count ? (2, "Thực hiện", $"Làm theo sản phẩm, xong {ok}/{dw.Count}", "Dự án làm theo sản phẩm, không tách gói thầu") : (3, "Cập nhật trạng thái dự án", $"Đã nghiệm thu đủ {ok} sản phẩm", "Mọi sản phẩm đã nghiệm thu, trạng thái dự án chưa đổi");
+                res.Add(new Flow { Id = "pj:" + p.Id, Pid = p.Id, N = Short(p.Name, 140), T = Short(p.Name, 140), P = p.Name, Sub = sub, Board = "da", Col = col, Act = "da|" + p.Id, ActL = "Mở dự án", Involved = inv, OnlyHolder = true, Live = true, Idle = true, Why = why, Info = { ("Dự án", p.Name), ("Vì sao", why) }, Steps = { S(c, step, DuAn, Holder(c, p, new(0, "", "ql", "goi-thau", "", "", false, "")), 0) } });
+            }
         }
         return res;
     }

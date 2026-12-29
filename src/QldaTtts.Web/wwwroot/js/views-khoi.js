@@ -270,7 +270,7 @@ function khNotes(c,r){
 }
 ACT['khb-note']=(_,el)=>{ const b=$('#kh_notes'); if(!b) return; b.hidden=!b.hidden; S.khq=b.hidden?'':S.route; el.setAttribute('aria-expanded',!b.hidden); };
 { const _i=introAdd; introAdd=function(c,r){ _i(c,r); if(!khOn()||KH_ROOT[r]) return;
-    let q=''; try{ q=khNotes(c,r); }catch(e){ console.error(e); } const b=khRoot(), pj=S.khDa&&r!=='da/'+S.khDa&&get('projects',S.khDa);
+    let q=''; try{ q=khNotes(c,r); }catch(e){ console.error(e); } const b=khRoot(), pj=S.khDa&&(/^(ct|da)\//.test(r)||['cong-viec','bao-cao'].includes(r)||(khOf(r)||{}).k==='duan')&&r!=='da/'+S.khDa&&get('projects',S.khDa);
     c.insertAdjacentHTML('afterbegin',`<div class="khb-back">${pj?`<a href="#da/${esc(pj.id)}"><span aria-hidden="true">‹</span><span>${esc(pj.name)}</span></a>`:''}<a href="#${b}"><span aria-hidden="true">${pj?'':'‹'}</span><span>${KH_ROOT[b][0]}</span></a><span class="grow"></span>${q}</div>`); }; }
 
 /* ---- Đề xuất chi tiền gắn dự án: thêm ô Dự án, hiện tên dự án trên thẻ đề xuất */

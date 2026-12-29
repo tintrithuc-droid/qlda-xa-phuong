@@ -97,7 +97,8 @@ const thisMonth = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0,
   {
     const q = role.ttb.request; const d = await J(q.get(BASE + '/api/data', { headers: H }));
     ok(nProj > 1 && d.projects.length === nProj && d.projects.some(x => x.id === 'da-test'), 'Nhân viên không xem được đủ dự án: ' + d.projects.length + '/' + nProj);
-    ok((await q.put(BASE + '/api/data/projects/da-test', { headers: H, data: { name: 'Sửa trái phép' } })).status() === 403, 'Nhân viên sửa được dự án');
+    // 1.10.53 (anh Trí 29/12/2026): mọi vai trò nhập được phần dự án, có lưu vết, không xóa; không kéo theo quyền giao, nghiệm thu việc của người khác
+    ok((await q.put(BASE + '/api/data/projects/da-test', { headers: H, data: { name: 'Dự án phần mềm A', code: 'PM-A' } })).ok(), 'Nhân viên không nhập được dự án'); ok((await q.delete(BASE + '/api/data/projects/da-test', { headers: H })).status() === 403, 'Nhân viên xóa được dự án');
     ok(d.logs.length === 0 && !('passwordHash' in (d.users[0] || {})), 'Nhân viên thấy nhật ký hoặc chi tiết tài khoản');
     const es = await J(q.get(BASE + '/api/vp/employees', { headers: H }));
     const other = es.find(e => e.name === 'Nguyễn Văn A'), me = es.find(e => e.name === 'Trần Thị B');
@@ -137,7 +138,7 @@ const thisMonth = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0,
     ok(l.all && l.canEdit && l.canApprove && l.bank && l.bank.some(x => x.account === '0123456789'), 'Quyền lương của Kế toán sai');
     const es = await J(q.get(BASE + '/api/vp/employees', { headers: H }));
     ok(es.find(e => e.name === 'Trần Thị B').idNumber, 'Kế toán không xem được hồ sơ nhân sự');
-    ok((await q.put(BASE + '/api/data/projects/da-test', { headers: H, data: { name: 'Sửa' } })).status() === 403, 'Kế toán sửa được dự án');
+    ok((await q.put(BASE + '/api/data/projects/da-test', { headers: H, data: { name: 'Dự án phần mềm A', code: 'PM-A' } })).ok(), 'Kế toán không nhập được dự án'); ok((await q.delete(BASE + '/api/data/projects/da-test', { headers: H })).status() === 403, 'Kế toán xóa được dự án');
     const v = await J(q.get(BASE + '/api/vp/viec?scope=all&status=all', { headers: H }));
     ok(v.perms && !v.perms.boss, 'Kế toán có quyền giao việc toàn công ty');
   }

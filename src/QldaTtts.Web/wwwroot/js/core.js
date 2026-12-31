@@ -220,10 +220,10 @@ const Store = {
     const me=S.user && this.data.users.find(u=>u.id===S.user.id); if(me) S.user={...S.user,...me};
     if(S.user) UI.load(S.user);
     onData(); if(typeof vpTick==='function') vpTick();
-    if(S.user && !S.user.mustChangePassword && !S._gw && typeof guideWelcome==='function'){ S._gw=1; setTimeout(guideWelcome, 800); }
+    if(S.user && !S.user.mustChangePassword && !S._gw && typeof noticeWelcome==='function'){ S._gw=1; setTimeout(noticeWelcome, 800); }
   },
   clear(){ COLS.forEach(c=>{ this.data[c]=[]; }); if(typeof vpReset==='function') vpReset(); },
-  signedOut(){ if(S.user){ S.user=null; this.clear(); toast('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.','err'); onData(); } },
+  signedOut(){ if(S.user){ S.user=null; S._gw=0; this.clear(); toast('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.','err'); onData(); } },
   allReady(){ return this.mode!=='loading'; },
   setLocal(col,o){ const a=this.data[col]; const i=a.findIndex(x=>x.id===o.id); if(i>=0) a[i]=o; else a.push(o); onData(); this.soon(); return o; },
   /* đồng bộ lại toàn bộ (kể cả nhật ký hoạt động) ngay sau khi ghi */

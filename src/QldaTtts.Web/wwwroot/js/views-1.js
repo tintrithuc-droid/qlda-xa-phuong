@@ -60,7 +60,7 @@ function render(){
   if(Store.mode==='loading'){ if(!$('#loading')) root.innerHTML=`<div id="loading" style="display:grid;place-items:center;min-height:100%;padding:40px" class="muted">Đang kết nối máy chủ…</div>`; return; }
   if(Store.mode==='offline' && !S.user){ root.innerHTML=`<div id="loading" style="display:grid;place-items:center;min-height:100%;padding:40px;text-align:center" class="muted">Không kết nối được máy chủ ứng dụng.<br>${esc(Store.error)}<br>Hệ thống sẽ tự thử lại sau ít giây.</div>`; return; }
   if(!Store.initialized){ return renderSetup(); }
-  if(!S.user){ S._opened=0; } if(!S.user) return S.mfaStep ? ($('#mfa')? undefined : renderMfa()) : renderLogin();
+  if(!S.user){ S._opened=0; } if(!S.user) return S.mfaStep ? ($('#mfa')? undefined : renderMfa()) : ($('#login')? undefined : renderLogin()); /* Bản 1.10.54: dữ liệu về trễ sau khi đăng xuất không vẽ lại trang đăng nhập, tránh mất tên và mật khẩu đang gõ */
   if(S.user.mustChangePassword) return $('#pwfirst')? undefined : renderPwFirst();
   if(!$('#app')) buildShell();
   /* Bản 1.10.42 (anh Trí 07/12/2026): biểu tượng trên màn hình điện thoại cài từ bản cũ mở "#hien-truong"; lần mở đầu tiên coi như vào trang mặc định */
@@ -435,7 +435,7 @@ ACT.account=()=>{
   <button class="btn" data-act="chpw">${ic('key').replace('<svg','<svg width="16" height="16"')} Đổi mật khẩu</button>
   <button class="btn danger" data-act="logout">${ic('out').replace('<svg','<svg width="16" height="16"')} Đăng xuất</button></div></div>`);
 };
-ACT.logout=async()=>{ UI.reset(); try{ await api('POST','/api/auth/logout',undefined,{auth:true}); }catch{} S.user=null; S.mfa=null; S.mfaStep=null; Store.clear(); closeModal(); S.sel={}; render(); };
+ACT.logout=async()=>{ UI.reset(); try{ await api('POST','/api/auth/logout',undefined,{auth:true}); }catch{} S.user=null; S._gw=0; S.mfa=null; S.mfaStep=null; Store.clear(); closeModal(); S.sel={}; render(); };
 ACT.chpw=()=>{
   openForm({title:'Đổi mật khẩu', narrow:true, fields:[{key:'old',label:'Mật khẩu hiện tại',type:'password',req:true,full:true},{key:'pw',label:'Mật khẩu mới (≥ 8 ký tự, có chữ và số)',type:'password',req:true,full:true},{key:'pw2',label:'Nhập lại mật khẩu mới',type:'password',req:true,full:true}],
     onSave: async v=>{

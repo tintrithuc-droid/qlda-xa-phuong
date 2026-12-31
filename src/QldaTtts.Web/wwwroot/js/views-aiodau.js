@@ -11,7 +11,7 @@ function aodWhere(r, day, today){
   const tripAt=[trip&&(trip.place||trip.title), cal&&(cal.place||cal.title)].filter(Boolean)[0]||'';
   const wait=q=>q&&q.status==='Chờ duyệt'?' (chờ duyệt)':'';
   if(r.inAt){ const p=r.place;
-    if(p==='Công tác') return {k:'ct', l:'Công tác', at:tripAt+wait(trip)};
+    if(p==='Công tác') return {k:'ct', l:'Công tác', at:r.tripPlace||tripAt+wait(trip)};
     if(p==='Làm việc online') return {k:'on', l:'Online', at:onl&&onl.place||''};
     if(p==='Khác') return {k:'kh', l:'Khác', at:r.note||''};
     return {k:'cty', l:'Ở công ty', at:''}; }

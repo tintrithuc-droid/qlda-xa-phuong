@@ -75,6 +75,8 @@ public class VanPhongController : ApiControllerBase
         var leaveAll = dreq.FirstOrDefault(x => VpCalc.LeaveTypes.Contains(x.Type) && x.Status == "Đã duyệt" && AllDay(x));
         // Bản 1.10.46: nơi nhận nhiệm vụ nào được chọn hôm nay (cần đề xuất đã duyệt)
         object? gate = null;
+        // Bản 1.10.55: đi công tác thì nhập địa điểm; điền sẵn theo đề xuất hoặc lịch công tác hôm nay
+        var tripPlace = me is not null && s.InOnly && att?.InAt is null ? await TripPlaceHint(me.Id, today, trip) : null;
         if (me is not null && s.InOnly && s.PlaceNeedsRequest && att?.InAt is null)
         {
             async Task<object> G(string pl) { var (rq, msg) = await PlaceBasis(me.Id, today, pl, s); return new { ok = msg is null, code = rq?.Code, msg }; }
@@ -84,12 +86,12 @@ public class VanPhongController : ApiControllerBase
         return Ok(new
         {
             day = new { value = di.Value, kind = di.Kind, name = di.Name, greeting = greet, canCheck = di.Value > 0 || att?.InAt != null,
-                placeGate = gate,
+                placeGate = gate, tripPlace, ipInside = s.ChecksRange && s.IpInside(Uc.Ip),
                 online = onl is null ? null : new { onl.Code }, trip = trip is null ? null : new { trip.Code, trip.Status, trip.Place }, leave = leaveAll is null ? null : new { leaveAll.Code, leaveAll.Type } },
             payConfirm = me is null ? null : await LuongController.PendingConfirm(Db, me.Id),
             payFeedback = Uc.Can("luong", true) ? await Db.Payslips.CountAsync(x => x.FeedbackStatus == "Chờ xử lý") : 0,
             me = me is null ? null : Public(me), today = today.ToString("yyyy-MM-dd"), now = VnTime.Now.ToString("yyyy-MM-ddTHH:mm:ss"), attendance = att,
-            settings = new { s.TodayPublic, s.PlaceNeedsRequest, s.CheckIn, s.CheckOut, s.InOnly, s.DailyTasks, s.Word, s.RemindAt, s.OutsideTripOnly, s.MorningStart, s.MorningEnd, s.AfternoonStart, s.AfternoonEnd, s.HoursPerDay, s.LeavePerYear, s.Saturday, s.SaturdayAnchor, s.AllowOutside,
+            settings = new { s.TodayPublic, s.PlaceNeedsRequest, officeInRange = s.ChecksRange, s.CheckIn, s.CheckOut, s.InOnly, s.DailyTasks, s.Word, s.RemindAt, s.OutsideTripOnly, s.MorningStart, s.MorningEnd, s.AfternoonStart, s.AfternoonEnd, s.HoursPerDay, s.LeavePerYear, s.Saturday, s.SaturdayAnchor, s.AllowOutside,
                 places = s.Places.Select(p => new { p.Name, p.Lat, p.Lng, p.Radius }), holidays = s.EffectiveHolidays(new[] { year - 1, year, year + 1 }), s.Workdays, s.AutoLegal, ipCount = s.Ips.Count, syncOn = s.SyncKeyHash != null, s.SyncFrom },
             leave = new { year, total = leaveTotal, used, left = leaveTotal - used, from = me is null ? null : VnTime.LeaveFrom(me, s) is { } lf && lf > today ? lf : (DateOnly?)null },
             perms = new { hr = Uc.Can("nhan-su"), hrEdit = Uc.Can("nhan-su", true), att = Uc.Can("diem-danh"), attEdit = Uc.Can("diem-danh", true),
@@ -270,7 +272,7 @@ public class VanPhongController : ApiControllerBase
 
     // ------------------------------------------------------------------ điểm danh
 
-    public record CheckRequest(string Kind, double? Lat, double? Lng, double? Accuracy, string? Mode, string? Note, List<string>? TaskIds = null);
+    public record CheckRequest(string Kind, double? Lat, double? Lng, double? Accuracy, string? Mode, string? Note, List<string>? TaskIds = null, string? Place = null);
     public record TodayRequest(List<string>? TaskIds, string? Result);
 
     /// <summary>Phiếu nghỉ, online, công tác của một người phủ ngày d. pending = tính cả phiếu đang chờ duyệt.</summary>
@@ -304,6 +306,30 @@ public class VanPhongController : ApiControllerBase
         var wait = reqs.FirstOrDefault(x => x.Status is "Chờ duyệt" or "Chờ kiểm tra");
         if (wait is not null) return (null, $"Đề xuất {label} {wait.Code} đang chờ duyệt. Được duyệt rồi chọn lại; nếu đang ở công ty thì chọn \"Ở công ty\".");
         return (null, $"Hôm nay bạn chưa có đề xuất {label} được duyệt. Gửi đề xuất ở mục Đề xuất, được duyệt rồi chọn lại; nếu đang ở công ty thì chọn \"Ở công ty\".");
+    }
+
+    /// <summary>Bản 1.10.55: địa điểm công tác gợi ý cho hôm nay: theo đề xuất công tác, không có thì theo lịch công tác có tên người đó.</summary>
+    private async Task<string?> TripPlaceHint(string empId, DateOnly d, Request? trip)
+    {
+        if (!string.IsNullOrWhiteSpace(trip?.Place)) return trip.Place.Trim();
+        var f = VnTime.ToUtc(d.AddDays(1).ToDateTime(TimeOnly.MinValue)); var t = VnTime.ToUtc(d.ToDateTime(TimeOnly.MinValue));
+        return (await Db.Meetings.AsNoTracking().Where(m => m.Kind == "Công tác" && m.Place != null && m.AttendeeIds != null && m.AttendeeIds.Contains(empId) && m.StartAt < f && (m.EndAt ?? m.StartAt) >= t)
+                .OrderBy(m => m.StartAt).ToListAsync())
+            .FirstOrDefault(m => ("," + m.AttendeeIds + ",").Replace(" ", "").Contains("," + empId + ",") && !string.IsNullOrWhiteSpace(m.Place))?.Place?.Trim();
+    }
+
+    /// <summary>Bản 1.10.55: chọn "Ở công ty" thì phải trong phạm vi: mạng công ty, hoặc định vị trong bán kính một địa điểm. Trả (nơi, null) hoặc (null, lời báo).</summary>
+    private (string?, string?) OfficeSite(double? lat, double? lng, double? acc, VpSettings s)
+    {
+        if (s.IpInside(Uc.Ip)) return ("Mạng công ty", null);
+        const string other = " Đang làm ở nơi khác thì chọn nơi đó.";
+        if (lat is not { } la || lng is not { } ln)
+            return (null, "Chưa xác định được vị trí. Cho phép trình duyệt dùng vị trí rồi bấm lại, hoặc nối mạng của công ty." + other);
+        var near = s.Places.Select(p => (p, m: VnTime.Meters(la, ln, p.Lat, p.Lng))).OrderBy(x => x.m - Math.Max(50, x.p.Radius)).Cast<(VpSettings.Place p, double m)?>().FirstOrDefault();
+        if (near is not { } n) return (null, "Bạn chưa nối mạng của công ty." + other);
+        if (n.m <= Math.Max(50, n.p.Radius)) return (n.p.Name, null);
+        return (null, $"Bạn đang cách {n.p.Name} {(n.m >= 1000 ? (n.m / 1000).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + " km" : Math.Round(n.m) + " m")}, ngoài phạm vi công ty ({Math.Max(50, n.p.Radius)} m)."
+            + (acc > Math.Max(50, n.p.Radius) ? $" Định vị đang kém chính xác (sai số {Math.Round(acc.Value)} m): bật Wi-Fi, GPS hoặc dùng điện thoại rồi bấm lại." : "") + other);
     }
 
     /// <summary>Bản 1.10.16: tính phút đi muộn của một lượt vào theo buổi phải làm (nghỉ sáng thì tính từ đầu ca chiều; công tác, online cả ngày thì không tính).</summary>
@@ -405,7 +431,7 @@ public class VanPhongController : ApiControllerBase
                 var cal = mts.Where(m => ("," + m.AttendeeIds + ",").Replace(" ", "").Contains("," + e.Id + ",")).Select(m => new { m.Kind, m.Title, m.Place, from = m.StartAt, to = m.EndAt }).ToList();
                 return new
                 {
-                    employeeId = e.Id, e.Name, e.DepartmentId, inAt = a?.InAt, place = a?.InPlace, late = see ? a?.LateMinutes ?? 0 : 0, note = see ? a?.Note : (a?.InPlace == "Khác" ? a?.Note : null),
+                    employeeId = e.Id, e.Name, e.DepartmentId, inAt = a?.InAt, place = a?.InPlace, tripPlace = a?.InPlace == "Công tác" ? VpCalc.TripPlace(a.Site) : null, late = see ? a?.LateMinutes ?? 0 : 0, note = see ? a?.Note : (a?.InPlace == "Khác" ? a?.Note : null),
                     tasks = a?.TaskNames?.Split('\n', StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>(), result = see ? a?.Result : null, requests = rq, calendar = cal, see
                 };
             })
@@ -427,12 +453,14 @@ public class VanPhongController : ApiControllerBase
         if (dOff.Value == 0 && !await Db.Attendances.AnyAsync(a => a.EmployeeId == me.Id && a.Date == today && a.InAt != null))
             return Error(400, $"Hôm nay là ngày nghỉ{(dOff.Name is { } dn ? " (" + dn + ")" : "")}, không {w.ToLower()}. Có làm thêm giờ thì sau khi làm xong lập phiếu xác nhận tăng ca.");
         // Bản 1.10.16: "Nhận nhiệm vụ" (anh Trí chốt 25/11/2026): một lượt mỗi ngày, tự chọn Ở công ty / Làm việc online / Đi công tác / Khác (ghi nội dung);
-        // không lấy vị trí, không cần phiếu; cuối tháng xem bảng tổng hợp.
+        // cuối tháng xem bảng tổng hợp. Bản 1.10.55 (anh Trí 31/12/2026): Ở công ty thì kiểm phạm vi (OfficeInRange), Đi công tác thì nhập địa điểm.
         if (s.InOnly && r.Kind == "in")
         {
             var place0 = r.Mode switch { "online" => "Làm việc online", "congtac" => "Công tác", "khac" => "Khác", _ => "Trong công ty" };
             var note0 = r.Note?.Trim();
             if (place0 == "Khác" && string.IsNullOrWhiteSpace(note0)) return Error(400, "Chọn \"Khác\" thì ghi nội dung công việc hôm nay.");
+            var trip0 = r.Place?.Trim();
+            if (place0 == "Công tác" && string.IsNullOrWhiteSpace(trip0)) return Error(400, "Đi công tác thì nhập địa điểm công tác.");
             Request? basis = null;
             if (s.PlaceNeedsRequest && place0 != "Trong công ty")
             {
@@ -442,14 +470,22 @@ public class VanPhongController : ApiControllerBase
             }
             var a0 = await Db.Attendances.FirstOrDefaultAsync(x => x.EmployeeId == me.Id && x.Date == today);
             if (a0?.InAt is not null) return Error(409, $"Bạn đã {w.ToLower()} lúc {VnTime.ToVn(a0.InAt.Value):HH:mm}.");
+            string? site0 = null;
+            if (place0 == "Trong công ty" && s.ChecksRange)
+            {
+                var (at, why) = OfficeSite(r.Lat, r.Lng, r.Accuracy, s);
+                if (why is not null) return Error(400, why);
+                site0 = at;
+            }
             if (a0 is null) { a0 = new Attendance { Id = NewId("cc"), EmployeeId = me.Id, Date = today }; Db.Attendances.Add(a0); }
-            a0.InAt = DateTime.UtcNow; a0.InPlace = place0; a0.InIp = Uc.Ip; a0.InLat = null; a0.InLng = null; a0.Site = null;
+            a0.InAt = DateTime.UtcNow; a0.InPlace = place0; a0.InIp = Uc.Ip; a0.InLat = null; a0.InLng = null; a0.Site = site0;
             a0.Note = string.IsNullOrWhiteSpace(note0) ? null : note0.Length > 500 ? note0[..500] : note0;
             (a0.TaskIds, a0.TaskNames) = await PickTasks(r.TaskIds);
             // Chờ duyệt đề xuất online mới nhận được: tính muộn theo giờ gửi đề xuất (nếu gửi sớm hơn), không phạt người chờ duyệt
             var lateAt = basis is { DecidedAt: { } dAt } && dAt > a0.InAt.Value.AddMinutes(-60) && basis.CreatedAt < a0.InAt.Value ? basis.CreatedAt : a0.InAt.Value;
             a0.LateMinutes = place0 is "Trong công ty" or "Làm việc online" ? await LateOf(me, today, lateAt, s) : 0;
-            if (basis is not null) a0.Site = $"Theo đề xuất {basis.Code}";
+            if (place0 == "Công tác") a0.Site = VpCalc.TripSite(trip0, basis?.Code);
+            else if (basis is not null) a0.Site = $"Theo đề xuất {basis.Code}";
             if (dOff.Value == 0) a0.Note = (a0.Note is null ? "" : a0.Note + "; ") + "Đi làm ngày nghỉ" + (dOff.Name is { } nn0 ? " (" + nn0 + ")" : "");
             a0.UpdatedAt = DateTime.UtcNow; a0.UpdatedBy = Uc.User.Username;
             try { await Db.SaveChangesAsync(); }
@@ -475,7 +511,7 @@ public class VanPhongController : ApiControllerBase
         var online = mode == "online" || mode == "congtac";
         // Nơi điểm danh: theo IP mạng công ty hoặc khoảng cách tới địa điểm đã khai báo
         string place; string? site = null;
-        var ip = Uc.Ip; var ipOk = s.Ips.Any(x => !string.IsNullOrWhiteSpace(x) && (ip == x.Trim() || ip.EndsWith(":" + x.Trim())));
+        var ip = Uc.Ip; var ipOk = s.IpInside(ip);
         (VpSettings.Place p, double m)? near = null;
         if (r.Lat is { } la && r.Lng is { } ln)
             near = s.Places.Select(p => (p, m: VnTime.Meters(la, ln, p.Lat, p.Lng))).OrderBy(x => x.m).Cast<(VpSettings.Place, double)?>().FirstOrDefault();
@@ -614,6 +650,7 @@ public class VanPhongController : ApiControllerBase
         if (v.Saturday is not ("khong" or "sang" or "ca-ngay" or "cach-tuan")) v.Saturday = "khong";
         if (v.Saturday == "cach-tuan" && !(DateOnly.TryParse(v.SaturdayAnchor, out var sa) && sa.DayOfWeek == DayOfWeek.Saturday))
             return Error(400, "Thứ Bảy làm cách tuần: chọn ngày mốc là một thứ Bảy có đi làm.");
+        if (v.OfficeInRange && !v.ChecksRange) return Error(400, "Muốn kiểm phạm vi công ty thì khai báo ít nhất một địa điểm hoặc một địa chỉ IP mạng công ty.");
         if (!(TimeSpan.TryParse(v.RemindAt, out var rat) && rat >= TimeSpan.Zero && rat < TimeSpan.FromHours(24))) v.RemindAt = "07:50";
         if (string.IsNullOrWhiteSpace(v.NhacChieu)) v.NhacChieu = null;
         else if (!(System.Text.RegularExpressions.Regex.IsMatch(v.NhacChieu.Trim(), @"^\d{2}:\d{2}$") && TimeSpan.TryParse(v.NhacChieu, out var nca) && nca < TimeSpan.FromHours(24))) return Error(400, "Giờ nhắc cuối ngày ghi dạng 16:30 (để trống là không nhắc).");

@@ -43,9 +43,9 @@ function dbNext(total, grades){
 function dbHero(d){
   const W=vpW(), w=W.toLowerCase();
   if(vpNeedIn()){
-    const b=[['office','office','Ở công ty'],['online','online','Làm việc online'],['congtac','trip','Đi công tác'],['khac','pen','Khác…']];
+    const b=[['office','office','Ở công ty'],['online','online','Làm việc online'],['congtac','trip','Đi công tác…'],['khac','pen','Khác…']];
     return `<div class="db-hero in"><div class="db-hk">Bước tiếp theo · trước ${esc(VP.st.settings.checkIn)}</div><h2>Chạm nơi làm việc hôm nay để ${esc(w)}</h2>
-      <div class="db-places">${b.map(([k,i,l])=>vpPlaceBtn(k,l,'db-place',`${dbIc(i,30)}<span>${esc(l)}</span>`)||`<button class="db-place" data-act="${k==='khac'?'db-khac':'vp-quick'}" data-id="${k}">${dbIc(i,30)}<span>${esc(l)}</span></button>`).join('')}</div></div>`;
+      <div class="db-places">${b.map(([k,i,l])=>vpPlaceBtn(k,l,'db-place',`${dbIc(i,30)}<span>${esc(l)}</span>`)||`<button class="db-place" data-act="${k==='khac'||k==='congtac'?'db-khac':'vp-quick'}" data-id="${k}">${dbIc(i,30)}<span>${esc(l)}</span></button>`).join('')}</div></div>`;
   }
   const qp=vpQuickPay(); if(qp) return qp;
   if(!d||d.error) return '';
@@ -75,7 +75,7 @@ function dbHero(d){
     <div class="db-hs">${nx?`<span class="db-tag">Hạn ${fmtDate(nx.due)} · còn ${dbDays(nx.due)} ngày</span>`:'<span class="muted">Việc mới được giao sẽ hiện ở đây.</span>'}</div>
     <div class="db-hb">${nx?`<button class="btn" data-act="cv-view" data-id="${esc(nx.id)}">Mở việc</button>`:''}<button class="btn ghost" data-act="cv-add" data-id="|">+ Tạo việc</button></div></div>`;
 }
-ACT['db-khac']=()=>{ S.f.vpmode='khac'; goRoute('van-phong'); setTimeout(()=>ACT['vp-quick']('khac'),400); };
+ACT['db-khac']=k=>{ k=k||'khac'; S.f.vpmode=k; goRoute('van-phong'); setTimeout(()=>ACT['vp-quick'](k),400); };
 /* thao tác trên một việc từ trang Hôm nay: lấy đủ dữ liệu của việc rồi mở đúng hộp (nộp, gia hạn, nghiệm thu) */
 ACT['db-task']=async id=>{ const [a,tid]=String(id).split('|');
   try{ const d=await api('GET','/api/vp/viec/'+encodeURIComponent(tid)); VP.cvd=d; VP.cv['_d|'+tid]={rows:[d.row], resultMode:d.resultMode, trackProgress:d.trackProgress}; }
@@ -228,16 +228,17 @@ function vpTodayCard(){
   const half=d.kind==='half'? ' '+pill('Làm nửa ngày','info') : '';
   if(a&&a.inAt){
     const tasks=a.taskNames? `<ul>${a.taskNames.split('\n').map(n=>`<li>${esc(n)}</li>`).join('')}</ul>` : '';
-    return `<div class="card vp-now ok vp-done" role="status">${dbIc('check',22)}<div class="vp-now-t"><b>Đã ${esc(w)} lúc ${vpHM(a.inAt)}</b> ${vpPlacePill(a.inPlace)}${a.lateMinutes>0?' '+pill('Muộn '+vpMins(a.lateMinutes),'bad'):''}${half}${a.note?`<div class="small">${esc(a.note)}</div>`:''}${tasks}</div></div>
+    return `<div class="card vp-now ok vp-done" role="status">${dbIc('check',22)}<div class="vp-now-t"><b>Đã ${esc(w)} lúc ${vpHM(a.inAt)}</b> ${vpPlacePill(a.inPlace)}${a.lateMinutes>0?' '+pill('Muộn '+vpMins(a.lateMinutes),'bad'):''}${half}${a.site?`<div class="small muted">${esc(a.site)}</div>`:''}${a.note?`<div class="small">${esc(a.note)}</div>`:''}${tasks}</div></div>
     ${st.settings.dailyTasks===false?'':`<div class="card vp-res"><label for="vp_result">Kết quả hôm nay</label><textarea id="vp_result" rows="2" maxlength="1000" placeholder="Không bắt buộc">${esc(S.f.vpres!=null?S.f.vpres:(a.result||''))}</textarea>
       <div class="toolbar"><button class="btn sm" data-act="vp-result">${a.result?'Cập nhật':'Lưu'}</button>${a.resultAt?`<span class="small muted">Đã lưu lúc ${vpHM(a.resultAt)}</span>`:''}</div></div>`}`;
   }
   if(d.canCheck===false) return line('off','party',`<b>${esc(d.greeting||'Hôm nay là ngày nghỉ')}</b>`);
   if(!S.f.vpopen) return vpQuickIn();
-  /* bấm "Khác…": một khung duy nhất để ghi nội dung; đổi nơi làm trong khung thì khung vẫn mở (vpopen tách khỏi vpmode) */
+  /* bấm "Khác…", "Đi công tác…": một khung duy nhất để ghi nội dung, địa điểm; đổi nơi làm trong khung thì khung vẫn mở (vpopen tách khỏi vpmode) */
   const md=S.f.vpmode||'khac';
   return `<div class="card"><div class="vp-mode" role="radiogroup" aria-label="Hôm nay làm việc ở đâu">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác'],['khac','Khác']].map(([k,l])=>{ const g=vpGate(k); return g? `<label class="place-lock" title="${esc(g.msg||'')}"><input type="radio" name="vp_mode" value="${k}" disabled> ${l}<span class="place-why">Cần đề xuất đã duyệt</span></label>` : `<label><input type="radio" name="vp_mode" value="${k}" ${md===k?'checked':''}> ${l}</label>`; }).join('')}</div>
     <div class="fld" id="vp_note_box" style="margin:8px 0;${md==='khac'?'':'display:none'}"><label for="vp_note">Nội dung công việc hôm nay</label><textarea id="vp_note" rows="2" maxlength="500" style="width:100%" placeholder="Ví dụ: họp với khách hàng tại trụ sở khách hàng">${esc(S.f.vpnote||'')}</textarea></div>
+    <div class="fld" id="vp_place_box" style="margin:8px 0;${md==='congtac'?'':'display:none'}"><label for="vp_place">Địa điểm công tác</label><input id="vp_place" maxlength="150" autocomplete="off" style="width:100%" placeholder="Ví dụ: UBND xã Châu Thành" value="${esc(S.f.vpplace!=null?S.f.vpplace:(d.tripPlace||''))}"></div>
     ${st.settings.dailyTasks===false?'':vpTaskPick()}
     <div class="vp-btns"><button class="btn primary vp-big" data-act="vp-check" data-id="in">${esc(vpW())}</button></div></div>`;
 }

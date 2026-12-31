@@ -49,7 +49,9 @@ function totp(secret) {
   ok(!/Thông báo thường|hết hạn/.test(t), 'Không hiện thông báo thường, thông báo hết hạn');
   await shot(pg, '1-nhan-vien-may-tinh');
   await pg.click(BOX + ' footer [data-close]'); ok(!(await pg.$(BOX)), '"Để sau" đóng được hộp');
-  await pg.evaluate(() => ACT.logout()); await signIn(pg, 'ttb'); ok(await shows(pg), 'Để sau, đăng xuất rồi đăng nhập lại: hiện lại');
+  await pg.evaluate(() => ACT.logout()); await pg.waitForSelector('#login'); await pg.fill('#lg_user', 'dang-go'); await pg.evaluate(() => onData()); await pg.waitForTimeout(300);
+  ok(await pg.inputValue('#lg_user') === 'dang-go', 'Dữ liệu về trễ không xóa ô đang gõ ở trang đăng nhập');
+  await signIn(pg, 'ttb'); ok(await shows(pg), 'Để sau, đăng xuất rồi đăng nhập lại: hiện lại');
   await pg.setViewportSize({ width: 390, height: 844 }); await shot(pg, '2-nhan-vien-dien-thoai');
   ok(await pg.evaluate(s => { const x = document.querySelector(s + ' [data-act="nt-welcome-ok"]').getBoundingClientRect(); const m = document.querySelector(s).getBoundingClientRect(); return x.top >= 0 && x.bottom <= innerHeight && m.left >= 0 && m.right <= innerWidth; }, BOX), 'Điện thoại: hộp và nút Đã xem nằm gọn trong màn hình');
   await pg.setViewportSize(opt.viewport);

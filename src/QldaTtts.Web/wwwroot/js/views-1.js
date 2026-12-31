@@ -60,7 +60,7 @@ function render(){
   if(Store.mode==='loading'){ if(!$('#loading')) root.innerHTML=`<div id="loading" style="display:grid;place-items:center;min-height:100%;padding:40px" class="muted">Đang kết nối máy chủ…</div>`; return; }
   if(Store.mode==='offline' && !S.user){ root.innerHTML=`<div id="loading" style="display:grid;place-items:center;min-height:100%;padding:40px;text-align:center" class="muted">Không kết nối được máy chủ ứng dụng.<br>${esc(Store.error)}<br>Hệ thống sẽ tự thử lại sau ít giây.</div>`; return; }
   if(!Store.initialized){ return renderSetup(); }
-  if(!S.user){ S._opened=0; } if(!S.user) return S.mfaStep ? ($('#mfa')? undefined : renderMfa()) : renderLogin();
+  if(!S.user){ S._opened=0; } if(!S.user) return S.mfaStep ? ($('#mfa')? undefined : renderMfa()) : ($('#login')? undefined : renderLogin()); /* Bản 1.10.54: dữ liệu về trễ sau khi đăng xuất không vẽ lại trang đăng nhập, tránh mất tên và mật khẩu đang gõ */
   if(S.user.mustChangePassword) return $('#pwfirst')? undefined : renderPwFirst();
   if(!$('#app')) buildShell();
   /* Bản 1.10.42 (anh Trí 07/12/2026): biểu tượng trên màn hình điện thoại cài từ bản cũ mở "#hien-truong"; lần mở đầu tiên coi như vào trang mặc định */

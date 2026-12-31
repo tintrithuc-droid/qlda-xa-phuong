@@ -94,7 +94,7 @@ const py = (code, file) => { const r = spawnSync('python3', ['-c', code, file], 
   ok((await pb.textContent('.head h1')).trim() === 'Nhận nhiệm vụ', 'Tiêu đề chưa đổi');
   // 1.10.43: chưa nhận thì chỉ còn một bộ nút (khung một chạm), khung chọn cũ ẩn đến khi bấm "Khác…"
   const qlabels = await pb.$$eval('[data-act="vp-quick"]', l => l.map(x => x.textContent.trim()));
-  ok(JSON.stringify(qlabels) === JSON.stringify(['Ở công ty', 'Làm việc online', 'Đi công tác', 'Khác…']), 'Nút một chạm: ' + qlabels);
+  ok(JSON.stringify(qlabels) === JSON.stringify(['Ở công ty', 'Làm việc online', 'Đi công tác…', 'Khác…']), 'Nút một chạm: ' + qlabels);
   ok(!(await pb.isVisible('.vp-mode')), 'Chưa nhận nhiệm vụ: khung chọn cũ phải ẩn (chỉ một bộ nút)');
   await pb.click('[data-act="vp-quick"][data-id="khac"]'); await pb.waitForSelector('.vp-mode', { state: 'visible', timeout: 10000 });
   const labels = await pb.$$eval('.vp-mode label', l => l.map(x => x.textContent.trim()));

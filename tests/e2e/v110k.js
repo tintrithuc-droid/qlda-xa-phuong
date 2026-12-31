@@ -82,7 +82,7 @@ const py = (code, file) => { const r = spawnSync('python3', ['-c', code, file], 
   ok(x.status() === 400, 'Không có lượt ra: ' + x.status());
 
   // việc giao cho Trần Thị B để chọn khi nhận nhiệm vụ
-  const tk = await r.post(BASE + '/api/vp/viec', { headers: H, data: { name: 'Lập dự toán hạng mục cấp nước', assigneeUserId: ttb.userId, due: addDays(D0, 3) } });
+  const tk = await r.post(BASE + '/api/vp/viec', { headers: H, data: { name: 'Lập dự toán hạng mục cấp nước', assigneeUserId: ttb.userId, due: [addDays(D0, 3), addDays(D0, 2), addDays(D0, 1), D0].find(x => x.slice(0, 7) === D0.slice(0, 7)) /* hạn sang tháng sau là việc dài, KPI tháng này không tính 0 */ } });
   ok(tk.ok(), 'Giao việc lỗi ' + tk.status() + ' ' + (await tk.text()).slice(0, 200));
   const myT = await J(qb.get(BASE + '/api/vp/my-tasks', { headers: H }));
   ok(myT.some(z => z.name === 'Lập dự toán hạng mục cấp nước'), 'my-tasks thiếu việc: ' + JSON.stringify(myT).slice(0, 200));
@@ -94,7 +94,7 @@ const py = (code, file) => { const r = spawnSync('python3', ['-c', code, file], 
   ok((await pb.textContent('.head h1')).trim() === 'Nhận nhiệm vụ', 'Tiêu đề chưa đổi');
   // 1.10.43: chưa nhận thì chỉ còn một bộ nút (khung một chạm), khung chọn cũ ẩn đến khi bấm "Khác…"
   const qlabels = await pb.$$eval('[data-act="vp-quick"]', l => l.map(x => x.textContent.trim()));
-  ok(JSON.stringify(qlabels) === JSON.stringify(['Ở công ty', 'Làm việc online', 'Đi công tác', 'Khác…']), 'Nút một chạm: ' + qlabels);
+  ok(JSON.stringify(qlabels) === JSON.stringify(['Ở công ty', 'Làm việc online', 'Đi công tác…', 'Khác…']), 'Nút một chạm: ' + qlabels);
   ok(!(await pb.isVisible('.vp-mode')), 'Chưa nhận nhiệm vụ: khung chọn cũ phải ẩn (chỉ một bộ nút)');
   await pb.click('[data-act="vp-quick"][data-id="khac"]'); await pb.waitForSelector('.vp-mode', { state: 'visible', timeout: 10000 });
   const labels = await pb.$$eval('.vp-mode label', l => l.map(x => x.textContent.trim()));

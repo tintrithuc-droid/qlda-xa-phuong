@@ -119,7 +119,7 @@ function vpReqMini(reqs){
   const list=(Array.isArray(reqs)?reqs:[]).filter(r=>!vpOldEw(r)).slice(0,5);
   return `<h3 style="margin:14px 0 6px">Đề xuất gần đây <a class="small" href="#de-xuat" style="font-weight:400">Xem tất cả</a></h3>${list.length? `<div class="alertList">${list.map(r=>`<div class="alr"><span class="alr-d">${vpStatus(r.status)}</span><span>${esc(vpTypeLabel(r.type))}${r.fromAt?' · '+vpRange(r):''}</span></div>`).join('')}</div>` : '<p class="small muted">Chưa có đề xuất.</p>'}`;
 }
-document.addEventListener('change', e=>{ if(e.target.name!=='vp_mode') return; S.f.vpmode=e.target.value; const b=document.getElementById('vp_note_box'); if(b) b.style.display=e.target.value==='khac'?'':'none'; });
+document.addEventListener('change', e=>{ if(e.target.name!=='vp_mode') return; S.f.vpmode=e.target.value; const b=document.getElementById('vp_note_box'); if(b) b.style.display=e.target.value==='khac'?'':'none'; const q=document.getElementById('vp_place_box'); if(q) q.style.display=e.target.value==='congtac'?'':'none'; });
 /* Bản 1.10.16: chọn việc được giao làm hôm nay (không bắt buộc) */
 /* đang gõ nội dung thì trang chưa vẽ lại: danh sách việc tải xong tự điền vào khung của nó */
 function vpTaskPick(){ return `<div id="vp_tasks">${vpTaskHtml()}</div>`; }
@@ -131,7 +131,8 @@ function vpTaskHtml(){
   return `<div class="vp-tasks" style="margin:8px 0"><div class="eyebrow" style="margin-bottom:4px">Việc làm hôm nay (chọn một hoặc nhiều)</div>${VP.tk.slice(0,15).map(t=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:4px 0"><input type="checkbox" name="vp_task" value="${esc(t.id)}" ${(S.f.vptasks||[]).includes(t.id)?'checked':''}><span>${esc(t.name)}${t.projectName?` <span class="small muted">· ${esc(t.projectName)}</span>`:''}${t.overdue?' '+pill('Quá hạn','bad'):''}</span></label>`).join('')}${VP.tk.length>15?`<div class="small muted">Còn ${VP.tk.length-15} việc khác trong mục <a href="#cong-viec">Công việc</a>.</div>`:''}</div>`;
 }
 /* giữ nội dung đang gõ khi trang vẽ lại (dữ liệu tải xong, nhắc việc cập nhật) */
-document.addEventListener('input', e=>{ const id=e.target.id; if(id==='vp_result') S.f.vpres=e.target.value; else if(id==='vp_note') S.f.vpnote=e.target.value; });
+document.addEventListener('change', e=>{ if(e.target.id==='vs_officeInRange'){ const c=document.getElementById('vs_range'); if(c) c.hidden=!e.target.checked; } });
+document.addEventListener('input', e=>{ const id=e.target.id; if(id==='vp_result') S.f.vpres=e.target.value; else if(id==='vp_note') S.f.vpnote=e.target.value; else if(id==='vp_place') S.f.vpplace=e.target.value; });
 document.addEventListener('change', e=>{ if(e.target.name==='vp_task') S.f.vptasks=[...document.querySelectorAll('input[name="vp_task"]:checked')].map(x=>x.value); });
 ACT['vp-result']=async(id,el)=>{ const v=(($('#vp_result')||{}).value||'').trim(); el.disabled=true;
   try{ const a=await api('POST','/api/vp/check/today',{result:v}); VP.st.attendance=a; S.f.vpres=null; toast(v?'Đã lưu kết quả hôm nay':'Đã xóa kết quả'); render(); }catch(e){ toast(errText(e),'err'); el.disabled=false; } };
@@ -140,11 +141,14 @@ ACT['vp-check']=async(kind,el)=>{
   if(vpSimple()){
     const note=(($('#vp_note')||{}).value||'').trim();
     if(mode==='khac' && !note){ toast('Chọn "Khác" thì ghi nội dung công việc hôm nay.','err'); const n=$('#vp_note'); if(n) n.focus(); return; }
-    el.disabled=true; const lb0=el.textContent; el.textContent='Đang ghi…';
+    const place=mode==='congtac'?(($('#vp_place')||{}).value||'').trim():null;
+    if(mode==='congtac' && !place){ toast('Nhập địa điểm công tác.','err'); const n=$('#vp_place'); if(n) n.focus(); return; }
+    el.disabled=true; const lb0=el.textContent;
     try{
+      const pos=await vpPos(mode,el); el.textContent='Đang ghi…';
       const taskIds=[...document.querySelectorAll('input[name="vp_task"]:checked')].map(x=>x.value);
-      const a=await api('POST','/api/vp/check',{kind:'in', mode, note: note||null, taskIds});
-      VP.st.attendance=a; delete VP.att['me|'+vpMonth()]; dbReset(); S.f.vpnote=''; S.f.vptasks=[]; S.f.vpopen=false;
+      const a=await api('POST','/api/vp/check',{kind:'in', mode, note: mode==='khac'?note:null, place, taskIds, ...pos});
+      VP.st.attendance=a; delete VP.att['me|'+vpMonth()]; dbReset(); S.f.vpnote=''; S.f.vpplace=null; S.f.vptasks=[]; S.f.vpopen=false;
       toast(`Đã ${vpW().toLowerCase()} lúc ${vpHM(a.inAt)}`+(a.lateMinutes>0?` · muộn ${a.lateMinutes} phút`:''));
       render();
     }catch(e){ toast(errText(e),'err'); el.disabled=false; el.textContent=lb0; }
@@ -408,13 +412,15 @@ ACT['vp-fix']=id=>{
 };
 function vpSettingsHTML(){
   if(!VP.set){ api('GET','/api/vp/settings').then(s=>{ VP.set=s; onData(); }).catch(e=>toast(errText(e),'err')); return '<div class="empty">Đang tải…</div>'; }
-  const s=VP.set, nn=!!s.inOnly; /* Bản 1.10.17: Nhận nhiệm vụ không dùng giờ ra, định vị, IP: ẩn các ô đó (vẫn giữ giá trị khi lưu) */
+  const s=VP.set, nn=!!s.inOnly; /* Bản 1.10.17: Nhận nhiệm vụ không dùng giờ ra: ẩn ô đó (vẫn giữ giá trị khi lưu). Bản 1.10.55: địa điểm, IP chỉ hiện khi bật kiểm phạm vi công ty */
+  const rg=nn&&!!s.officeInRange;
   return `<div class="grid g2" style="margin-top:12px"><div class="card"><h2 style="margin-top:0">Giờ làm việc</h2>
     <div class="fgrid">${[['checkIn',nn?'Nhận trước giờ (sau giờ này tính đi muộn)':'Giờ vào (đi muộn tính từ giờ này)'],['checkOut','Giờ ra (về sớm tính trước giờ này)'],['morningStart','Ca sáng từ'],['morningEnd','Ca sáng đến'],['afternoonStart','Ca chiều từ'],['afternoonEnd','Ca chiều đến']].map(([k,l])=>`<div class="fld" ${nn&&k==='checkOut'?'hidden':''}><label for="vs_${k}">${l}</label><input id="vs_${k}" value="${esc(s[k]||'')}" placeholder="08:00"></div>`).join('')}
     <div class="fld"><label for="vs_saturday">Thứ Bảy</label><select id="vs_saturday">${opts([['khong','Nghỉ'],['sang','Làm buổi sáng'],['ca-ngay','Làm cả ngày'],['cach-tuan','Làm cả ngày, cách tuần (tuần làm, tuần nghỉ)']], s.saturday)}</select></div>
     <div class="fld"><label for="vs_saturdayAnchor">Một thứ Bảy có đi làm (mốc cách tuần)</label><input id="vs_saturdayAnchor" type="date" value="${esc(s.saturdayAnchor||'')}"></div>
     <div class="fld"><label for="vs_leavePerYear">Ngày phép năm</label><input id="vs_leavePerYear" type="number" value="${esc(s.leavePerYear)}"></div>
-    <div class="fld full"><label><input type="checkbox" id="vs_inOnly" ${s.inOnly?'checked':''}> Nhận nhiệm vụ: mỗi ngày bấm một lần, tự chọn Ở công ty / Online / Công tác / Khác, không định vị, không bấm ra</label></div>
+    <div class="fld full"><label><input type="checkbox" id="vs_inOnly" ${s.inOnly?'checked':''}> Nhận nhiệm vụ: mỗi ngày bấm một lần, tự chọn Ở công ty / Online / Công tác / Khác, không bấm ra</label></div>
+    <div class="fld full" ${nn?'':'hidden'}><label><input type="checkbox" id="vs_officeInRange" ${s.officeInRange?'checked':''}> Chọn "Ở công ty" thì phải đang ở trong phạm vi công ty (theo định vị hoặc mạng công ty)</label></div>
     <div class="fld full"><label><input type="checkbox" id="vs_daily" ${s.dailyTasks!==false?'checked':''}> Khi nhận nhiệm vụ có phần chọn việc làm hôm nay và ô kết quả cuối ngày (bỏ chọn khi quản lý công việc theo kết quả sản phẩm)</label></div>
     <div class="fld"><label for="vs_word">Tên nút, tên mục</label><input id="vs_word" value="${esc(s.word||'Điểm danh')}" placeholder="Điểm danh"></div>
     <div class="fld" ${nn?'':'hidden'}><label for="vs_remindAt">Giờ nhắc người chưa nhận (gửi thông báo đến điện thoại đã bật nhắc)</label><input id="vs_remindAt" value="${esc(s.remindAt||'07:50')}" placeholder="07:50"></div>
@@ -423,9 +429,9 @@ function vpSettingsHTML(){
     <div class="fld full"><label><input type="checkbox" id="vs_leaveBonus" ${s.leaveSeniorityBonus!==false?'checked':''}> Cộng 1 ngày phép cho mỗi 5 năm thâm niên (Điều 114 BLLĐ)</label></div>
  <div class="fld full" ${nn?'hidden':''}><label><input type="checkbox" id="vs_allowOutside" ${s.allowOutside?'checked':''}> Cho điểm danh khi ở ngoài công ty (ghi rõ "Ngoài công ty" để trưởng phòng xem)</label></div></div>
     <p class="small muted">Giờ vào riêng từng phòng thiết lập ở Nhân sự → Phòng ban.</p></div>
-  <div class="card" ${nn?'hidden':''}><h2 style="margin-top:0">Nơi điểm danh</h2><p class="small muted" style="margin-top:0">Văn phòng, công trình đang triển khai… mỗi dòng: tên; vĩ độ; kinh độ; bán kính (m). Lấy tọa độ: mở Google Maps, nhấn giữ vào vị trí, chép hai số hiện ra.</p>
+  <div class="card" id="vs_range" ${nn&&!rg?'hidden':''}><h2 style="margin-top:0">${nn?'Phạm vi công ty':'Nơi điểm danh'}</h2><p class="small muted" style="margin-top:0">Văn phòng, công trình đang triển khai… mỗi dòng: tên; vĩ độ; kinh độ; bán kính (m). Lấy tọa độ: mở Google Maps, nhấn giữ vào vị trí, chép hai số hiện ra.</p>
     <textarea id="vs_places" rows="5" style="width:100%">${esc((s.places||[]).map(p=>[p.name,p.lat,p.lng,p.radius].join('; ')).join('\n'))}</textarea>
-    <h3>Địa chỉ IP mạng công ty</h3><p class="small muted" style="margin-top:0">Mỗi dòng một IP. Điểm danh từ mạng này tính là trong công ty. IP của bạn lúc này: <b>${esc(VP.st.ip||'')}</b></p>
+    <h3>Địa chỉ IP mạng công ty</h3><p class="small muted" style="margin-top:0">Mỗi dòng một IP. ${nn?'Nhận nhiệm vụ':'Điểm danh'} từ mạng này tính là trong công ty. IP của bạn lúc này: <b>${esc(VP.st.ip||'')}</b></p>
     <textarea id="vs_ips" rows="4" style="width:100%">${esc((s.ips||[]).join('\n'))}</textarea></div>
   <div class="card"><h2 style="margin-top:0">Lịch nghỉ, lịch làm việc</h2>
     ${vpDaysHTML(s)}
@@ -499,7 +505,7 @@ ACT['vp-set-save']=async()=>{
   const s={...VP.set}; ['checkIn','checkOut','morningStart','morningEnd','afternoonStart','afternoonEnd','saturday','saturdayAnchor'].forEach(k=>s[k]=$('#vs_'+k).value.trim());
   for(const k of ['checkIn','checkOut','morningStart','morningEnd','afternoonStart','afternoonEnd']) if(!/^\d{2}:\d{2}$/.test(s[k])){ toast('Giờ ghi dạng 08:00 (hai chữ số).','err'); return; }
   s.leavePerYear=N($('#vs_leavePerYear').value); s.allowOutside=$('#vs_allowOutside').checked;
-  s.remindAt=$('#vs_remindAt').value.trim()||'07:50'; if(!/^\d{2}:\d{2}$/.test(s.remindAt)){ toast('Giờ nhắc ghi dạng 07:50.','err'); return; } s.nhacChieu=$('#vs_nhacChieu').value.trim()||null; if(s.nhacChieu && !/^\d{2}:\d{2}$/.test(s.nhacChieu)){ toast('Giờ nhắc cuối ngày ghi dạng 16:30.','err'); return; } s.projectDeptId=$('#vs_projectDept').value||null; s.inOnly=$('#vs_inOnly').checked; s.dailyTasks=$('#vs_daily').checked; s.word=$('#vs_word').value.trim()||'Điểm danh'; s.leaveSeniorityBonus=$('#vs_leaveBonus').checked;
+  s.remindAt=$('#vs_remindAt').value.trim()||'07:50'; if(!/^\d{2}:\d{2}$/.test(s.remindAt)){ toast('Giờ nhắc ghi dạng 07:50.','err'); return; } s.nhacChieu=$('#vs_nhacChieu').value.trim()||null; if(s.nhacChieu && !/^\d{2}:\d{2}$/.test(s.nhacChieu)){ toast('Giờ nhắc cuối ngày ghi dạng 16:30.','err'); return; } s.projectDeptId=$('#vs_projectDept').value||null; s.inOnly=$('#vs_inOnly').checked; s.officeInRange=$('#vs_officeInRange').checked; s.dailyTasks=$('#vs_daily').checked; s.word=$('#vs_word').value.trim()||'Điểm danh'; s.leaveSeniorityBonus=$('#vs_leaveBonus').checked;
   const bad=[]; s.places=$('#vs_places').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{ const p=l.split(';').map(x=>x.trim()); const o={name:p[0], lat:parseFloat(p[1]), lng:parseFloat(p[2]), radius:parseInt(p[3])||500}; if(!o.name||isNaN(o.lat)||isNaN(o.lng)) bad.push(l); return o; });
   if(bad.length){ toast('Dòng nơi điểm danh chưa đúng: '+bad[0],'err'); return; }
   s.ips=$('#vs_ips').value.split(/[\n,;]/).map(x=>x.trim()).filter(Boolean);

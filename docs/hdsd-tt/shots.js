@@ -102,7 +102,7 @@ const VIEW = { width: 1366, height: 820 };
     const ot = await nv.request.put(BASE + '/api/vp/requests/dx-hd3', { headers: H, data: { type: 'Tăng ca', title: 'Tăng ca đảm bảo tiến độ dự án (bình thường)', fromAt: yd + 'T18:00:00+07:00', toAt: yd + 'T20:00:00+07:00', hours: 2, reason: 'Nạp dữ liệu ngoài giờ', taskId: v1 } });
     if (!ot.ok()) console.log('lỗi phiếu tăng ca', ot.status(), await ot.text()); }
   // nhân viên: chụp màn hình trước khi nhận nhiệm vụ (chọn nơi làm, việc được giao), rồi nhận nhiệm vụ và ghi kết quả
-  await (async () => { const pg = await nv.newPage(); await pg.goto(BASE + '/#van-phong'); await pg.waitForSelector('.vp-mode', { timeout: 30000 }); await pg.waitForTimeout(1500);
+  await (async () => { const pg = await nv.newPage(); await pg.goto(BASE + '/#van-phong'); await pg.waitForSelector('#vp_quick', { timeout: 30000 }); await pg.waitForTimeout(1500);
     await pg.screenshot({ path: path.join(OUT, 'nhan-nhiem-vu.png') }); await pg.close(); })();
   { const tks = await J(nv.request.get(BASE + '/api/vp/my-tasks', { headers: H }));
     await nv.request.post(BASE + '/api/vp/check', { headers: H, data: { kind: 'in', mode: 'office' } }); void tks; }

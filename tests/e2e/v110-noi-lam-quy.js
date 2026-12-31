@@ -43,7 +43,7 @@ const vnDay = (n = 0) => new Date(Date.now() + 7 * 3600e3 + n * 864e5).toISOStri
   ok(x.status() === 400 && /chưa có đề xuất làm việc online/.test((await x.json()).message || ''), 'Online không có đề xuất phải bị chặn');
   const ct = 'dx-ct-' + Date.now();
   await J(qb.put(BASE + '/api/vp/requests/' + ct, { headers: H, data: { type: 'Công tác', fromAt: day + 'T00:00:00+07:00', toAt: day + 'T23:59:00+07:00', days: 1, place: 'Đồng Nai', reason: 'Triển khai' } }));
-  x = await qb.post(BASE + '/api/vp/check', { headers: H, data: { kind: 'in', mode: 'congtac' } });
+  x = await qb.post(BASE + '/api/vp/check', { headers: H, data: { kind: 'in', mode: 'congtac', place: 'Đồng Nai' } });
   ok(x.status() === 400 && /đang chờ duyệt/.test((await x.json()).message || ''), 'Công tác chờ duyệt phải báo đang chờ duyệt');
   // UI: nút mờ
   const pg = await cB.newPage(); pg.on('pageerror', e => errs.push('PAGEERR ' + e.message));

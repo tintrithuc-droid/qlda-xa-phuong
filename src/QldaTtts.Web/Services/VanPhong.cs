@@ -53,6 +53,12 @@ public class VpSettings
     /// <summary>Bản 1.10.46 (anh Trí 25/12/2026): "Nhận nhiệm vụ" chọn Làm việc online / Đi công tác / Khác chỉ khi hôm đó có đề xuất tương ứng ĐÃ DUYỆT
     /// (công tác: hoặc có tên trong lịch công tác); không có thì chỉ chọn Ở công ty.</summary>
     public bool PlaceNeedsRequest { get; set; }
+    /// <summary>Bản 1.10.55 (anh Trí 31/12/2026): "Nhận nhiệm vụ" chọn Ở công ty thì phải đang ở trong phạm vi công ty: nối mạng công ty (Ips)
+    /// hoặc định vị nằm trong bán kính một địa điểm (Places). Chưa khai báo địa điểm, IP nào thì không kiểm.</summary>
+    public bool OfficeInRange { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ChecksRange => OfficeInRange && (Places.Count > 0 || Ips.Any(x => !string.IsNullOrWhiteSpace(x)));
+    public bool IpInside(string? ip) => ip is not null && Ips.Any(x => !string.IsNullOrWhiteSpace(x) && (ip == x.Trim() || ip.EndsWith(":" + x.Trim())));
     /// <summary>Bản 1.10.46 (anh Trí 25/12): mọi thành viên xem bảng "Ai ở đâu" (nơi làm, nơi công tác, việc hôm nay) để điều phối, phối hợp;
     /// đi muộn, kết quả, loại nghỉ chỉ người quản lý xem.</summary>
     public bool TodayPublic { get; set; }
@@ -281,6 +287,19 @@ public static class VpCalc
     public record Row(string EmployeeId, string Name, string? DepartmentId, decimal Standard, decimal Worked, int Late, int LateMinutes, int Early,
         int Outside, int Online, int NoOut, decimal Leave, decimal Trip, decimal Overtime, decimal Absent, decimal PrivateLeave = 0, decimal Unpaid = 0, int Office = 0, int TripDays = 0, int Other = 0);
 
+    /// <summary>Bản 1.10.55: nơi công tác ghi ở lượt nhận nhiệm vụ: "địa điểm · Theo đề xuất X"; TripPlace lấy lại phần địa điểm.</summary>
+    public static string? TripSite(string? place, string? code)
+    {
+        var p = place?.Trim(); if (p is { Length: > 150 }) p = p[..150];
+        var by = code is null ? null : $"Theo đề xuất {code}";
+        return string.IsNullOrEmpty(p) ? by : by is null ? p : $"{p} · {by}";
+    }
+    public static string? TripPlace(string? site)
+    {
+        if (site is null || site.StartsWith("Theo đề xuất ") || site.StartsWith("Theo phiếu ")) return null;
+        var i = site.LastIndexOf(" · Theo đề xuất ", StringComparison.Ordinal); return i > 0 ? site[..i] : site;
+    }
+
     /// <summary>Bản 1.10.4: các loại nghỉ có đề xuất được duyệt (không tính vắng không lý do).</summary>
     public static readonly string[] LeaveTypes = { "Nghỉ phép", "Nghỉ việc riêng có lương", "Nghỉ không lương", "Nghỉ ốm, thai sản (BHXH)" };
 
@@ -313,7 +332,7 @@ public static class VpCalc
                 {
                     if (trip && had.InAt != null && had.InPlace is "Trong công ty" or "Làm việc online")
                     {
-                        had.InPlace = "Công tác"; had.LateMinutes = 0; had.Site = $"Theo đề xuất {r.Code}";
+                        had.InPlace = "Công tác"; had.LateMinutes = 0; had.Site = VpCalc.TripSite(r.Place, r.Code);
                         var nt = $"Đổi sang công tác theo đề xuất {r.Code} đã duyệt";
                         had.Note = string.IsNullOrEmpty(had.Note) ? nt : had.Note.Contains(r.Code) ? had.Note : had.Note + "; " + nt;
                         had.SyncedAt = null; had.UpdatedAt = DateTime.UtcNow; had.UpdatedBy = "he-thong"; added++;

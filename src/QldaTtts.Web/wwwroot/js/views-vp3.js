@@ -390,12 +390,22 @@ function vpQuickIn(){
   if(!vpNeedIn()) return '';
   return `<div class="card vp-quick" id="vp_quick" style="margin:0 0 12px;border:2px solid var(--accent)">
     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;justify-content:space-between"><h2 style="margin:0">Hôm nay bạn làm việc ở đâu?</h2><span class="small muted">Trước ${esc(VP.st.settings.checkIn)}</span></div>
-    <div class="vp-qbtns" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác'],['khac','Khác…']].map(([k,l],i)=>vpPlaceBtn(k,l,'btn vp-big')||`<button class="btn ${i===0?'primary':''} vp-big" data-act="vp-quick" data-id="${k}">${esc(l)}</button>`).join('')}</div></div>`;
+    <div class="vp-qbtns" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:10px">${[['office','Ở công ty'],['online','Làm việc online'],['congtac','Đi công tác…'],['khac','Khác…']].map(([k,l],i)=>vpPlaceBtn(k,l,'btn vp-big')||`<button class="btn ${i===0?'primary':''} vp-big" data-act="vp-quick" data-id="${k}">${esc(l)}</button>`).join('')}</div></div>`;
+}
+/* Bản 1.10.55 (anh Trí 31/12/2026): Ở công ty thì gửi vị trí để máy chủ kiểm phạm vi (đang nối mạng công ty thì khỏi); nơi khác không lấy vị trí */
+async function vpPos(mode, el){
+  /* Bản 1.10.56: trang mở sẵn từ trước khi đổi thiết lập thì hỏi lại máy chủ, không thì không gửi vị trí và bị báo thiếu định vị */
+  if(mode==='office') try{ const n=await api('GET','/api/vp/state'); if(VP.st){ VP.st.settings=n.settings; VP.st.day=n.day; } }catch(e){}
+  const st=VP.st; if(mode!=='office'||!st.settings.officeInRange||(st.day&&st.day.ipInside)||!navigator.geolocation) return {};
+  if(el) el.textContent='Đang lấy vị trí…';
+  const c=await new Promise(res=>navigator.geolocation.getCurrentPosition(p=>res(p.coords), ()=>res(null), {enableHighAccuracy:true, timeout:12000, maximumAge:30000}));
+  return c? {lat:c.latitude, lng:c.longitude, accuracy:c.accuracy} : {};
 }
 ACT['vp-quick']=async(mode,el)=>{
-  if(mode==='khac'){ S.f.vpmode='khac'; S.f.vpopen=true; render(); setTimeout(()=>{ const n=$('#vp_note'); if(n && S.f.vpmode==='khac'){ n.scrollIntoView({behavior:'smooth',block:'center'}); n.focus(); } },50); return; }
-  const btns=[...document.querySelectorAll('[data-act="vp-quick"]')]; btns.forEach(b=>b.disabled=true); if(el) el.textContent='Đang ghi…';
-  try{ const a=await api('POST','/api/vp/check',{kind:'in', mode, note:null, taskIds:[]});
+  if(mode==='khac'||mode==='congtac'){ const box=mode==='khac'?'#vp_note':'#vp_place'; S.f.vpmode=mode; S.f.vpopen=true; render(); setTimeout(()=>{ const n=$(box); if(n && S.f.vpmode===mode){ n.scrollIntoView({behavior:'smooth',block:'center'}); n.focus(); } },50); return; }
+  const btns=[...document.querySelectorAll('[data-act="vp-quick"]')]; btns.forEach(b=>b.disabled=true);
+  try{ const pos=await vpPos(mode,el); if(el) el.textContent='Đang ghi…';
+    const a=await api('POST','/api/vp/check',{kind:'in', mode, note:null, taskIds:[], ...pos});
     VP.st.attendance=a; delete VP.att['me|'+vpMonth()]; dbReset(); if(typeof nhReset==='function') nhReset();
     toast(`Đã ${vpW().toLowerCase()} lúc ${vpHM(a.inAt)}`+(a.lateMinutes>0?` · muộn ${a.lateMinutes} phút`:'')); render();
   }catch(e){ toast(errText(e),'err'); btns.forEach(b=>b.disabled=false); render(); }

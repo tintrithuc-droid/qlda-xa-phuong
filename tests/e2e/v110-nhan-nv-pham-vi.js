@@ -41,9 +41,9 @@ const vnDay = (n = 0) => new Date(Date.now() + 7 * 3600e3 + n * 864e5).toISOStri
   const check = (q, data) => q.post(BASE + '/api/vp/check', { headers: H, data: { kind: 'in', ...data } });
   const no = async (q, data, re, m) => { const x = await check(q, data), t = (await x.json()).message || ''; ok(x.status() === 400 && re.test(t), m + ': ' + x.status() + ' ' + t); };
   // 1) Máy chủ: thiếu vị trí, ngoài bán kính, đứng giữa hai điểm đều bị chặn; công tác thiếu địa điểm bị chặn
-  await no(qa, { mode: 'office' }, /Chưa xác định được vị trí/, 'Không có vị trí');
-  await no(qa, { mode: 'office', lat: 10.0312, lng: 105.77 }, /cách Văn phòng 1 13\d m.*\(100 m\)/, 'Cách 133 m');
-  await no(qa, { mode: 'office', lat: 10.4, lng: 106.2 }, /km, ngoài phạm vi/, 'Cách xa');
+  await no(qa, { mode: 'office' }, /^Chưa lấy được vị trí\. Bật định vị, cho phép trình duyệt dùng vị trí rồi bấm lại\. /, 'Không có vị trí');
+  await no(qa, { mode: 'office', lat: 10.0312, lng: 105.77 }, /^Bạn đang ở ngoài phạm vi chấm công\. Cách Văn phòng 1 13\d m, cho phép 100 m\./, 'Cách 133 m');
+  await no(qa, { mode: 'office', lat: 10.4, lng: 106.2 }, /^Bạn đang ở ngoài phạm vi chấm công\. .*km, cho phép/, 'Cách xa');
   await no(qa, { mode: 'office', lat: 10.0312, lng: 105.77, accuracy: 900 }, /sai số 900 m/, 'Định vị kém');
   await no(qb, { mode: 'congtac', place: '  ' }, /nhập địa điểm công tác/, 'Công tác thiếu địa điểm');
   const bad = await r.put(BASE + '/api/vp/settings', { headers: H, data: { ...vs, inOnly: true, officeInRange: true, places: [], ips: [] } }); ok(bad.status() === 400, 'Bật phạm vi mà không khai địa điểm phải báo lỗi');
@@ -65,10 +65,14 @@ const vnDay = (n = 0) => new Date(Date.now() + 7 * 3600e3 + n * 864e5).toISOStri
   await g.goto(BASE + '/#ai-o-dau'); await g.waitForFunction(() => document.body.innerText.includes('Sở B <b>'), null, { timeout: 10000 }).catch(() => ok(false, 'Trang Ai ở đâu không hiện địa điểm')); await shot(g, 'ai-o-dau');
   // 3) Giao diện Ở công ty: chặn định vị, đứng xa thì báo; trong 100 m thì nhận, không lưu tọa độ
   g = await open(cA); await g.evaluate(() => UI.set('style', 'tech')); const toastHas = t => g.waitForFunction(x => document.body.innerText.includes(x), t, { timeout: 15000 }).catch(() => ok(false, 'Thiếu thông báo: ' + t));
-  await g.click('#vp_quick [data-id="office"]'); await toastHas('Chưa xác định được vị trí');
+  await g.click('#vp_quick [data-id="office"]'); await toastHas('Chưa lấy được vị trí');
   await cA.grantPermissions(['geolocation'], { origin: BASE }); await cA.setGeolocation({ latitude: 10.05, longitude: 105.77, accuracy: 10 });
-  await g.reload(); await g.waitForSelector('#vp_quick'); await g.click('#vp_quick [data-id="office"]'); await toastHas('ngoài phạm vi công ty'); await shot(g, 'ngoai-pham-vi');
-  await g.setViewportSize(mob); await g.reload(); await g.waitForSelector('#vp_quick'); await g.click('#vp_quick [data-id="office"]'); await toastHas('ngoài phạm vi công ty'); await shot(g, 'ngoai-pham-vi-dien-thoai'); await g.setViewportSize({ width: 1440, height: 900 });
+  await g.reload(); await g.waitForSelector('#vp_quick'); await g.click('#vp_quick [data-id="office"]'); await toastHas('Bạn đang ở ngoài phạm vi chấm công'); await shot(g, 'ngoai-pham-vi');
+  await g.setViewportSize(mob); await g.reload(); await g.waitForSelector('#vp_quick'); await g.click('#vp_quick [data-id="office"]'); await toastHas('Bạn đang ở ngoài phạm vi chấm công'); await shot(g, 'ngoai-pham-vi-dien-thoai'); await g.setViewportSize({ width: 1440, height: 900 });
+  // trang mở sẵn từ lúc chưa bật kiểm phạm vi: vẫn phải lấy vị trí, báo đúng là ở ngoài phạm vi chứ không báo thiếu định vị
+  const rs = d => J(r.put(BASE + '/api/vp/settings', { headers: H, data: { ...vs, inOnly: true, placeNeedsRequest: true, todayPublic: true, places: PL, ips: [], dailyTasks: false, word: 'Nhận nhiệm vụ', workdays: month.map(x => x + ' Ngày kiểm thử'), ...d } }));
+  await rs({ officeInRange: false }); await g.reload(); await g.waitForSelector('#vp_quick'); await g.waitForTimeout(500); await rs({ officeInRange: true });
+  await g.click('#vp_quick [data-id="office"]'); await toastHas('Bạn đang ở ngoài phạm vi chấm công');
   await cA.setGeolocation({ latitude: 10.7805, longitude: 106.69, accuracy: 10 }); await g.reload(); await g.waitForSelector('#vp_quick'); await g.click('#vp_quick [data-id="office"]'); await g.waitForSelector('.vp-done', { timeout: 15000 }); await shot(g, 'o-cong-ty-da-nhan');
   const a = (await J(qa.get(BASE + '/api/vp/state', { headers: H }))).attendance; ok(a.site === 'Văn phòng 2' && a.inLat == null && a.inLng == null, 'Lượt nhận ở công ty sai: ' + JSON.stringify(a));
   // 4) Mạng công ty: không cần định vị; tắt thiết lập thì như cũ

@@ -324,11 +324,11 @@ public class VanPhongController : ApiControllerBase
         if (s.IpInside(Uc.Ip)) return ("Mạng công ty", null);
         const string other = " Đang làm ở nơi khác thì chọn nơi đó.";
         if (lat is not { } la || lng is not { } ln)
-            return (null, "Chưa xác định được vị trí. Cho phép trình duyệt dùng vị trí rồi bấm lại, hoặc nối mạng của công ty." + other);
+            return (null, "Chưa lấy được vị trí. Bật định vị, cho phép trình duyệt dùng vị trí rồi bấm lại" + (s.Ips.Any(x => !string.IsNullOrWhiteSpace(x)) ? ", hoặc nối mạng của công ty." : ".") + other);
         var near = s.Places.Select(p => (p, m: VnTime.Meters(la, ln, p.Lat, p.Lng))).OrderBy(x => x.m - Math.Max(50, x.p.Radius)).Cast<(VpSettings.Place p, double m)?>().FirstOrDefault();
         if (near is not { } n) return (null, "Bạn chưa nối mạng của công ty." + other);
         if (n.m <= Math.Max(50, n.p.Radius)) return (n.p.Name, null);
-        return (null, $"Bạn đang cách {n.p.Name} {(n.m >= 1000 ? (n.m / 1000).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + " km" : Math.Round(n.m) + " m")}, ngoài phạm vi công ty ({Math.Max(50, n.p.Radius)} m)."
+        return (null, $"Bạn đang ở ngoài phạm vi chấm công. Cách {n.p.Name} {(n.m >= 1000 ? (n.m / 1000).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + " km" : Math.Ceiling(n.m) + " m")}, cho phép {Math.Max(50, n.p.Radius)} m."
             + (acc > Math.Max(50, n.p.Radius) ? $" Định vị đang kém chính xác (sai số {Math.Round(acc.Value)} m): bật Wi-Fi, GPS hoặc dùng điện thoại rồi bấm lại." : "") + other);
     }
 

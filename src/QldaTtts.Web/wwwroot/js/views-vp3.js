@@ -394,6 +394,8 @@ function vpQuickIn(){
 }
 /* Bản 1.10.55 (anh Trí 31/12/2026): Ở công ty thì gửi vị trí để máy chủ kiểm phạm vi (đang nối mạng công ty thì khỏi); nơi khác không lấy vị trí */
 async function vpPos(mode, el){
+  /* Bản 1.10.56: trang mở sẵn từ trước khi đổi thiết lập thì hỏi lại máy chủ, không thì không gửi vị trí và bị báo thiếu định vị */
+  if(mode==='office') try{ const n=await api('GET','/api/vp/state'); if(VP.st){ VP.st.settings=n.settings; VP.st.day=n.day; } }catch(e){}
   const st=VP.st; if(mode!=='office'||!st.settings.officeInRange||(st.day&&st.day.ipInside)||!navigator.geolocation) return {};
   if(el) el.textContent='Đang lấy vị trí…';
   const c=await new Promise(res=>navigator.geolocation.getCurrentPosition(p=>res(p.coords), ()=>res(null), {enableHighAccuracy:true, timeout:12000, maximumAge:30000}));

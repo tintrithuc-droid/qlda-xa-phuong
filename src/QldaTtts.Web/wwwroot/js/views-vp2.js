@@ -251,13 +251,45 @@ ACT['nt-open']=async(id,el,ev)=>{
     <footer><span style="flex:1"></span>${can('thong-bao','edit')?`<button class="btn ghost danger" data-act="nt-del" data-id="${esc(n.id)}">Gỡ</button><button class="btn" data-act="nt-edit" data-id="${esc(n.id)}">Sửa</button>`:''}<button class="btn primary" data-close>${n.read?'Đóng':'Đã xem'}</button></footer></div>`);
   if(!n.read){ await api('POST','/api/vp/notices/'+encodeURIComponent(id)+'/read').catch(()=>{}); n.read=true; if(n.readCount!=null) n.readCount++; vpInbox(true); }
 };
+/* Bản 1.10.54 (anh Trí 31/12): thông báo quan trọng chưa xem tự hiện ngay sau khi đăng nhập, không phải vào mục Thông báo mới biết.
+   Bấm "Đã xem" thì thôi hiện; đóng bằng × hoặc "Để sau" thì lần đăng nhập sau hiện lại. Người đăng cũng thấy thông báo mình vừa đăng (trong 3 ngày;
+   máy chủ luôn coi người đăng là đã xem nên ghi nhớ trên trình duyệt). Xong mới tới hướng dẫn theo vai trò. */
+const ntSeenKey=()=>'tb-da-xem:'+S.user.id;
+const ntSeen=()=>{ try{ return JSON.parse(localStorage.getItem(ntSeenKey())||'[]'); }catch(e){ return []; } };
+async function noticeWelcome(){
+  if(!S.user) return;
+  // Trình duyệt tự động (kiểm thử) không bật hộp này, trừ khi đặt cờ tb-thu
+  let skip=false; try{ skip=navigator.webdriver && !localStorage.getItem('tb-thu'); }catch(e){}
+  const uid0=S.user.id; let l=[];
+  if(!skip) try{ l=await api('GET','/api/vp/notices'); }catch(e){}
+  if(!S.user || S.user.id!==uid0) return;
+  const seen=ntSeen(), now=Date.now();
+  l=(Array.isArray(l)?l:[]).filter(n=>n.important && !n.expired && (n.createdByUserId===uid0? !seen.includes(n.id) && now-parseTs(n.publishedAt)<3*864e5 : !n.read))
+    .sort((a,b)=>String(b.publishedAt).localeCompare(String(a.publishedAt)));
+  if(!l.length || !$('#ov').hidden){ guideWelcome(); return; }
+  S._ntw=l.map(n=>({id:n.id, mine:n.createdByUserId===uid0}));
+  const one=l.length===1;
+  const ov=openModal(`<div class="mform" id="nt_welcome" style="width:min(680px,calc(100vw - 32px));min-width:0" role="dialog" aria-modal="true" aria-label="Thông báo"><header><h3>${one?esc(l[0].title):l.length+' thông báo mới'}</h3><button type="button" class="icon-btn" data-close aria-label="Đóng">×</button></header>
+    <div style="padding:16px;max-height:calc(100vh - 190px);overflow:auto">${l.map((n,i)=>`<section${i?' style="margin-top:16px;padding-top:16px;border-top:1px solid var(--line)"':''}>
+      ${one?'':`<h3 style="margin:0 0 4px">${esc(n.title)}</h3>`}<p class="small muted" style="margin:0 0 8px">${esc(n.authorName||'')} · ${fmtDate(isoD(parseTs(n.publishedAt)))}</p>
+      <div style="white-space:pre-wrap;line-height:1.55">${esc(n.body||'')}</div>${n.link?`<p><a href="${esc(n.link)}" target="_blank" rel="noopener">Mở tài liệu kèm theo</a></p>`:''}</section>`).join('')}</div>
+    <footer><span style="flex:1"></span><button type="button" class="btn ghost" data-close>Để sau</button><button type="button" class="btn primary" data-act="nt-welcome-ok">Đã xem</button></footer></div>`);
+  ov._cancel=()=>setTimeout(guideWelcome,300);
+}
+ACT['nt-welcome-ok']=async()=>{ const l=S._ntw||[]; S._ntw=null;
+  const mine=l.filter(x=>x.mine).map(x=>x.id);
+  if(mine.length) try{ localStorage.setItem(ntSeenKey(), JSON.stringify([...ntSeen(),...mine].slice(-50))); }catch(e){}
+  closeModal();
+  const r=await Promise.all(l.filter(x=>!x.mine).map(x=>api('POST','/api/vp/notices/'+encodeURIComponent(x.id)+'/read').then(()=>true,()=>false)));
+  if(r.includes(false)) toast('Chưa ghi được "Đã xem", lần sau thông báo sẽ hiện lại.','err');
+  VP.nt=null; vpInbox(true); };
 ACT['nt-readall']=async()=>{ const l=(Array.isArray(VP.nt)?VP.nt:[]).filter(n=>!n.read&&!n.expired);
   for(const n of l){ await api('POST','/api/vp/notices/'+encodeURIComponent(n.id)+'/read').catch(()=>{}); n.read=true; } vpInbox(true); render(); toast('Đã đánh dấu đã xem'); };
 ACT['nt-edit']=id=>{ const n=ntFind(id)||{};
   openForm({title: id?'Sửa thông báo':'Đăng thông báo', wide:true, value:{title:n.title||'', body:n.body||'', depts:String(n.deptIds||'').split(',').filter(Boolean), important:n.important?'1':'', pinned:n.pinned?'1':'', expireOn:n.expireOn||'', link:n.link||''},
     fields:[{key:'title',label:'Tiêu đề',req:true,full:true},{key:'body',label:'Nội dung',type:'textarea',rows:8,keepLines:true},
       {key:'depts',label:'Gửi đến phòng ban (không chọn: toàn công ty)',type:'checks',options:()=>VP.depts.map(d=>[d.id,d.name])},
-      {key:'important',label:'Mức độ',type:'select',options:[['','Bình thường'],['1','Quan trọng: hiện nổi trên trang Điểm danh đến khi người nhận đã xem']]},
+      {key:'important',label:'Mức độ',type:'select',options:[['','Bình thường'],['1','Quan trọng: tự hiện ngay sau khi đăng nhập, đến khi người nhận bấm Đã xem']]},
       {key:'pinned',label:'Ghim lên đầu',type:'select',options:[['','Không'],['1','Ghim']]},{key:'expireOn',label:'Hiệu lực đến ngày (để trống: không hết hạn)',type:'date'},
       {key:'link',label:'Đường dẫn tài liệu kèm theo (nếu có)',ph:'https://…'}],
     submit: id?'Lưu':'Đăng',
